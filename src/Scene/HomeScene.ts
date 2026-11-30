@@ -1,3 +1,5 @@
+import { VirtualPad } from './stage/VirtualPad'
+import { registerGui } from '../utils/ui/layout'
 import { TOWN_ZOOM } from './HomeScene/townScale'
 /* ==================================
  * 期末テスト提出プログラム
@@ -32,6 +34,7 @@ export class HomeScene extends Phaser.Scene {
   /* === [ 担当 : 250082 武田優人 ] ===
    * 処理内容 : 状態・能力値・操作対象を保持する
    * ================================== */
+  private townPad?: VirtualPad
   private navigate!: (destination: string) => void
 
 
@@ -235,7 +238,8 @@ export class HomeScene extends Phaser.Scene {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 移動先と到着先の施設を保持し、目的地の表示を解除できるようにする
      * ================================== */
-    const help = '道をタッチ / ← →・A Dで移動 · 出入口をタッチ · Mで街マップ'
+    const help = '左下のパッド / ← →・A Dで移動 · 施設や道をタップ · Mで街マップ'
+    let padAxis = 0
     let targetX: number | null = null
     let destination: VillageStop | null = null
     let entering = false
@@ -257,46 +261,49 @@ export class HomeScene extends Phaser.Scene {
       destination = stop
       travelling = true
       resetIdleTime()
-      status.setText(stop ? stop.label + 'へ移動中…（方向キーで中断）' : help)
+      status.setText(stop ? stop.label + 'へ移動中…（パッド・方向キーで中断）' : help)
       marker = this.add.ellipse(targetX, 572 * scaleY, 28 * scaleX, 8 * scaleY, 0xffdf81, .65).setDepth(9)
     }
     const status = createVillage(this, area, (stop: VillageStop) => {
       if (mapOpen || entering || isActing) return
-      if (stop.notice) {
-        moveTo(stop.door * townScaleX, stop)
-        return
-      }
-      if (stop.area) {
-        entering = true
-        clearTarget()
-        travelling = false
-        visitArea(stop.area, area.id)
-      } else if (stop.scene) {
-        this.registry.set(positionKey, stop.door)
-        entering = true
-        clearTarget()
-        travelling = false
-        this.navigate(stop.scene)
-      }
+      moveTo(stop.door * townScaleX, stop)
     })
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 方向キー・地面タッチによる自由移動を受け付ける
      * ================================== */
     status.setText(help).setFontSize(18)
+    this.townPad = new VirtualPad(this, {
+      setMoveDirection: (direction: number): void => {
+        padAxis = direction
+        if (direction) {
+          clearTarget()
+          status.setText(help)
+          resetIdleTime()
+        }
+      },
+    }, { y: height * .80, depth: 80,
+      canUse: () => !mapOpen && !entering && !isActing && this.input.enabled && !document.hidden,
+    })
+    this.townPad.container.setName('town-virtual-pad')
+    registerGui(this, this.townPad.container)
+
     const keys = this.input.keyboard?.addKeys({
       left: Phaser.Input.Keyboard.KeyCodes.LEFT, right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
       a: Phaser.Input.Keyboard.KeyCodes.A, d: Phaser.Input.Keyboard.KeyCodes.D,
     }) as Record<'left' | 'right' | 'a' | 'd', Phaser.Input.Keyboard.Key> | undefined
     const groundTap = (pointer: Phaser.Input.Pointer, objects: Phaser.GameObjects.GameObject[]): void => {
-      if (mapOpen || objects.length || pointer.getDistance() >= 10 || pointer.y < 558 * scaleY || pointer.y > 640 * scaleY) return
+      if (this.townPad?.isPadGesture(pointer) || mapOpen || objects.length || pointer.getDistance() >= 10 || pointer.y < 558 * scaleY || pointer.y > 640 * scaleY) return
       moveTo(this.cameras.main.getWorldPoint(pointer.x, pointer.y).x)
     }
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 主人公を目的地へ移動し、到着・向き・歩行表示と位置保存を更新する
      * ================================== */
     const movePlayer = (_time: number, delta: number): void => {
-      if (mapOpen || entering || isActing || !this.input.enabled || document.hidden) return
-      const direction = Number(!!(keys?.right.isDown || keys?.d.isDown)) - Number(!!(keys?.left.isDown || keys?.a.isDown))
+      const canMove = !mapOpen && !entering && !isActing && this.input.enabled && !document.hidden;
+      this.townPad?.setEnabled(canMove)
+      if (!canMove) return
+      const keyboardDirection = Number(!!(keys?.right.isDown || keys?.d.isDown)) - Number(!!(keys?.left.isDown || keys?.a.isDown))
+      const direction = keyboardDirection || padAxis
       const step = 310 * townScaleX * Math.min(delta, 50) / 1000
       const oldX = player.x
       if (direction) {
@@ -436,9 +443,11 @@ export class HomeScene extends Phaser.Scene {
       player.play('home-player-idle', true)
       Object.values(keys ?? {}).forEach(key => key.reset())
       mapOpen = true
+      this.townPad?.setEnabled(false)
       edgePanel.setVisible(false)
       closeMap = createTownMap(this, area.id, visitMapDestination, () => {
         mapOpen = false
+        this.townPad?.setEnabled(true)
         closeMap = undefined
         Object.values(keys ?? {}).forEach(key => key.reset())
         resetIdleTime()
@@ -456,7 +465,7 @@ export class HomeScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-M', mapKey)
       this.input.keyboard?.off('keydown-ESC', escapeMap)
     })
-    setupVillageScroll(this, player, () => travelling, area.width, () => mapOpen || entering)
+    setupVillageScroll(this, player, () => travelling, area.width, () => mapOpen || entering || this.townPad?.isHeld === true)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 街マップ・設定のボタンを配置し、指定時に街マップを開く
      * ================================== */

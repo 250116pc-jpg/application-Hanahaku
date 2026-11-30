@@ -1,6 +1,11 @@
 import Phaser from 'phaser';
 import { loadDisplaySettings } from '../../display/DisplaySettings';
-import type { Player } from './Player';
+export interface VirtualPadInput { setMoveDirection(direction: number): void; }
+interface VirtualPadOptions {
+  y?: number;
+  depth?: number;
+  canUse?: () => boolean;
+}
 
 /** 固定式の移動スティック。つかんだ指だけを追い、指を離す・画面を休止すると解除する。 */
 export class VirtualPad {
@@ -8,13 +13,19 @@ export class VirtualPad {
   readonly zone: Phaser.GameObjects.Zone;
   private readonly knob: Phaser.GameObjects.Arc;
   private readonly scene: Phaser.Scene;
-  private readonly player: Player;
+  private readonly player: VirtualPadInput;
+  private readonly canUse: () => boolean;
+  private enabled = true;
+  private gesture?: { pointer: Phaser.Input.Pointer; downTime: number };
   private readonly radius: number;
   private held: Phaser.Input.Pointer | null = null;
 
-  constructor(scene: Phaser.Scene, player: Player) {
+  constructor(scene: Phaser.Scene, player: VirtualPadInput, options: VirtualPadOptions = {}) {
     this.scene = scene;
     this.player = player;
+    this.canUse = options.canUse ?? (() => true);
+    const missingPointers = 4 - scene.input.manager.pointersTotal;
+    if (missingPointers > 0) scene.input.addPointer(missingPointers);
     this.radius = Math.min(78, scene.scale.height * .105);
     const r = this.radius;
     const art = scene.add.graphics().setScrollFactor(0);
@@ -32,11 +43,12 @@ export class VirtualPad {
       .setScrollFactor(0).setInteractive(new Phaser.Geom.Circle(r, r, r), Phaser.Geom.Circle.Contains);
     if (this.zone.input) this.zone.input.cursor = 'grab';
     this.container = scene.add.container(Math.max(120, scene.scale.width * .105),
-      scene.scale.height - Math.min(166, scene.scale.height * .22), [art, this.knob, label, this.zone])
-      .setScrollFactor(0).setDepth(2000);
+      (options.y ?? scene.scale.height - Math.min(166, scene.scale.height * .22)), [art, this.knob, label, this.zone])
+      .setScrollFactor(0).setDepth(options.depth ?? 2000);
     this.zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.held || (!pointer.wasTouch && pointer.button !== 0)) return;
+      if (!this.enabled || !this.canUse() || this.held || (!pointer.wasTouch && pointer.button !== 0)) return;
       this.held = pointer;
+      this.gesture = { pointer, downTime: pointer.downTime };
       this.knob.setFillStyle(0x9fbb86);
       this.move(pointer);
     });
@@ -46,6 +58,7 @@ export class VirtualPad {
     scene.input.on('gameout', this.release, this);
     scene.game.events.on(Phaser.Core.Events.BLUR, this.release, this);
     scene.events.on(Phaser.Scenes.Events.PAUSE, this.release, this);
+    scene.events.on(Phaser.Scenes.Events.SLEEP, this.release, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
     window.addEventListener('hanahaku-display-settings-changed', this.refreshSize);
     this.refreshSize();
@@ -57,10 +70,25 @@ export class VirtualPad {
     this.container.setScale(size === 'small' ? .8 : size === 'large' ? 1.25 : 1);
   };
 
+  get isHeld(): boolean { return this.held !== null; }
+
+  isPadGesture(pointer: Phaser.Input.Pointer): boolean {
+    return this.gesture?.pointer === pointer && this.gesture.downTime === pointer.downTime;
+  }
+
+  setEnabled(enabled: boolean): void {
+    if (this.enabled === enabled) return;
+    this.enabled = enabled;
+    this.container.setVisible(enabled);
+    if (this.zone.input) this.zone.input.enabled = enabled;
+    if (!enabled) this.release();
+  }
+
   getBounds(): Phaser.Geom.Rectangle { return this.zone.getBounds(); }
 
   private move(pointer: Phaser.Input.Pointer): void {
     if (pointer !== this.held) return;
+    if (!this.enabled || !this.canUse()) { this.release(); return; }
     const bounds = this.zone.getBounds();
     // GUIの拡大・位置調整後の実際の座標から、スティックのローカル座標へ戻す。
     const dx = (pointer.x - bounds.centerX) * this.radius * 2 / bounds.width;
@@ -93,5 +121,6 @@ export class VirtualPad {
     this.scene.input.off('gameout', this.release, this);
     this.scene.game.events.off(Phaser.Core.Events.BLUR, this.release, this);
     this.scene.events.off(Phaser.Scenes.Events.PAUSE, this.release, this);
+    this.scene.events.off(Phaser.Scenes.Events.SLEEP, this.release, this);
   }
 }
