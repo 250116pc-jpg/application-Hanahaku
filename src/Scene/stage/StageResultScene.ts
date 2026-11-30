@@ -11,6 +11,18 @@ import { BACK_BUTTON_POSITION, getTextStyle } from '../../utils/ui';
 import { showDebugSceneName } from '../../debug';
 import { playSe, stopBgm } from '../../audio/BgmManager';
 import { navigateToTownMap } from '../HomeScene/townMapNavigation';
+import { getSelectedPlayerCharacter } from '../../animation/playerCharacter';
+import { loadFormation } from '../../form/formationStorage';
+import formationData from '../../../php/flower/formation.json';
+import malePortrait from '../../assets/characters/1001/1001_1.png';
+import femalePortrait from '../../assets/characters/player/player.png';
+import resultBackground from '../../assets/stage/flower_ruins/sanctuary-twilight.png';
+
+const resultFlowerPortraits = import.meta.glob('../../assets/images/pixel_flowers/*.png', {
+  eager: true, query: '?url', import: 'default',
+}) as Record<string, string>;
+const flowerNames = new Map(formationData.characters.map(flower => [flower.id, flower.name]));
+const flowerCodes = new Map(formationData.characters.map(flower => [flower.id, flower.code]));
 
 /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
  * 処理内容 : 受け渡すデータの型と共通設定を定義する
@@ -25,6 +37,7 @@ interface StageResultData {
   saveError?: string;
   contractMessage?: string;
   fromContract?: boolean;
+  formation?: Array<number | null>;
 }
 
 export class StageResultScene extends Phaser.Scene {
@@ -32,6 +45,16 @@ export class StageResultScene extends Phaser.Scene {
    * 処理内容 : 初期状態と画面キーを設定する
    * ================================== */
   constructor() { super(SCENE_KEYS.RESULT); }
+
+  preload(): void {
+    this.load.image('stage-result-background', resultBackground);
+    this.load.image('stage-result-player-male', malePortrait);
+    this.load.image('stage-result-player-female', femalePortrait);
+    for (const [id, code] of flowerCodes) {
+      const url = resultFlowerPortraits[`../../assets/images/pixel_flowers/${code}.png`];
+      if (url) this.load.image(`stage-result-flower-${id}`, url);
+    }
+  }
 
   create(data: StageResultData): void {
     enableSceneUiLayout(this);
@@ -46,41 +69,81 @@ export class StageResultScene extends Phaser.Scene {
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.sound.stopByKey(resultSound));
     }
     const { width, height } = this.scale;
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 画像・文字・パネルを配置する
-     * ================================== */
-    this.add.rectangle(width / 2, height / 2, width, height, 0x0c1722, 1);
-    this.add.rectangle(width / 2, height / 2, width - 70, height - 70, 0x172a39, 1)
-      .setStrokeStyle(3, data.victory ? 0xeacb7b : 0x8e9cab);
+    const accent = data.victory ? 0xeacb7b : 0x9aa9b6;
+    this.add.image(width / 2, height / 2, 'stage-result-background').setDisplaySize(width, height);
+    this.add.rectangle(width / 2, height / 2, width, height, 0x09121d, data.victory ? 0.28 : 0.48);
+    this.add.rectangle(width / 2, height / 2, width - 70, height - 70, 0x102032, data.victory ? 0.82 : 0.88)
+      .setStrokeStyle(3, accent);
+
+    const playerKey = getSelectedPlayerCharacter() === 'female'
+      ? 'stage-result-player-female'
+      : 'stage-result-player-male';
+    const portrait = this.add.image(145, 445, playerKey);
+    portrait.setScale(Math.min(300 / portrait.width, 390 / portrait.height)).setDepth(2);
+
     this.add.text(width / 2, 145, data.victory ? 'ステージクリア！' : 'ゲームオーバー', getTextStyle(48, {
       color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold', align: 'center',
     })).setOrigin(0.5);
     this.add.text(width / 2, 225, `ステージ ${data.stageNumber ?? `1-${data.stageId}`}`, getTextStyle(26, { color: '#ffffff' })).setOrigin(0.5);
 
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 画像・文字・パネルを配置する
-     * ================================== */
-    const summary = data.victory
-      ? `報酬　${data.reward} コイン\n所持コイン　${data.coins}`
-      : '今回の報酬はありません';
-    this.add.text(width / 2, 330, summary, getTextStyle(30, {
-      color: '#ffffff', align: 'center', lineSpacing: 18,
-    })).setOrigin(0.5);
-    this.add.text(width / 2, 405,
+    const rewardPanelX = 810;
+    const rewardPanelY = 318;
+    this.add.rectangle(rewardPanelX, rewardPanelY, 410, 150, 0x172a39, 0.96).setStrokeStyle(2, accent);
+    this.add.text(rewardPanelX - 175, rewardPanelY - 52, 'リザルト', getTextStyle(16, {
+      color: '#d8e2ea', fontStyle: 'bold',
+    }));
+    this.add.text(rewardPanelX - 175, rewardPanelY - 12,
+      data.victory ? `クリア報酬　+${data.reward} コイン` : '今回の報酬はありません',
+      getTextStyle(27, { color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold' }));
+    if (data.victory) {
+      this.add.text(rewardPanelX - 175, rewardPanelY + 34, `所持コイン　${data.coins}`, getTextStyle(22, {
+        color: '#ffffff',
+      }));
+    }
+    this.add.text(rewardPanelX - 175, rewardPanelY + 67,
       data.victory
         ? data.persisted === 'server' ? '進行状況を保存しました' : 'この端末に進行状況を保存しました'
         : 'ステージ選択画面から再挑戦できます',
-      getTextStyle(18, { color: data.victory ? data.persisted === 'server' ? '#a9e6c1' : '#ffd79a' : '#d9e1e8' })).setOrigin(0.5);
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 画像・文字・パネルを配置する
-     * ================================== */
+      getTextStyle(15, { color: data.victory ? data.persisted === 'server' ? '#a9e6c1' : '#ffd79a' : '#d9e1e8' }));
+
     if (data.saveError && data.persisted === 'device') {
-      this.add.text(width / 2, 438, data.saveError, getTextStyle(15, { color: '#f2c6b8', align: 'center' })).setOrigin(0.5);
+      this.add.text(rewardPanelX, 418, data.saveError, getTextStyle(13, {
+        color: '#f2c6b8', align: 'center', wordWrap: { width: 390 },
+      })).setOrigin(0.5);
     }
 
     if (data.contractMessage) {
-      this.add.text(width / 2, 490, data.contractMessage, getTextStyle(24, {
+      this.add.text(rewardPanelX, 402, data.contractMessage, getTextStyle(21, {
         color: '#ffe59c', fontStyle: 'bold',
+      })).setOrigin(0.5);
+    }
+
+    const formation = data.formation ?? loadFormation();
+    const cardY = 510;
+    const cardW = 180;
+    const cardGap = 12;
+    const cardStart = 590;
+    this.add.text(cardStart, cardY - 78, '編成した花', getTextStyle(16, {
+      color: '#e8eef3', fontStyle: 'bold',
+    })).setOrigin(0.5);
+    for (let i = 0; i < 4; i++) {
+      const flowerId = formation[i];
+      const x = cardStart + (i - 1.5) * (cardW + cardGap);
+      this.add.rectangle(x, cardY, cardW, 116, 0x1b3142, 0.94).setStrokeStyle(2, accent);
+      if (flowerId === null || flowerId === undefined) {
+        this.add.text(x, cardY, '＋ 空き枠', getTextStyle(16, { color: '#aab8c4', align: 'center' })).setOrigin(0.5);
+        continue;
+      }
+      const flowerKey = `stage-result-flower-${flowerId}`;
+      if (this.textures.exists(flowerKey)) {
+        const flower = this.add.image(x - 52, cardY - 2, flowerKey);
+        flower.setScale(Math.min(74 / flower.width, 82 / flower.height));
+      }
+      this.add.text(x + 43, cardY - 25, String(i + 1), getTextStyle(12, {
+        color: '#d6e0e7', fontStyle: 'bold',
+      })).setOrigin(0.5);
+      this.add.text(x + 43, cardY + 5, flowerNames.get(flowerId) ?? `花${flowerId}`, getTextStyle(15, {
+        color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: 82 },
       })).setOrigin(0.5);
     }
     const buttonY = height - 105;

@@ -15,6 +15,7 @@ import { getShopItemImageUrl } from '../shop/assets';
 import { completeStage } from './StageProgress';
 import { prepareFlowerContract, readFlowerContracts } from './flowerContracts';
 import contractBackground from '../../assets/images/background/auth-meadow.png';
+import { loadFormation } from '../../form/formationStorage';
 
 /* === [ 担当 : 250116 中村伊安 ] ===
  * 処理内容 : 契約操作・消費・結果遷移を定義する
@@ -162,6 +163,7 @@ export class ContractScene extends Phaser.Scene {
       }
       this.scene.start(SCENE_KEYS.RESULT, {
         ...completion, stageId, stageNumber, victory: true, contractMessage, fromContract: true,
+        formation: loadFormation(),
       });
     };
     /* === [ 担当 : 250116 中村伊安 ] ===

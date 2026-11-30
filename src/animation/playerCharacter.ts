@@ -104,6 +104,10 @@ export function getPlayerAttackTiming(step = 0): { impactFrame: number; range: n
     : { impactFrame: 5, range: 125 };
 }
 
+export function getSelectedPlayerCharacter(): PlayerCharacter {
+  return selectedCharacter;
+}
+
 export async function loadGlobalPlayerCharacter(): Promise<void> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 5000);
