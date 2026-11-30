@@ -119,14 +119,30 @@ export class ContractScene extends Phaser.Scene {
     dialog.add(divider);
     text(824, 277, '契約で得られる力', 20);
     const skill = flower.skill;
-    text(824, 312, skill ? `${skill.name}　〔${skill.category}〕` : 'スキル情報なし', 19, 397);
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : スキルの説明と契約に必要な治療薬の案内を表示する
-     * ================================== */
+    // スキル名の改行数に合わせて説明を流し、長文でも文字サイズを保つ。
+    const skillInfo = document.createElement('section');
+    skillInfo.setAttribute('aria-label', '契約で得られる力');
+    skillInfo.tabIndex = 0;
+    Object.assign(skillInfo.style, {
+      width: '397px', height: '136px', boxSizing: 'border-box',
+      overflowY: 'auto', overflowX: 'hidden', scrollbarGutter: 'stable',
+      paddingRight: '10px', color: '#fff1d7',
+      fontFamily: '"Yu Mincho", "Meiryo", serif',
+      overflowWrap: 'anywhere', wordBreak: 'normal',
+      touchAction: 'pan-y', overscrollBehavior: 'contain', pointerEvents: 'auto',
+    });
+    const skillName = document.createElement('div');
+    skillName.textContent = skill ? `${skill.name}　〔${skill.category}〕` : 'スキル情報なし';
+    Object.assign(skillName.style, { fontSize: '19px', lineHeight: '1.5', fontWeight: 'bold', whiteSpace: 'pre-wrap' });
+    skillInfo.append(skillName);
     if (skill) {
-      const description = text(824, 345, skill.descriptionLevel1 ?? skill.description, 16, 397);
-      if (description.height > 100) description.setScale(100 / description.height);
+      const description = document.createElement('p');
+      description.textContent = skill.descriptionLevel1 ?? skill.description;
+      Object.assign(description.style, { margin: '10px 0 0', fontSize: '16px', lineHeight: '1.65', whiteSpace: 'pre-wrap' });
+      skillInfo.append(description);
     }
+    const skillDetails = scene.add.dom(824, 312, skillInfo).setOrigin(0);
+    dialog.add(skillDetails);
 
     panel(30, 491, 743, 150);
     text(55, 514, 'この花と契約を結びますか？', 28);
