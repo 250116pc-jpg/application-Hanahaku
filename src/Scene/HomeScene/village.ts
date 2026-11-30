@@ -1,3 +1,4 @@
+import { TOWN_ZOOM } from './townScale'
 import { registerGui } from '../../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
@@ -43,7 +44,7 @@ export function trimFrame(scene: Phaser.Scene, key: string, frame = 'building', 
  * ================================== */
 export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop: VillageStop) => void): Phaser.GameObjects.Text {
   const sx = scene.scale.width / 1280, sy = scene.scale.height / 720
-  const world = scene.add.container(0, 0).setScale(sx, sy).setName('town-scenery')
+  const world = scene.add.container(0, 558 * sy * (1 - TOWN_ZOOM)).setScale(sx * TOWN_ZOOM, sy * TOWN_ZOOM).setName('town-scenery')
   prepareTownProps(scene)
   drawTownFeature(scene, world, area)
   drawTownGround(scene, world, area)
@@ -56,7 +57,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   }))
   const caption = (x: number, y: number, value: string): Phaser.GameObjects.Text => {
     const text = scene.add.text(x, y, value, {
-      fontFamily: '"Yu Gothic", sans-serif', fontSize: '15px', color: '#f1e8ce',
+      fontFamily: '"Yu Gothic", sans-serif', fontSize: '17px', color: '#f1e8ce',
       stroke: '#302d25', strokeThickness: 3, shadow: { offsetY: 2, color: '#211d17', blur: 2, fill: true },
     }).setOrigin(.5, 1)
     world.add(text)
@@ -110,7 +111,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   const hud = scene.add.container(0, 0).setScale(sx, sy).setScrollFactor(0).setDepth(30)
   registerGui(scene, hud)
   hud.add(scene.add.text(32, 28, area.name, { ...textStyle, fontSize: '26px' }))
-  hud.add(scene.add.text(34, 66, area.description, { fontFamily: 'sans-serif', fontSize: '14px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }))
+  hud.add(scene.add.text(34, 66, area.description, { fontFamily: 'sans-serif', fontSize: '17px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }))
   const status = scene.add.text(640, 668, '左右にスワイプで村を見渡す · 建物をタッチして移動', {
     fontFamily: 'sans-serif', fontSize: '17px', color: '#f6e8c6',
   }).setOrigin(.5)
@@ -124,7 +125,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
  * ================================== */
 export function setupVillageScroll(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, travelling: () => boolean, worldWidth: number, blocked: () => boolean): void {
   const camera = scene.cameras.main
-  const sx = scene.scale.width / 1280
+  const sx = scene.scale.width / 1280 * TOWN_ZOOM
   camera.setBounds(0, 0, worldWidth * sx, scene.scale.height)
   const clamp = (x: number): number => Phaser.Math.Clamp(x, 0, worldWidth * sx - scene.scale.width)
   camera.scrollX = clamp(player.x - scene.scale.width / 2)

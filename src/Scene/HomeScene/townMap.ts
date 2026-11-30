@@ -45,7 +45,7 @@ export function createTownMap(
   scene: Phaser.Scene, current: TownAreaId,
   travel: (area: TownAreaId, destination: TownMapDestination) => void, onClose: () => void,
 ): () => void {
-  const large = loadDisplaySettings().menuButtonSize === 'large'
+  const large = window.matchMedia('(pointer: coarse)').matches || loadDisplaySettings().menuButtonSize === 'large'
   const root = scene.add.container(0, 0).setScale(scene.scale.width / 1280, scene.scale.height / 720)
     .setScrollFactor(0).setDepth(1000)
   registerGui(scene, root)

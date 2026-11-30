@@ -1,3 +1,4 @@
+import { TOWN_ZOOM } from './HomeScene/townScale'
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250056、250116
@@ -82,6 +83,7 @@ export class HomeScene extends Phaser.Scene {
     const height = this.scale.height
     const scaleX = width / 1280
     const scaleY = height / 720
+    const townScaleX = scaleX * TOWN_ZOOM
 
     // 場所ごとに背景を固定して、帰還時も町の位置関係を保つ。
     const bgKey = area.background
@@ -128,9 +130,9 @@ export class HomeScene extends Phaser.Scene {
      * 処理内容 : 保存位置に主人公を配置し、タッチ範囲と待機動作を設定する
      * ================================== */
     const savedX = Phaser.Math.Clamp(this.registry.get(positionKey) ?? area.spawn, area.walkBounds?.min ?? 32, area.walkBounds?.max ?? area.width - 32)
-    const player = createCharacterSprite(this, savedX * scaleX, 568 * scaleY, 'home-player-idle', 'home-player-idle')
+    const player = createCharacterSprite(this, savedX * townScaleX, 568 * scaleY, 'home-player-idle', 'home-player-idle')
     player.setName('town-player')
-    player.setOrigin(.5, 1).setScale(1.3 * scaleX, 1.3 * scaleY).setDepth(10)
+    player.setOrigin(.5, 1).setScale(1.3 * townScaleX, 1.3 * scaleY * TOWN_ZOOM).setDepth(10)
     // 主人公は建物と道より手前に描画する。
     // スプライトシートの余白が、建物や看板のタッチを遮らないようにする。
     player.setInteractive({
@@ -238,7 +240,7 @@ export class HomeScene extends Phaser.Scene {
     let destination: VillageStop | null = null
     let entering = false
     let marker: Phaser.GameObjects.Ellipse | undefined
-    const clampX = (x: number): number => Phaser.Math.Clamp(x, (area.walkBounds?.min ?? 32) * scaleX, (area.walkBounds?.max ?? area.width - 32) * scaleX)
+    const clampX = (x: number): number => Phaser.Math.Clamp(x, (area.walkBounds?.min ?? 32) * townScaleX, (area.walkBounds?.max ?? area.width - 32) * townScaleX)
     const clearTarget = (): void => {
       targetX = null
       destination = null
@@ -261,7 +263,7 @@ export class HomeScene extends Phaser.Scene {
     const status = createVillage(this, area, (stop: VillageStop) => {
       if (mapOpen || entering || isActing) return
       if (stop.notice) {
-        moveTo(stop.door * scaleX, stop)
+        moveTo(stop.door * townScaleX, stop)
         return
       }
       if (stop.area) {
@@ -280,7 +282,7 @@ export class HomeScene extends Phaser.Scene {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 方向キー・地面タッチによる自由移動を受け付ける
      * ================================== */
-    status.setText(help).setFontSize(15)
+    status.setText(help).setFontSize(18)
     const keys = this.input.keyboard?.addKeys({
       left: Phaser.Input.Keyboard.KeyCodes.LEFT, right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
       a: Phaser.Input.Keyboard.KeyCodes.A, d: Phaser.Input.Keyboard.KeyCodes.D,
@@ -295,7 +297,7 @@ export class HomeScene extends Phaser.Scene {
     const movePlayer = (_time: number, delta: number): void => {
       if (mapOpen || entering || isActing || !this.input.enabled || document.hidden) return
       const direction = Number(!!(keys?.right.isDown || keys?.d.isDown)) - Number(!!(keys?.left.isDown || keys?.a.isDown))
-      const step = 310 * scaleX * Math.min(delta, 50) / 1000
+      const step = 310 * townScaleX * Math.min(delta, 50) / 1000
       const oldX = player.x
       if (direction) {
         clearTarget()
@@ -322,7 +324,7 @@ export class HomeScene extends Phaser.Scene {
       travelling = player.x !== oldX || targetX !== null || entering
       if (player.x !== oldX) {
         player.setFlipX(player.x < oldX).play('home-player-run', true)
-        this.registry.set(positionKey, player.x / scaleX)
+        this.registry.set(positionKey, player.x / townScaleX)
         resetIdleTime()
       }
       if (!travelling || entering) player.play('home-player-idle', true)
@@ -357,11 +359,11 @@ export class HomeScene extends Phaser.Scene {
       this.registry.set('home-town-area', id)
       this.registry.set('home-town-x-' + id, spawnX)
       if (id === area.id) {
-        player.setPosition(spawnX * scaleX, 568 * scaleY).play('home-player-idle', true)
+        player.setPosition(spawnX * townScaleX, 568 * scaleY).play('home-player-idle', true)
         this.cameras.main.scrollX = Phaser.Math.Clamp(
           player.x - width / 2,
           0,
-          Math.max(0, area.width * scaleX - width)
+          Math.max(0, area.width * townScaleX - width)
         )
         return
       }
@@ -381,9 +383,9 @@ export class HomeScene extends Phaser.Scene {
     // Edge travel is explicit: reaching an edge reveals a button; it never warps automatically.
     let edgeExit: TownExit | undefined
     const edgePanel = this.add.container(width / 2, 610 * scaleY).setName('town-edge-prompt').setScrollFactor(0).setVisible(false)
-    const edgeButton = this.add.rectangle(0, 0, 310 * scaleX, 58 * scaleY, 0x29251f, .94)
+    const edgeButton = this.add.rectangle(0, 0, 350 * scaleX, 72 * scaleY, 0x29251f, .94)
       .setStrokeStyle(1, 0xbca77c).setInteractive({ useHandCursor: true }).setName('town-edge-travel').setScrollFactor(0)
-    const edgeCaption = this.add.text(0, 0, '', { fontFamily: '"Yu Gothic", sans-serif', fontSize: '20px', color: '#fff2d2' }).setOrigin(.5).setScrollFactor(0)
+    const edgeCaption = this.add.text(0, 0, '', { fontFamily: '"Yu Gothic", sans-serif', fontSize: '23px', color: '#fff2d2' }).setOrigin(.5).setScrollFactor(0)
     edgePanel.add([edgeButton, edgeCaption])
     ui.add(edgePanel)
     const takeExit = (): void => {
@@ -401,7 +403,7 @@ export class HomeScene extends Phaser.Scene {
     const confirmExit = (event: KeyboardEvent): void => { if (!event.repeat) takeExit() }
     this.input.keyboard?.on('keydown-E', confirmExit)
     const updateExit = (): void => {
-      const side = player.x <= 110 * scaleX ? 'left' : player.x >= (area.walkBounds ? area.walkBounds.max - 55 : area.width - 110) * scaleX ? 'right' : area.exits.branch && Math.abs(player.x - area.width / 2 * scaleX) <= 85 * scaleX ? 'branch' : undefined
+      const side = player.x <= 110 * townScaleX ? 'left' : player.x >= (area.walkBounds ? area.walkBounds.max - 55 : area.width - 110) * townScaleX ? 'right' : area.exits.branch && Math.abs(player.x - area.width / 2 * townScaleX) <= 85 * townScaleX ? 'branch' : undefined
       edgeExit = side ? area.exits[side] : undefined
       const visible = !!edgeExit && !mapOpen && !entering && !isActing && this.input.enabled
       edgePanel.setVisible(visible)
