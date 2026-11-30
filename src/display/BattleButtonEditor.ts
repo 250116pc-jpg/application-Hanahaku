@@ -43,15 +43,31 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
   }
   Object.assign(root.style, { position: 'fixed', inset: '0', zIndex: '10000', background: '#000b', display: 'grid', placeItems: 'center', fontFamily: 'sans-serif', color: '#fff2d5' });
   root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  const previousFocus = document.activeElement as HTMLElement | null;
   root.setAttribute('aria-label', '戦闘ボタン調整');
   const panel = document.createElement('section');
-  Object.assign(panel.style, { width: 'min(960px,96vw)', maxHeight: '96dvh', overflow: 'auto', background: '#182b35', padding: '12px', boxSizing: 'border-box', border: '2px solid #c9ac72' });
+  Object.assign(panel.style, { width: 'min(960px,96vw)', maxHeight: '96dvh', overflow: 'auto', overscrollBehavior: 'contain', background: '#182b35', padding: '12px', boxSizing: 'border-box', border: '2px solid #c9ac72' });
   root.append(panel);
+  const responsive = document.createElement('style');
+  responsive.textContent = `
+    [data-battle-button-editor] section { display: flex; flex-direction: column; }
+    [data-battle-button-editor] .battle-field { max-width: calc((96dvh - 280px) * ${scene.scale.width / scene.scale.height}); flex-shrink: 0; align-self: center; }
+    @media (orientation: landscape) and (max-height: 500px) {
+      [data-battle-button-editor] section { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 8px; }
+      [data-battle-button-editor] .battle-title { grid-column: 1 / -1; }
+      [data-battle-button-editor] .battle-field { max-width: calc((96dvh - 70px) * ${scene.scale.width / scene.scale.height}); }
+      [data-battle-button-editor] .battle-controls { padding: 0 !important; }
+    }
+  `;
+  root.append(responsive);
   const title = document.createElement('div');
+  title.className = 'battle-title';
   title.textContent = '戦闘ボタン調整　ボタンを選んでドラッグ';
   panel.append(title);
   const field = document.createElement('div');
-  Object.assign(field.style, { position: 'relative', width: '100%', aspectRatio: '16 / 9', maxHeight: '65dvh', background: '#314c50', overflow: 'hidden', touchAction: 'none', margin: '8px 0' });
+  Object.assign(field.style, { position: 'relative', width: '100%', aspectRatio: `${scene.scale.width} / ${scene.scale.height}`, background: '#314c50', overflow: 'hidden', touchAction: 'none', margin: '8px 0' });
+  field.className = 'battle-field';
   panel.append(field);
   const defaults: Layout = Object.fromEntries(buttons.map(b => [b.key, { x: b.x, y: b.y, size: b.size }]));
   const draft: Layout = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, { ...value }]));
@@ -63,6 +79,7 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
   slider.type = 'range'; slider.min = '50'; slider.max = '180'; slider.setAttribute('aria-label', '選択したボタンの大きさ');
   const draw = (): void => {
     const rect = field.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const unit = rect.width / scene.scale.width;
     for (const b of buttons) {
       const p = draft[b.key];
@@ -73,7 +90,7 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
       const overlap = buttons.some(other => other.key !== b.key && Math.hypot((draft[other.key].x - p.x) * rect.width, (draft[other.key].y - p.y) * rect.height) < (draft[other.key].size + p.size) * unit / 2);
       Object.assign(nodes.get(b.key)!.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', width: p.size * unit + 'px', height: p.size * unit + 'px', fontSize: p.size * unit + 'px', outline: overlap ? '2px solid #ff7979' : b.key === selected ? '2px solid #8ce4ff' : 'none' });
     }
-    label.textContent = buttons.find(b => b.key === selected)!.name + ' の大きさ　';
+    label.textContent = buttons.find(b => b.key === selected)!.name + ' の大きさ　' + Math.round(draft[selected].size / defaults[selected].size * 100) + '%';
     slider.value = String(draft[selected].size);
   };
   for (const b of buttons) {
@@ -108,11 +125,24 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
     field.append(node); nodes.set(b.key, node);
   }
   slider.oninput = () => { draft[selected].size = Number(slider.value); draw(); };
-  panel.append(label, slider);
+  const controls = document.createElement('div');
+  controls.className = 'battle-controls';
+  Object.assign(controls.style, { background: '#182b35', padding: '8px 0', zIndex: '1' });
+  Object.assign(slider.style, { width: '100%', minHeight: '44px', touchAction: 'pan-y', accentColor: '#8ce4ff' });
+  controls.append(label, slider);
+  for (const [caption, delta] of [['− 小さく', -5], ['＋ 大きく', 5]] as const) {
+    const step = document.createElement('button');
+    step.type = 'button'; step.textContent = caption;
+    Object.assign(step.style, { minHeight: '44px', padding: '8px 14px', margin: '4px', fontSize: '16px' });
+    step.onclick = () => { draft[selected].size = Phaser.Math.Clamp(draft[selected].size + delta, 50, 180); draw(); };
+    controls.append(step);
+  }
+  panel.append(controls);
   const status = document.createElement('div');
   status.textContent = '赤い枠はボタン同士の重なりを示します。';
-  panel.append(status);
-  const cleanup = (): void => { scene.input.enabled = inputWasEnabled; root.remove(); observer.disconnect(); scene.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup); };
+  status.setAttribute('role', 'status');
+  controls.append(status);
+  const cleanup = (): void => { scene.input.enabled = inputWasEnabled; root.remove(); observer.disconnect(); scene.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup); previousFocus?.focus(); };
   for (const name of ['初期位置に戻す', 'キャンセル', '完了']) {
     const action = document.createElement('button'); action.textContent = name;
     Object.assign(action.style, { margin: '8px', padding: '8px 14px', fontSize: '16px' });
@@ -122,7 +152,8 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
         try { localStorage.setItem(KEY, JSON.stringify(draft)); cleanup(); } catch { status.textContent = '保存できませんでした。もう一度お試しください。'; }
       } else cleanup();
     };
-    panel.append(action);
+    action.type = 'button'; action.style.minHeight = '44px';
+    controls.append(action);
   }
   document.body.append(root);
   const observer = new ResizeObserver(draw); observer.observe(field);

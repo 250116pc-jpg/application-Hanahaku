@@ -105,8 +105,10 @@ export function getPlayerAttackTiming(step = 0): { impactFrame: number; range: n
 }
 
 export async function loadGlobalPlayerCharacter(): Promise<void> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 5000);
   try {
-    const response = await fetch(`${getPhpBaseUrl()}/player-character.php`, { cache: 'no-store' });
+    const response = await fetch(`${getPhpBaseUrl()}/player-character.php`, { cache: 'no-store', signal: controller.signal });
     const result: unknown = await response.json();
     if (!response.ok || !result || typeof result !== 'object') {
       throw new Error('主人公の共通設定を読み込めませんでした。');
@@ -119,5 +121,7 @@ export async function loadGlobalPlayerCharacter(): Promise<void> {
     selectedCharacter = data.character;
   } catch (error) {
     console.warn('主人公の共通設定を取得できないため、男主人公を使用します。', error);
+  } finally {
+    window.clearTimeout(timeout);
   }
 }
