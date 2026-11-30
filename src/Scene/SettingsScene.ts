@@ -305,8 +305,10 @@ export class SettingsScene extends Phaser.Scene {
       resumeAudioFromGesture(this);
       if (key === 'voiceVolume') this.voice.stop();
       const move = (p: Phaser.Input.Pointer): void => {
-        const local = this.layout.getWorldTransformMatrix().applyInverse(p.worldX, p.worldY);
-        const next = Math.round(Phaser.Math.Clamp((local.x - start) / width, 0, 1) * 100) / 100;
+        if (p.id !== pointer.id) return;
+        // GUI倍率や位置変更後も、実際の入力領域を基準に音量を求める。
+        const local = hit.getWorldTransformMatrix().applyInverse(p.x, p.y);
+        const next = Math.round(Phaser.Math.Clamp((local.x + width / 2) / width, 0, 1) * 100) / 100;
         if (next === this.audio[key]) return;
         this.react(next > this.audio[key] ? up : down);
         this.audio[key] = next;

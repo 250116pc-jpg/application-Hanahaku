@@ -221,3 +221,32 @@ canvas {
  * ================================== */
 .display-settings-dialog summary { cursor: pointer; font-weight: bold; padding: 8px 0; }
 .display-settings-dialog :focus-visible { outline: 3px solid #356cbf; outline-offset: 3px; }
+
+/* タッチ端末の縦画面専用。通常のPCでは表示しない。 */
+.landscape-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: #182b35;
+  color: #fff2d5;
+  text-align: center;
+  font-family: "Yu Gothic", "Meiryo", sans-serif;
+  touch-action: none;
+}
+.landscape-guide[hidden] { display: none; }
+.landscape-guide h2 { font-size: clamp(20px, 5vw, 28px); margin: 24px 0 12px; }
+.landscape-guide p { max-width: 28em; font-size: 16px; line-height: 1.8; margin: 0; }
+.landscape-guide-phone {
+  width: 84px;
+  height: 46px;
+  border: 3px solid #d2b77c;
+  border-radius: 9px;
+  box-shadow: inset 8px 0 0 #d2b77c;
+  transform: rotate(-12deg);
+}
