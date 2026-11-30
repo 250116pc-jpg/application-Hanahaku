@@ -50,6 +50,7 @@ import { createStageAtmosphere } from './StageAtmosphere';
 import { SCENE_KEYS } from '../sceneKeys';
 import { completeStage } from './StageProgress';
 import testData from '../test_data';
+import { loadFormation } from '../../form/formationStorage';
 
 /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
  * 処理内容 : 花IDと画像コードの対応、および花・スキル演出・状態アイコンの画像一覧を用意する
@@ -588,6 +589,7 @@ export class StageScene extends Phaser.Scene {
         coins: completion.coins,
         persisted: completion.persisted,
         saveError: completion.saveError,
+        formation: loadFormation(),
       });
       return;
     }
@@ -599,6 +601,7 @@ export class StageScene extends Phaser.Scene {
       reward: 0,
       coins: 0,
       persisted: 'device',
+      formation: loadFormation(),
     });
   }
 }
