@@ -51,11 +51,14 @@ export function drawTownGround(scene: Phaser.Scene, world: World, area: TownArea
       for (let x = 190 + (y % 64 ? 0 : 90); x < 1090; x += 180) rect(scene, world, x, y + 16, 2, 30, 0x38291f)
     }
   } else {
-    rect(scene, world, area.width / 2, 564, area.width, 12, 0xc5b9a0)
-    rect(scene, world, area.width / 2, 572, area.width, 3, 0xe0d3b5)
-    for (let y = 582; y < 646; y += 16) for (let x = y % 32 ? 0 : 24; x < area.width; x += 48) {
-      rect(scene, world, x + 23, y, 46, 13, y % 32 ? 0x817b69 : 0x918976)
-    }
+    const paving = scene.add.tileSprite(0, 558, area.width, 164, 'town-paving').setOrigin(0)
+      .setTileScale(.18, .13)
+    paving.setTint(area.id === 'gate' ? 0xa7afba : area.id === 'avenue' ? 0xc1c6b2 : 0xe0d6bf)
+    world.add(paving)
+    rect(scene, world, area.width / 2, 559, area.width, 3, 0x514b3b, .75)
+    rect(scene, world, area.width / 2, 563, area.width, 3, 0xd1c8ac, .4)
+    for (let i = 0; i < 8; i++) rect(scene, world, area.width / 2, 636 + i * 12, area.width, 12, 0x272923, .04 + i * .018)
+
   }
 }
 /* === [ 担当 : 250116 中村伊安 ] ===

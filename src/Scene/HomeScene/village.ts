@@ -1,3 +1,4 @@
+import townPaving from '../../assets/stage/town/limestone-paving.png'
 import { TOWN_ZOOM } from './townScale'
 import { registerGui } from '../../utils/ui/layout';
 /* ==================================
@@ -16,7 +17,7 @@ import { prepareTownProps, drawTownGround, drawTownFeature, drawInteractiveProp 
 /* === [ 担当 : 250116 中村伊安 ] ===
  * 処理内容 : 村の表示部品を定義する
  * ================================== */
-export const villageAssets = { 'home-house1': house1, 'home-house2': house2, 'home-tavern': tavern, 'home-props': props }
+export const villageAssets = { 'home-house1': house1, 'home-house2': house2, 'home-tavern': tavern, 'home-props': props, 'town-paving': townPaving }
 
 // 素材の透明な余白を除いたフレーム。元の画像ファイルは変更しない。
 export function trimFrame(scene: Phaser.Scene, key: string, frame = 'building', alphaThreshold = 0): void {
