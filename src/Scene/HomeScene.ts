@@ -17,7 +17,7 @@ import { homeAnimationData, homeAttackCombos, homeAnimationNames, homeClickActio
 
 import { createButton } from './HomeScene/buttons'
 import { villageAssets, createVillage, setupVillageScroll } from './HomeScene/village'
-import { getTownArea, townAreas, type TownAreaId, type TownMapDestination, type VillageStop } from './HomeScene/townAreas'
+import { getTownArea, townAreas, townArrivalX, type TownAreaId, type TownMapDestination, type VillageStop, type TownExit } from './HomeScene/townAreas'
 import { createTownMap, preloadTownMap } from './HomeScene/townMap'
 import { preloadTitlePetals, createTitlePetals } from './title/TitlePetals'
 //debug機能
@@ -32,7 +32,7 @@ export class HomeScene extends Phaser.Scene {
    * 処理内容 : 状態・能力値・操作対象を保持する
    * ================================== */
   private navigate!: (destination: string) => void
-  private readonly backgroundKeys = ['bg1', 'bg2', 'bg3', 'bg4']
+
 
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 初期状態と画面キーを設定する
@@ -83,9 +83,8 @@ export class HomeScene extends Phaser.Scene {
     const scaleX = width / 1280
     const scaleY = height / 720
 
-    // 1. ホームに戻るたびに背景を1→2→3→4→1の順で切り替える
-    const bgIndex = this.registry.get('bgIndex') ?? 0
-    const bgKey = this.backgroundKeys[bgIndex % this.backgroundKeys.length]
+    // 場所ごとに背景を固定して、帰還時も町の位置関係を保つ。
+    const bgKey = area.background
     
     // 背景画像を追加して画面サイズに合わせる
     const bg = this.add.image(width / 2, height / 2, bgKey)
@@ -101,8 +100,7 @@ export class HomeScene extends Phaser.Scene {
       if (!beforePetals.has(child) && child instanceof Phaser.GameObjects.Image) child.setScrollFactor(0)
     })
 
-    // 次回戻ってきたとき用にインデックスを更新
-    this.registry.set('bgIndex', (bgIndex + 1) % this.backgroundKeys.length)
+    // エリア固有の背景を使用。
 
     // UI用のコンテナ
     const ui = this.add.container(0, 0).setScrollFactor(0).setDepth(40)
@@ -131,6 +129,7 @@ export class HomeScene extends Phaser.Scene {
      * ================================== */
     const savedX = Phaser.Math.Clamp(this.registry.get(positionKey) ?? area.spawn, 32, area.width - 32)
     const player = createCharacterSprite(this, savedX * scaleX, 568 * scaleY, 'home-player-idle', 'home-player-idle')
+    player.setName('town-player')
     player.setOrigin(.5, 1).setScale(1.6 * scaleX, 1.6 * scaleY).setDepth(10)
     // 主人公は建物と道より手前に描画する。
     // スプライトシートの余白が、建物や看板のタッチを遮らないようにする。
@@ -269,8 +268,9 @@ export class HomeScene extends Phaser.Scene {
         entering = true
         clearTarget()
         travelling = false
-        visitArea(stop.area)
+        visitArea(stop.area, area.id)
       } else if (stop.scene) {
+        this.registry.set(positionKey, stop.door)
         entering = true
         clearTarget()
         travelling = false
@@ -313,7 +313,7 @@ export class HomeScene extends Phaser.Scene {
             entering = true
             status.setText(arrived.label + 'に到着しました')
             this.time.delayedCall(180, () => {
-              if (arrived.area) visitArea(arrived.area)
+              if (arrived.area) visitArea(arrived.area, area.id)
               else if (arrived.scene) this.navigate(arrived.scene)
             })
           }
@@ -353,9 +353,7 @@ export class HomeScene extends Phaser.Scene {
      * 処理内容 : 移動先エリアと出現位置を保存し、主人公を配置・画面を切り替える
      * ================================== */
     const visitArea = (id: TownAreaId, fromArea?: TownAreaId, position?: number): void => {
-      const spawnX = position ?? (fromArea
-        ? townAreas[id].stops.find(stop => stop.area === fromArea)?.door
-        : undefined) ?? townAreas[id].spawn
+      const spawnX = Phaser.Math.Clamp(position ?? townArrivalX(id, fromArea), 32, townAreas[id].width - 32)
       this.registry.set('home-town-area', id)
       this.registry.set('home-town-x-' + id, spawnX)
       if (id === area.id) {
@@ -375,13 +373,48 @@ export class HomeScene extends Phaser.Scene {
     const visitMapDestination = (id: TownAreaId, destination: TownMapDestination): void => {
       if (destination.area) visitArea(destination.area, id, destination.x)
       else if (destination.scene) {
-        if (this.registry.get('home-town-area') !== id) {
-          this.registry.set('home-town-x-' + id, townAreas[id].spawn)
-        }
+        this.registry.set('home-town-x-' + id, destination.x ?? townAreas[id].spawn)
         this.registry.set('home-town-area', id)
         this.navigate(destination.scene)
       }
     }
+    // Edge travel is explicit: reaching an edge reveals a button; it never warps automatically.
+    let edgeExit: TownExit | undefined
+    const edgePanel = this.add.container(width / 2, 610 * scaleY).setName('town-edge-prompt').setScrollFactor(0).setVisible(false)
+    const edgeButton = this.add.rectangle(0, 0, 310 * scaleX, 58 * scaleY, 0x344c3c, .97)
+      .setStrokeStyle(2, 0xd4bd84).setInteractive({ useHandCursor: true }).setName('town-edge-travel').setScrollFactor(0)
+    const edgeCaption = this.add.text(0, 0, '', { fontFamily: '"Yu Gothic", sans-serif', fontSize: '20px', color: '#fff2d2' }).setOrigin(.5).setScrollFactor(0)
+    edgePanel.add([edgeButton, edgeCaption])
+    ui.add(edgePanel)
+    const takeExit = (): void => {
+      if (!edgeExit || !edgePanel.visible || mapOpen || entering || isActing || !this.input.enabled) return
+      const exit = edgeExit
+      entering = true
+      clearTarget()
+      travelling = false
+      Object.values(keys ?? {}).forEach(key => key.reset())
+      edgePanel.setVisible(false)
+      if (exit.area) visitArea(exit.area, area.id)
+      else if (exit.scene) this.navigate(exit.scene)
+    }
+    edgeButton.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) takeExit() })
+    const confirmExit = (event: KeyboardEvent): void => { if (!event.repeat) takeExit() }
+    this.input.keyboard?.on('keydown-E', confirmExit)
+    const updateExit = (): void => {
+      const side = player.x <= 110 * scaleX ? 'left' : player.x >= (area.width - 110) * scaleX ? 'right' : area.exits.branch && Math.abs(player.x - area.width / 2 * scaleX) <= 85 * scaleX ? 'branch' : undefined
+      edgeExit = side ? area.exits[side] : undefined
+      const visible = !!edgeExit && !mapOpen && !entering && !isActing && this.input.enabled
+      edgePanel.setVisible(visible)
+      edgeButton.input!.enabled = visible
+      if (visible) {
+        edgeCaption.setText((side === 'left' ? '← ' : '') + edgeExit!.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : '') + '  [E]')
+      }
+    }
+    this.events.on(Phaser.Scenes.Events.UPDATE, updateExit)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.UPDATE, updateExit)
+      this.input.keyboard?.off('keydown-E', confirmExit)
+    })
     let closeMap: (() => void) | undefined
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 主人公の動作を中断して町マップを開閉する
@@ -401,6 +434,7 @@ export class HomeScene extends Phaser.Scene {
       player.play('home-player-idle', true)
       Object.values(keys ?? {}).forEach(key => key.reset())
       mapOpen = true
+      edgePanel.setVisible(false)
       closeMap = createTownMap(this, area.id, visitMapDestination, () => {
         mapOpen = false
         closeMap = undefined

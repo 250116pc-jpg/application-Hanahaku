@@ -48,7 +48,13 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   drawTownFeature(scene, world, area)
   drawTownGround(scene, world, area)
   const textStyle = { fontFamily: 'sans-serif', fontSize: '22px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }
-  for (const stop of area.stops) {
+  const exitStops: VillageStop[] = Object.entries(area.exits).map(([side, exit]) => ({
+    x: side === 'branch' ? area.width / 2 : side === 'left' ? 92 : area.width - 92,
+    door: side === 'branch' ? area.width / 2 : side === 'left' ? 60 : area.width - 60,
+    key: '', label: (side === 'left' ? '← ' : '') + exit.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : ''),
+    width: side === 'branch' ? 220 : 160, area: exit.area, scene: exit.scene,
+  }))
+  for (const stop of [...area.stops, ...exitStops]) {
     if (stop.key) {
       trimFrame(scene, stop.key)
       const art = scene.add.image(stop.x, 558, stop.key, 'building').setOrigin(.5, 1)
@@ -67,7 +73,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
       world.add(scene.add.rectangle(stop.x, 485, 12, 146, 0x61452e))
       const sign = scene.add.rectangle(stop.x, 445, stop.width, 60, 0x4b6550).setStrokeStyle(3, 0xdcc18a)
       world.add(sign)
-      world.add(scene.add.text(stop.x, 445, stop.area ? stop.label + ' →' : stop.label, { ...textStyle, fontSize: '18px' }).setOrigin(.5))
+      world.add(scene.add.text(stop.x, 445, stop.label, { ...textStyle, fontSize: '18px' }).setOrigin(.5))
       sign.setInteractive({ useHandCursor: true }).on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) select(stop) })
     }
     if (stop.key || stop.prop) {

@@ -44,6 +44,7 @@ import { characterAnimations } from '../../animation/animationData.ts';
 import { Player } from './Player.ts';
 import { Enemy, isEnemyStats } from './Enemy.ts';
 import { StageHUD } from './StageHUD.ts';
+import { createStageGimmicks } from './StageGimmicks';
 import { createStageMinimap } from './StageMinimap';
 import { createStageAtmosphere } from './StageAtmosphere';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -53,6 +54,10 @@ import testData from '../test_data';
 /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
  * 処理内容 : 花IDと画像コードの対応、および花・スキル演出・状態アイコンの画像一覧を用意する
  * ================================== */
+const area1Backgrounds = import.meta.glob('../../assets/stage/area1/background-*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const area1Maps = import.meta.glob('../../assets/stage/area1/stage-*.tmj', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const area1StageIds = [2, 4, 6, 8, 10];
+
 const flowerCodes: Record<number, string> = Object.fromEntries(formationData.characters.map(flower => [flower.id, flower.code]));
 const pixelFlowerUrls = import.meta.glob('../../assets/images/pixel_flowers/*.png', {
   eager: true, query: '?url', import: 'default',
@@ -79,10 +84,14 @@ export class StageScene extends Phaser.Scene {
   private hud!: StageHUD;
   private enemies: Enemy[] = [];
   private stageId = 2;
+  private get area1Index(): number { return area1StageIds.indexOf(this.stageId) + 1; }
+  private get mapKey(): string { return this.area1Index ? `area1-map-${this.area1Index}` : 'map'; }
+  private get backgroundKey(): string { return this.area1Index ? `area1-bg-${this.area1Index}` : 'stage-background'; }
   private stageNumber?: string;
   private isEnding = false;
   private captive?: PrototypeFlower;
   private rescueX = 0;
+  private rescueGroundY = 480;
   private rescueArt?: Phaser.GameObjects.Image;
   private rescueSeal?: Phaser.GameObjects.Arc;
   private rescuePrompt?: Phaser.GameObjects.Text;
@@ -114,7 +123,7 @@ export class StageScene extends Phaser.Scene {
     const phpBaseUrl = getPhpBaseUrl();
     this.load.image('stage-terrain', terrainImg);
     this.load.image('stage-props', propsImg);
-    this.load.image('stage-background', backgroundImg);
+    this.load.image(this.backgroundKey, (this.area1Index === 5 ? backgroundImg : area1Backgrounds[`../../assets/stage/area1/background-${this.area1Index}.png`] ?? backgroundImg));
     this.load.image('stage-bag', bagButton);
     this.load.image('stage-settings', settingButton);
     this.load.image('stage-attack', attackButton);
@@ -137,7 +146,7 @@ export class StageScene extends Phaser.Scene {
       skillIcon01, skillIcon02, skillIcon03, skillIcon04, skillIcon05,
       skillIcon06, skillIcon07, skillIcon08, skillIcon09, skillIcon10
     ].forEach((icon, index) => this.load.image(`flower-skill-${index + 1}`, icon));
-    this.load.tilemapTiledJSON('map', mapUrl);
+    this.load.tilemapTiledJSON(this.mapKey, area1Maps[`../../assets/stage/area1/stage-1-${this.area1Index}.tmj`] ?? mapUrl);
     this.load.json(`stage-data-${this.stageId}`, `${phpBaseUrl}/stage/data.php?id=${this.stageId}`);
     this.load.spritesheet('stage-enemy-idle', enemyIdle, { frameWidth: 30, frameHeight: 30 });
     this.load.spritesheet('stage-enemy-run', enemyRun, { frameWidth: 30, frameHeight: 30 });
@@ -186,11 +195,11 @@ export class StageScene extends Phaser.Scene {
     const map = this.createMap();
     if (!map) return;
 
-    this.add.image(0, 0, 'stage-background')
+    this.add.image(0, 0, this.backgroundKey)
       .setOrigin(0, 0)
-      .setDisplaySize(this.scale.width + (map.widthInPixels - this.scale.width) * .8, Math.max(map.heightInPixels, this.scale.height))
+      .setDisplaySize(this.scale.width + (map.widthInPixels - this.scale.width) * (this.area1Index ? .35 : 1), Math.max(map.heightInPixels, this.scale.height))
       // Keep ruins and castle aligned with the tiled ground while the camera follows the player.
-      .setScrollFactor(1, 1)
+      .setScrollFactor(this.area1Index ? .35 : 1, 1)
       .setDepth(-100);
     this.createMapDecorations(map);
 
@@ -213,15 +222,18 @@ export class StageScene extends Phaser.Scene {
 
     this.enemies = this.createEnemies(this.stageId);
     this.setupWorld(map);
-    createStageAtmosphere(this, map, this.player, this.enemies);
+    createStageGimmicks(this, map, this.player, this.enemies);
+    createStageAtmosphere(this, map, this.player, this.enemies, this.area1Index);
 
     // UI（HUD）の生成を StageHUD クラスに委譲
     this.hud = new StageHUD(this, this.player, this.enemies);
     this.hud.create(data.stageId, data.stageNumber);
     if (isBattlePreview) this.add.text(24, 218, '演出プレビュー · 保存なし', { fontSize: '14px', color: '#e6cf9c', backgroundColor: '#162330', padding: { x: 10, y: 6 } }).setScrollFactor(0).setDepth(2000);
-    if (this.captive && !isBattlePreview) this.createRescuePoint(map.widthInPixels - 96);
+    const rescueX = map.widthInPixels - 96;
+    this.rescueGroundY = map.getLayer('地形')?.tilemapLayer?.getTilesWithin(Math.floor(rescueX / map.tileWidth), 0, 1, map.height).find(tile => tile.collides)?.pixelY ?? 480;
+    if (this.captive && !isBattlePreview) this.createRescuePoint(rescueX);
     createStageMinimap(this, map, this.player, this.enemies,
-      this.captive && !isBattlePreview ? { x: this.rescueX, y: 420 } : undefined);
+      this.captive && !isBattlePreview ? { x: this.rescueX, y: this.rescueGroundY - 60 } : undefined);
   }
 
   /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
@@ -230,11 +242,11 @@ export class StageScene extends Phaser.Scene {
   private createRescuePoint(x: number): void {
     const flower = this.captive!;
     this.rescueX = x;
-    this.rescueSeal = this.add.circle(x, 420, 49, 0x372852, 0.85)
+    this.rescueSeal = this.add.circle(x, this.rescueGroundY - 60, 49, 0x372852, 0.85)
       .setStrokeStyle(3, 0xd2b5fa).setDepth(6);
-    const art = this.add.image(x, 420, flower.key).setDepth(7).setTintFill(0x211831);
+    const art = this.add.image(x, this.rescueGroundY - 60, flower.key).setDepth(7).setTintFill(0x211831);
     this.rescueArt = art.setScale(76 / Math.max(art.width, art.height));
-    this.rescuePrompt = this.add.text(x + 72, 346, '封印された花　敵を全滅させよう', {
+    this.rescuePrompt = this.add.text(x + 72, this.rescueGroundY - 134, '封印された花　敵を全滅させよう', {
       fontSize: '18px', color: '#fff4df', backgroundColor: '#252035', padding: { x: 10, y: 6 },
     }).setOrigin(1, 0.5).setDepth(8);
     this.rescuePrompt.on('pointerup', () => this.contractRescuedFlower());
@@ -251,7 +263,7 @@ export class StageScene extends Phaser.Scene {
    * 処理内容 : 主人公が救出地点の近くにいるか判定する
    * ================================== */
   private canReachRescuePoint(): boolean {
-    return Math.abs(this.player.x - this.rescueX) <= 105 && Math.abs(this.player.y - 480) <= 105;
+    return Math.abs(this.player.x - this.rescueX) <= 105 && Math.abs(this.player.y - this.rescueGroundY) <= 105;
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===
@@ -311,7 +323,7 @@ export class StageScene extends Phaser.Scene {
    * 処理内容 : タイルマップと地形を生成する
    * ================================== */
   private createMap(): Phaser.Tilemaps.Tilemap | null {
-    const map = this.make.tilemap({ key: 'map' });
+    const map = this.make.tilemap({ key: this.mapKey });
     const tileset = map.addTilesetImage('Cainos Ground', 'stage-terrain');
 
     if (!tileset) return null;

@@ -394,7 +394,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   public isGuarding(): boolean {
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     // 地上で下キーか防御ボタンを押すと防御
-    return !this.dead && this.action === null && body?.blocked.down === true &&
+    return !this.dead && this.action === null && (body?.blocked.down === true || body?.touching.down === true) &&
       battleNow(this.scene) >= this.chargeUntil &&
       (this.cursors?.down?.isDown === true || this.guardHeld);
   }
@@ -426,7 +426,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const extraGravity = isFalling ? this.FALL_GRAVITY_BONUS : 0;
     const gravityScale = isFalling ? AIR_GRAVITY_SCALE * FALL_GRAVITY_REDUCTION : AIR_GRAVITY_SCALE;
     // 上昇と下降で重力を変更
-    body.setGravityY(!body.blocked.down
+    body.setGravityY(!(body.blocked.down || body.touching.down)
       ? (worldGravity + extraGravity) * gravityScale - worldGravity
       : 0);
 
@@ -446,9 +446,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // 地上にいる場合のみジャンプ
-    if (this.cursors.up?.isDown && body.blocked.down) this.jump();
+    if (this.cursors.up?.isDown && (body.blocked.down || body.touching.down)) this.jump();
 
-    const isGrounded = body.blocked.down && body.velocity.y >= 0;
+    const isGrounded = (body.blocked.down || body.touching.down) && body.velocity.y >= 0;
     if (isGrounded && !this.wasGrounded && this.scene.scene.key === SCENE_KEYS.STAGE) {
       playSe(this.scene, PLAYER_RUN_STEP_KEYS[0], 0.3);
     }
@@ -489,7 +489,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.scene.scene.key !== SCENE_KEYS.STAGE) return;
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     if (!body?.enable || this.dead || this.action !== null || this.scene.physics.world.isPaused ||
-        !body.blocked.down || body.velocity.x === 0 || Math.abs(body.deltaX()) < 0.01) return;
+        !(body.blocked.down || body.touching.down) || body.velocity.x === 0 || Math.abs(body.deltaX()) < 0.01) return;
 
     playSe(this.scene, PLAYER_RUN_STEP_KEYS[this.nextRunStep], 0.4);
     this.nextRunStep = (this.nextRunStep + 1) % PLAYER_RUN_STEP_KEYS.length;
@@ -515,7 +515,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.playAnimation(body.velocity.y <= 0 ? 'player-jump' : 'player-fall');
       }
     }
-    if (this.action === null && battleNow(this.scene) >= Math.max(this.chargeUntil, this.comboUntil) && !this.isGuarding() && body.blocked.down && body.velocity.y >= 0) {
+    if (this.action === null && battleNow(this.scene) >= Math.max(this.chargeUntil, this.comboUntil) && !this.isGuarding() && (body.blocked.down || body.touching.down) && body.velocity.y >= 0) {
       this.setVelocityY(-this.JUMP_POWER * JUMP_POWER_SCALE);
       this.landingAnimationPlaying = false;
       this.playAnimation('player-jump');
@@ -528,7 +528,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    * ================================== */
   public attack(targets: readonly CombatTarget[] = []): void {
     const body = this.body as Phaser.Physics.Arcade.Body;
-    if (body && (!body.blocked.down || body.velocity.y < 0)) {
+    if (body && (!(body.blocked.down || body.touching.down) || body.velocity.y < 0)) {
       this.startAirAttack(targets);
       return;
     }
@@ -574,7 +574,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body;
     const ready = (this.anims.currentFrame?.index ?? 0) >= 3;
     const swordX = this.x;
-    if (ready && !body.blocked.down) this.setVelocityY(Math.max(body.velocity.y, 420));
+    if (ready && !(body.blocked.down || body.touching.down)) this.setVelocityY(Math.max(body.velocity.y, 420));
     // 落下攻撃のすり抜け防止
     if (ready && body.velocity.y >= 0 && this.airAttackTargets) {
       const top = Math.min(this.airAttackPreviousY, this.y) - 24;
@@ -590,7 +590,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
     }
     this.airAttackPreviousY = this.y;
-    if (body.blocked.down && body.velocity.y >= 0) {
+    if ((body.blocked.down || body.touching.down) && body.velocity.y >= 0) {
       this.airAttackTargets = null;
       this.action = null;
       this.setVelocityX(0);

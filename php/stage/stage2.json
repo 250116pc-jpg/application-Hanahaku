@@ -2,8 +2,26 @@
   "id": 2,
   "name": "1-1",
   "enemies": [
-    { "id": 1, "enhancementId": 1, "level": 1, "x": 560, "y": 480 },
-    { "id": 2, "enhancementId": 1, "level": 1, "x": 1040, "y": 480 },
-    { "id": 3, "enhancementId": 1, "level": 1, "x": 1560, "y": 480 }
+    {
+      "id": 1,
+      "enhancementId": 1,
+      "level": 1,
+      "x": 432,
+      "y": 448
+    },
+    {
+      "id": 2,
+      "enhancementId": 1,
+      "level": 1,
+      "x": 1168,
+      "y": 512
+    },
+    {
+      "id": 3,
+      "enhancementId": 1,
+      "level": 1,
+      "x": 1744,
+      "y": 416
+    }
   ]
 }

@@ -64,17 +64,17 @@ export function drawTownFeature(scene: Phaser.Scene, world: World, area: TownAre
     rect(scene, world, 640, 279, 1280, 558, 0x9e8768)
     addTownProp(scene, world, 'barrel', 955, 558, 2.5)
   } else if (area.id === 'plaza') {
-    addTownProp(scene, world, 'tree', 1420, 558, 2.8)
-    addTownProp(scene, world, 'bench', 1050, 558, 2)
-    addTownProp(scene, world, 'flowers', 580, 558, 1.5)
+    addTownProp(scene, world, 'tree', 960, 558, 2.8)
+    addTownProp(scene, world, 'bench', 760, 558, 2)
+    addTownProp(scene, world, 'flowers', 660, 558, 1.5)
   } else if (area.id === 'market') {
-    addTownProp(scene, world, 'market', 1130, 558, 2)
-    addTownProp(scene, world, 'barrel', 470, 558, 2)
-    addTownProp(scene, world, 'flowers', 1660, 558, 1.5)
+    addTownProp(scene, world, 'market', 780, 558, 2)
+    addTownProp(scene, world, 'barrel', 1360, 558, 2)
+    addTownProp(scene, world, 'flowers', 900, 558, 1.5)
   } else if (area.id === 'avenue') {
-    addTownProp(scene, world, 'tree', 1160, 558, 2.8)
-    addTownProp(scene, world, 'bench', 1600, 558, 2.5)
-    addTownProp(scene, world, 'flowers', 1800, 558, 1.6)
+    addTownProp(scene, world, 'tree', 800, 558, 2.8)
+    addTownProp(scene, world, 'bench', 530, 558, 2.5)
+    addTownProp(scene, world, 'flowers', 660, 558, 1.6)
   } else {
     addTownProp(scene, world, 'tree', 390, 558, 2.2)
   }

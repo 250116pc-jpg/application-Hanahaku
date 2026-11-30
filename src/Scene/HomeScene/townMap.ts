@@ -6,7 +6,7 @@ import { registerGui, registerButton } from '../../utils/ui/layout';
  * 氏名：中村伊安
  * ================================== */
 import Phaser from 'phaser'
-import { townAreas, type TownAreaId, type TownMapDestination } from './townAreas'
+import { townAreas, townShortcuts, type TownAreaId, type TownMapDestination } from './townAreas'
 
 import townArt from '../../assets/ui/town-map/pixel-town-overview.png'
 import homeArt from '../../assets/ui/town-map/pixel-home.png'
@@ -55,19 +55,43 @@ export function createTownMap(
     return object
   }
   const label = (x: number, y: number, value: string, size: number): Phaser.GameObjects.Text =>
-    scene.add.text(x, y, value, { fontFamily, fontSize: size + 'px', color: '#243d30' }).setOrigin(.5)
+    scene.add.text(x, y, value, { fontFamily, fontSize: size + 'px', color: '#243d30' }).setOrigin(.5).setScrollFactor(0)
 
   add(scene.add.rectangle(640, 360, 1280, 720, 0x172e24, .82)).setInteractive()
   add(scene.add.rectangle(640, 360, 1192, 672, 0x4a3426)).setStrokeStyle(2, 0xb9945c)
   scene.textures.get('town-map-overview').setFilter(Phaser.Textures.FilterMode.NEAREST)
   add(scene.add.image(640, 360, 'town-map-overview')).setDisplaySize(1172, 652)
-  add(scene.add.rectangle(640, 360, 1160, 640)).setStrokeStyle(1, 0x3e7250, .65)
+  add(scene.add.rectangle(640, 360, 1160, 640, 0xe6e5cf, .91)).setStrokeStyle(1, 0x3e7250, .65)
 
   add(scene.add.rectangle(235, 69, 290, 51, 0xf2f8e8, .97)).setStrokeStyle(1, 0x61916a)
   add(label(235, 69, '花咲く街の地図', 26))
   const closeButton = add(scene.add.rectangle(1125, 77, large ? 156 : 124, large ? 68 : 52, 0x315942)).setInteractive({ useHandCursor: true })
   const closeCaption = add(label(1125, 77, '閉じる ×', large ? 24 : 20)).setColor('#fffdf1')
   add(label(640, 666, '建物を選んで移動', 16)).setBackgroundColor('#f2f8e8').setPadding(12, 4)
+
+  // Five explicit routes keep the three-way junctions clear without crossing roads.
+  const road = add(scene.add.graphics())
+  const routes: Array<[TownAreaId, TownAreaId, 'start' | 'end' | 'straight']> = [
+    ['atelier', 'plaza', 'start'],
+    ['plaza', 'market', 'start'],
+    ['market', 'avenue', 'end'],
+    ['plaza', 'avenue', 'straight'],
+    ['avenue', 'gate', 'start'],
+  ]
+  const paths = routes.map(([from, to, bend]) => {
+    const a = townAreas[from], b = townAreas[to]
+    const start = new Phaser.Math.Vector2(a.mapX, a.mapY + 25)
+    const end = new Phaser.Math.Vector2(b.mapX, b.mapY + 25)
+    const control = bend === 'start' ? new Phaser.Math.Vector2(start.x, end.y)
+      : bend === 'end' ? new Phaser.Math.Vector2(end.x, start.y)
+      : new Phaser.Math.Vector2((start.x + end.x) / 2, (start.y + end.y) / 2)
+    return new Phaser.Curves.QuadraticBezier(start, control, end).getPoints(40)
+  })
+  road.lineStyle(13, 0xa99a77, 1)
+  paths.forEach(path => road.strokePoints(path, false))
+  road.lineStyle(8, 0xe0d2ad, 1)
+  paths.forEach(path => road.strokePoints(path, false))
+  add(label(640, 536, 'よく使う施設へ直接移動', 18))
 
   const landmarks: { id: TownAreaId; name: Phaser.GameObjects.Text; halo: Phaser.GameObjects.Ellipse }[] = []
   let selected: TownAreaId | null = null
@@ -110,6 +134,7 @@ export function createTownMap(
       landmark.halo.setVisible(active)
       landmark.name.setColor(active ? '#fff0ab' : '#ffffff')
     }
+    root.bringToTop(details)
     details.removeAll(true)
     if (!selected) return
 
@@ -143,6 +168,17 @@ export function createTownMap(
     }
   }
 
+  townShortcuts.forEach(({ area, destination }, index) => {
+    const x = 340 + index * 200
+    const button = add(scene.add.rectangle(x, 578, 178, large ? 64 : 54, 0x315942))
+      .setStrokeStyle(1, 0xa7b58b).setName('town-shortcut-' + destination.scene).setInteractive({ useHandCursor: true })
+    add(label(x, 578, destination.label + ' ›', large ? 23 : 20)).setColor('#fff5dd')
+    button.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.getDistance() >= 10) return
+      close()
+      travel(area, destination)
+    })
+  })
   registerButton(scene, 'HomeScene.closeMap', [closeButton, closeCaption], { x: 1125, y: 77 })
   closeButton.on('pointerup', close)
   return close
