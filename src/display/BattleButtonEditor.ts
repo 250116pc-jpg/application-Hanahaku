@@ -75,6 +75,9 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
   let selected = buttons[0].key;
   const nodes = new Map<string, HTMLButtonElement>();
   const label = document.createElement('label');
+  const status = document.createElement('div');
+  let finishButton: HTMLButtonElement | undefined;
+  let hasOverlap = false;
   const slider = document.createElement('input');
   slider.type = 'range'; slider.min = '50'; slider.max = '180'; slider.setAttribute('aria-label', '選択したボタンの大きさ');
   const draw = (): void => {
@@ -87,8 +90,33 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
       const radiusY = p.size * unit / 2 / rect.height;
       p.x = Phaser.Math.Clamp(p.x, radiusX, 1 - radiusX);
       p.y = Phaser.Math.Clamp(p.y, radiusY, 1 - radiusY);
-      const overlap = buttons.some(other => other.key !== b.key && Math.hypot((draft[other.key].x - p.x) * rect.width, (draft[other.key].y - p.y) * rect.height) < (draft[other.key].size + p.size) * unit / 2);
-      Object.assign(nodes.get(b.key)!.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', width: p.size * unit + 'px', height: p.size * unit + 'px', fontSize: p.size * unit + 'px', outline: overlap ? '2px solid #ff7979' : b.key === selected ? '2px solid #8ce4ff' : 'none' });
+    }
+    // 全ボタンを画面内に収めた後で、重なっている組み合わせを判定する。
+    const overlapping = new Set<string>();
+    const pairs: string[] = [];
+    buttons.forEach((button, index) => {
+      const p = draft[button.key];
+      for (const other of buttons.slice(index + 1)) {
+        const q = draft[other.key];
+        if (Math.hypot((q.x - p.x) * rect.width, (q.y - p.y) * rect.height) < (q.size + p.size) * unit / 2) {
+          overlapping.add(button.key); overlapping.add(other.key);
+          pairs.push(`${button.name}と${other.name}`);
+        }
+      }
+    });
+    hasOverlap = pairs.length > 0;
+    for (const b of buttons) {
+      const p = draft[b.key];
+      Object.assign(nodes.get(b.key)!.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', width: p.size * unit + 'px', height: p.size * unit + 'px', fontSize: p.size * unit + 'px', outline: overlapping.has(b.key) ? '2px solid #ff7979' : b.key === selected ? '2px solid #8ce4ff' : 'none' });
+    }
+    status.textContent = hasOverlap
+      ? `${pairs.join('、')}が重なっています。赤い枠のボタンを離すか小さくしてください。重なりを解消すると完了できます。`
+      : '重なりはありません。「完了」で保存できます。';
+    status.style.color = hasOverlap ? '#ffabab' : '#c3edcf';
+    if (finishButton) {
+      finishButton.disabled = hasOverlap;
+      finishButton.style.opacity = hasOverlap ? '.45' : '1';
+      finishButton.style.cursor = hasOverlap ? 'not-allowed' : 'pointer';
     }
     label.textContent = buttons.find(b => b.key === selected)!.name + ' の大きさ　' + Math.round(draft[selected].size / defaults[selected].size * 100) + '%';
     slider.value = String(draft[selected].size);
@@ -138,8 +166,8 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
     controls.append(step);
   }
   panel.append(controls);
-  const status = document.createElement('div');
-  status.textContent = '赤い枠はボタン同士の重なりを示します。';
+  status.id = 'battle-button-layout-status';
+  status.setAttribute('aria-live', 'polite');
   status.setAttribute('role', 'status');
   controls.append(status);
   const cleanup = (): void => { scene.input.enabled = inputWasEnabled; root.remove(); observer.disconnect(); scene.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup); previousFocus?.focus(); };
@@ -149,10 +177,13 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
     action.onclick = () => {
       if (name === '初期位置に戻す') { for (const b of buttons) draft[b.key] = { ...defaults[b.key] }; draw(); }
       else if (name === '完了') {
+        draw();
+        if (hasOverlap) return;
         try { localStorage.setItem(KEY, JSON.stringify(draft)); cleanup(); } catch { status.textContent = '保存できませんでした。もう一度お試しください。'; }
       } else cleanup();
     };
     action.type = 'button'; action.style.minHeight = '44px';
+    if (name === '完了') { finishButton = action; action.setAttribute('aria-describedby', status.id); }
     controls.append(action);
   }
   document.body.append(root);
