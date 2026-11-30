@@ -41,4 +41,5 @@ export function showDebugSceneName(scene: Phaser.Scene): void {
 /* === [ 担当 : 250116 中村伊安 ] ===
  * 処理内容 : デバッグ設定・起動モードを定義する
  * ================================== */
-export const isBattlePreview = import.meta.env.DEV && new URLSearchParams(location.search).get('battle-preview') === '1';
+export const isTutorialPreview = import.meta.env.DEV && new URLSearchParams(location.search).get('tutorial-preview') === '1';
+export const isBattlePreview = import.meta.env.DEV && (isTutorialPreview || new URLSearchParams(location.search).get('battle-preview') === '1');

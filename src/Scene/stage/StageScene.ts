@@ -5,7 +5,7 @@
  * ================================== */
 import { transitionWithLoading } from '../../utils/ui/scene-loading';
 import { battleNow } from './BattleClock';
-import { isBattlePreview } from '../../debug';
+import { isBattlePreview, isTutorialPreview } from '../../debug';
 import formationData from '../../../php/flower/formation.json';
 import { getPhpBaseUrl } from '../../auth/PhpBaseUrl';
 import { createGardenEnemyAnimations } from './gardenEnemies';
@@ -43,6 +43,9 @@ import { characterAnimations } from '../../animation/animationData.ts';
 // 分割したクラスのインポート
 import { Player } from './Player.ts';
 import { Enemy, isEnemyStats } from './Enemy.ts';
+import tutorialStage from '../../../php/stage/stage2.json';
+import tutorialEnemy from '../../../php/enemy/enemy1.json';
+import { BattleTutorial } from './BattleTutorial';
 import { StageHUD } from './StageHUD.ts';
 import { createStageGimmicks, preloadStageGimmickAudio } from './StageGimmicks';
 import { createStageMinimap } from './StageMinimap';
@@ -83,6 +86,7 @@ export class StageScene extends Phaser.Scene {
    * 処理内容 : 状態・能力値・操作対象を保持する
    * ================================== */
   private hud!: StageHUD;
+  private tutorial?: BattleTutorial;
   private enemies: Enemy[] = [];
   private stageId = 2;
   private get area1Index(): number { return area1StageIds.indexOf(this.stageId) + 1; }
@@ -149,7 +153,15 @@ export class StageScene extends Phaser.Scene {
       skillIcon06, skillIcon07, skillIcon08, skillIcon09, skillIcon10
     ].forEach((icon, index) => this.load.image(`flower-skill-${index + 1}`, icon));
     this.load.tilemapTiledJSON(this.mapKey, area1Maps[`../../assets/stage/area1/stage-1-${this.area1Index}.tmj`] ?? mapUrl);
-    this.load.json(`stage-data-${this.stageId}`, `${phpBaseUrl}/stage/data.php?id=${this.stageId}`);
+    if (isTutorialPreview) {
+      // 確認用モードはDBやログインなしで試せる。通常プレイは従来のAPIを使用。
+      this.cache.json.remove(`stage-data-${this.stageId}`);
+      this.cache.json.add(`stage-data-${this.stageId}`, {
+        ...tutorialStage, enemies: tutorialStage.enemies.map(enemy => ({
+          ...enemy, stats: { ...tutorialEnemy, level: 1, job: '練習', direction: 'left' },
+        })),
+      });
+    } else this.load.json(`stage-data-${this.stageId}`, `${phpBaseUrl}/stage/data.php?id=${this.stageId}`);
     this.load.spritesheet('stage-enemy-idle', enemyIdle, { frameWidth: 30, frameHeight: 30 });
     this.load.spritesheet('stage-enemy-run', enemyRun, { frameWidth: 30, frameHeight: 30 });
     this.load.spritesheet('stage-enemy-attack', enemyAttack, { frameWidth: 90, frameHeight: 50 });
@@ -176,7 +188,7 @@ export class StageScene extends Phaser.Scene {
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : マップ・主人公・敵・戦闘HUDと衝突判定を組み立てる
    * ================================== */
-  create(data: { stageId?: number; stageNumber?: string } = {}): void {
+  create(): void {
     // 高解像度の設定画像をUI向けに縮小し、ドット絵用の描画設定でも輪郭を滑らかにする。
     if (!this.textures.exists('stage-settings-ui')) {
       const texture = this.textures.createCanvas('stage-settings-ui', 192, 192);
@@ -191,6 +203,7 @@ export class StageScene extends Phaser.Scene {
     }
     battleNow(this);
     this.isEnding = false;
+    this.tutorial = undefined;
     this.rescued = false;
     this.createSkillEffectAnimations();
     this.physics.world.drawDebug = false;
@@ -229,7 +242,7 @@ export class StageScene extends Phaser.Scene {
 
     // UI（HUD）の生成を StageHUD クラスに委譲
     this.hud = new StageHUD(this, this.player, this.enemies);
-    this.hud.create(data.stageId, data.stageNumber);
+    this.hud.create(this.stageId, this.stageNumber);
     if (isBattlePreview) this.add.text(24, 218, '演出プレビュー · 保存なし', { fontSize: '14px', color: '#e6cf9c', backgroundColor: '#162330', padding: { x: 10, y: 6 } }).setScrollFactor(0).setDepth(2000);
     const rescueX = map.widthInPixels - 96;
     this.rescueGroundY = map.getLayer('地形')?.tilemapLayer?.getTilesWithin(Math.floor(rescueX / map.tileWidth), 0, 1, map.height).find(tile => tile.collides)?.pixelY ?? 480;
@@ -551,7 +564,11 @@ export class StageScene extends Phaser.Scene {
    * ================================== */
   update(): void {
     if (!this.player || this.isEnding || !this.hud?.isReady) return;
+    if (this.stageId === 2 && !this.tutorial && (!isBattlePreview || isTutorialPreview)) {
+      this.tutorial = new BattleTutorial(this, this.player, this.enemies, this.hud, isTutorialPreview);
+    }
     this.player.update();
+    this.tutorial?.update();
     this.enemies.forEach(enemy => enemy.update(battleNow(this)));
     this.hud?.updateHealth(this.player.health, this.player.maxHealth);
 

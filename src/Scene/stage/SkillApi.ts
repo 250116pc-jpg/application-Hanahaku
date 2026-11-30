@@ -3,7 +3,7 @@
  * 学籍番号：250082、250116
  * 氏名：武田優人、中村伊安
  * ================================== */
-import { isBattlePreview } from '../../debug';
+import { isBattlePreview, isTutorialPreview } from '../../debug';
 import { getPhpBaseUrl } from '../../auth/PhpBaseUrl';
 import type { FlowerSkillType } from '../test_data.ts';
 
@@ -213,7 +213,7 @@ export async function beginStageSkillStates(
   formation: readonly (number | null)[]
 ): Promise<StageBattleState> {
   if (import.meta.env.DEV && isBattlePreview) {
-    return { skills: (await import('./SkillPreview')).buildPreviewSkillStates(flowers), flowers: [], formation: [...formation] };
+    return { skills: (await import('./SkillPreview')).buildPreviewSkillStates(flowers), flowers: [], formation: isTutorialPreview && formation.every(id => id === null) ? [1, null, null, null] : [...formation] };
   }
   const result = await postSkillRequest('begin', { stageId, formation });
   if (typeof result !== 'object' || result === null || !('flowers' in result) || !Array.isArray(result.flowers)) {

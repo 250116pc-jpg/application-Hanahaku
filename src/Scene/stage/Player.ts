@@ -53,6 +53,9 @@ export type SkillVisualHandler = (
 ) => void;
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
+  public tutorialProtected = false;
+  private touchDirection = 0;
+  public setMoveDirection(direction: number): void { this.touchDirection = Phaser.Math.Clamp(direction, -1, 1); }
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 主人公の状態管理
    * ================================== */
@@ -435,11 +438,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       // 踏み込みは上で処理済み
     } else if (this.action !== null || this.isGuarding() || battleNow(this.scene) < Math.max(this.chargeUntil, this.comboUntil)) {
       this.setVelocityX(0);
-    } else if (this.cursors.left?.isDown) {
-      this.setVelocityX(-this.PLAYER_SPEED * this.stats.agility / 100);
+    } else if (this.cursors.left?.isDown || this.touchDirection < 0) {
+      this.setVelocityX(-this.PLAYER_SPEED * this.stats.agility / 100 * (this.cursors.left?.isDown ? 1 : Math.abs(this.touchDirection)));
       this.setFlipX(true);
-    } else if (this.cursors.right?.isDown) {
-      this.setVelocityX(this.PLAYER_SPEED * this.stats.agility / 100);
+    } else if (this.cursors.right?.isDown || this.touchDirection > 0) {
+      this.setVelocityX(this.PLAYER_SPEED * this.stats.agility / 100 * (this.cursors.right?.isDown ? 1 : Math.abs(this.touchDirection)));
       this.setFlipX(false);
     } else {
       this.setVelocityX(0);
@@ -520,6 +523,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.landingAnimationPlaying = false;
       this.playAnimation('player-jump');
       playSe(this.scene, 'player-jump', 0.5);
+      this.emit('battle-jump');
     }
   }
 
@@ -554,6 +558,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.nextBasicAttackAt = now + this.stats.attackIntervalMs / (1 + (now < this.continuousUntil ? this.attackSpeedBonusPercent : 0) / 100);
     this.basicComboUntil = Math.max(this.nextBasicAttackAt, now + 600) + 900;
     this.basicAttackTargets = targets;
+    this.emit('battle-swing');
   }
 
   private startAirAttack(targets: readonly CombatTarget[]): void {
@@ -565,6 +570,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.basicComboUntil = 0;
     this.basicComboStep = -1;
     this.airAttackTargets = targets;
+    this.emit('battle-swing');
     this.airAttackPreviousY = this.y;
     this.nextBasicAttackAt = now + this.stats.attackIntervalMs / (1 + (now < this.continuousUntil ? this.attackSpeedBonusPercent : 0) / 100);
     playSe(this.scene, 'player-sword-swing');
@@ -584,6 +590,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (target) {
         this.airAttackTargets = null;
         target.receiveDamage(this.applyPlayerCritical(this.applyAttackBonus(this.stats.physicalAttack)));
+        this.emit('battle-hit');
         this.tryBasicPoison(target);
         playSe(this.scene, 'player-sword-hit', 0.65);
         this.showHit(target.x, target.y - 40);
@@ -606,6 +613,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private landBasicAttack(targets: readonly CombatTarget[]): void {
     this.showSlash();
     const hits = this.getTargetsInRange(targets, getPlayerAttackTiming().range, false);
+    if (hits.length > 0) this.emit('battle-hit');
     if (hits.length > 0) playSe(this.scene, 'player-sword-hit', 0.65);
     else playSe(this.scene, 'player-sword-swing');
     // 通常攻撃は敵1体まで
@@ -893,7 +901,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
      * ================================== */
     const now = battleNow(this.scene);
     // 死亡中や無敵中はダメージを受けない
-    if (this.dead || now < this.invulnerableUntil || amount <= 0) return;
+    if (this.tutorialProtected || this.dead || now < this.invulnerableUntil || amount <= 0) return;
     // 回避判定
     if (now < this.evasionUntil && Math.random() * 100 < this.evasionPercent) return;
 

@@ -1,3 +1,4 @@
+import { VirtualPad } from './VirtualPad';
 import { ensureGuardButtonTexture } from '../../display/GuardButtonTexture';
 import { loadBattleLayout } from '../../display/BattleButtonEditor';
 import { captureGui, registerGui, registerButton } from '../../utils/ui/layout';
@@ -9,7 +10,7 @@ import { onUiLayoutChanged } from '../../display/UiLayoutSettings';
  * 氏名：武田優人、斎藤永聖、中村伊安
  * ================================== */
 import { transitionWithLoading, trackSceneLoading } from '../../utils/ui/scene-loading';
-import { isBattlePreview } from '../../debug';
+import { isBattlePreview, isTutorialPreview } from '../../debug';
 import { loadDisplaySettings } from '../../display/DisplaySettings';
 import { battleNow } from './BattleClock';
 import { playSe, playUiSe } from '../../audio/BgmManager';
@@ -48,6 +49,8 @@ export class StageHUD {
    * 処理内容 : 状態・能力値・操作対象を保持する
    * ================================== */
   private readonly depth = 2000;
+  private readonly skillTargets = new Map<number, Phaser.GameObjects.Zone>();
+  private movementPad?: VirtualPad;
   private readonly controlButtons = new Map<string, { container: Phaser.GameObjects.Container; size: number }>();
   private placeRetreat?: () => void;
 
@@ -156,7 +159,6 @@ export class StageHUD {
       this.controlButtons.clear();
       this.placeRetreat = undefined;
     });
-    if (stageId === 2) this.createOpeningBattleGuide();
     trackSceneLoading(this.scene, this.initializeFlowerSkills(stageId ?? 2));
   }
 
@@ -187,26 +189,6 @@ export class StageHUD {
     const delayedWidth = this.hpBarWidth * this.delayedHpRatio;
     this.delayedHpBar.setSize(delayedWidth, this.hpBarHeight)
       .setPosition(this.hpBarX + delayedWidth / 2, this.hpBarY + this.hpBarHeight / 2);
-  }
-
-  private createOpeningBattleGuide(): void {
-    const width = this.scene.scale.width;
-    const guide = this.text(width / 2, 122,
-      'ジニア「影と距離を取って！」\n← → で移動   ↑ でジャンプ   ↓ 長押しで防御\n近づいたら剣ボタン。花のカードを押すとスキルが使えるよ。',
-      17, '#fff4e8').setOrigin(0.5, 0).setAlign('center')
-      .setWordWrapWidth(width - 64)
-      .setPadding(16, 9)
-      .setBackgroundColor('#162330')
-      .setDepth(this.depth + 5);
-    const close = this.text(width / 2, guide.getBounds().bottom + 3, '案内を閉じる ×', 14, '#fff4e8')
-      .setOrigin(0.5, 0).setPadding(10, 5).setBackgroundColor('#162330')
-      .setDepth(this.depth + 5).setInteractive({ useHandCursor: true })
-      .once('pointerup', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-        event.stopPropagation();
-        guide.destroy();
-        close.destroy();
-      });
-    registerButton(this.scene, 'StageScene.closeGuide', [close]);
   }
 
   private createStatusPanel(): void {
@@ -524,6 +506,25 @@ export class StageHUD {
     return dialog;
   }
 
+  /** 現在使用可能なスキルを優先し、空編成・MP不足でも案内を抜けられるようにする。 */
+  public getTutorialSkill(): { available: boolean; index: number; reason: string } {
+    const candidates = this.formation.map((id, index) => ({ id, index, skill: id === null ? undefined : this.flowerSkills.get(id) }))
+      .filter(entry => entry.skill && this.flowers.some(flower => flower.id === entry.id));
+    const ready = candidates.find(entry => (this.flowerMp.get(entry.id!) ?? 0) >= entry.skill!.mpCost &&
+      (this.flowerCooldownUntil.get(entry.id!) ?? 0) <= battleNow(this.scene));
+    return { available: !!ready, index: ready?.index ?? candidates[0]?.index ?? -1,
+      reason: candidates.length ? '今はMPか再使用時間が足りないね。次の戦闘で試そう。' : '花を編成すると、ここから花のスキルを使えるよ。' };
+  }
+
+  public getTutorialTarget(target: string): Phaser.Geom.Rectangle | null {
+    if (target === 'skill') {
+      const index = this.getTutorialSkill().index;
+      return this.skillTargets.get(index)?.getBounds() ?? null;
+    }
+    if (target === 'move') return this.movementPad?.getBounds() ?? null;
+    return this.controlButtons.get(target)?.container.getBounds() ?? null;
+  }
+
   private createPartyHud(): void {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 編成中の花の名前・画像・MP・スキル操作を配置する
@@ -584,12 +585,13 @@ export class StageHUD {
       const cooldownOverlay = this.scene.add.graphics().setScrollFactor(0).setDepth(this.depth + 5);
       this.flowerCooldownOverlays.push(cooldownOverlay);
       this.flowerSkillIconCenters.push({ x: skillX, y: skillY });
-      this.scene.add.zone(skillX, skillY, 72, 72).setName('stage-skill')
+      const skillTarget = this.scene.add.zone(skillX, skillY, 72, 72).setName('stage-skill')
         .setScrollFactor(0).setDepth(this.depth + 10).setInteractive({ useHandCursor: true })
         .on('pointerdown', () => {
           this.selectFlower(i);
           this.useSelectedFlowerSkill(i);
         });
+      this.skillTargets.set(i, skillTarget);
       registerButton(this.scene, `StageScene.skill-${i + 1}`, this.scene.children.getChildren().filter(object => !skillParts.has(object)), { x: skillX, y: skillY });
       this.updateFlowerMp(i, character);
     }
@@ -662,15 +664,7 @@ export class StageHUD {
    * 処理内容 : 移動パッドと方向入力を設定する
    * ================================== */
   private createMovementPad(): void {
-    const x = Math.max(120, this.scene.scale.width * 0.105);
-    const y = this.scene.scale.height - Math.min(166, this.scene.scale.height * 0.22);
-    const radius = Math.min(78, this.scene.scale.height * 0.105);
-    const g = this.scene.add.graphics().setScrollFactor(0).setDepth(this.depth);
-    g.fillStyle(0x101d2c, 0.72).fillCircle(x, y, radius);
-    g.lineStyle(2, 0xf5dfc1, 0.8).strokeCircle(x, y, radius);
-    g.lineStyle(1, 0xf5dfc1, 0.5).strokeCircle(x, y, radius * 0.42);
-    const arrows = [['▲', x, y - radius * 0.62], ['▼', x, y + radius * 0.62], ['◀', x - radius * 0.62, y], ['▶', x + radius * 0.62, y]] as const;
-    arrows.forEach(([label, ax, ay]) => this.text(ax, ay, label, 17, '#eadbc8', 'bold').setOrigin(0.5));
+    if (this.player) this.movementPad = new VirtualPad(this.scene, this.player);
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===
@@ -838,6 +832,7 @@ export class StageHUD {
       this.skillNameText?.setText('スキル効果を反映できませんでした。');
       return;
     }
+    this.scene.events.emit('battle-skill-used');
     const duration = skill.durationMs || 1500;
     const appliedStatuses = skillStatusIds.get(flower.id) ?? [];
     // Enemy debuffs must not be displayed as a debuff on the caster.
@@ -903,9 +898,17 @@ export class StageHUD {
       captureGui(this.scene, () => this.createPartyHud());
       captureGui(this.scene, () => this.createMovementPad());
       this.createActionButtons();
+      const onKey = (event: KeyboardEvent): void => {
+        if (event.repeat || !this.scene.input.enabled) return;
+        if (event.code === 'KeyZ') this.player?.attack(this.enemies);
+        const slot = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(event.code);
+        if (slot >= 0) this.useSelectedFlowerSkill(slot);
+      };
+      this.scene.input.keyboard?.on('keydown', onKey);
+      this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scene.input.keyboard?.off('keydown', onKey));
       this.isReady = true;
       this.updateSkillLabel();
-      if (import.meta.env.DEV && isBattlePreview && this.player) {
+      if (import.meta.env.DEV && isBattlePreview && !isTutorialPreview && this.player) {
         const { attachPreviewControls } = await import('./SkillPreview');
         if (!this.disposed) attachPreviewControls(this.scene, this.player, this.flowerSkills, this.enemies);
       }

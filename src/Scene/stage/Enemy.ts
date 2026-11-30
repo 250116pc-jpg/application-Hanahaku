@@ -44,6 +44,7 @@ export function isEnemyStats(value: unknown): value is EnemyStats {
 }
 
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
+  public tutorialWaiting = false;
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 状態・能力値・操作対象を保持する
    * ================================== */
@@ -104,6 +105,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       .setCollideWorldBounds(true);
 
     const body = this.body as Phaser.Physics.Arcade.Body;
+    // 接触では敵を押し出さず、プレイヤー側を止める。AI移動・重力・技のノックバックは有効。
+    body.pushable = false;
     body.setSize(16, 20);
     body.setOffset(7, 10);
 
@@ -137,6 +140,11 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   public update(time: number): void {
     if (this.dead || !this.body || !this.body.enable) return;
 
+    if (this.tutorialWaiting) {
+      this.setVelocityX(0);
+      this.syncVisualAndHealthBar();
+      return;
+    }
     const now = battleNow(this.scene);
     while (!this.dead && this.poisonNextTick > 0 && this.poisonNextTick <= now && this.poisonNextTick <= this.poisonUntil) {
       this.poisonNextTick += 1000;
@@ -198,7 +206,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const defense = Math.max(0, damageType === 'magical' ? this.stats.magicDefense : this.stats.physicalDefense);
     const reduction = battleNow(this.scene) < this.witherUntil ? this.witherStacks * 0.05 : 0;
     const mitigatedDamage = poison ? amount : amount * 100 / (100 + defense * (1 - reduction));
-    const damage = Math.min(this.health, Math.max(1, Math.round(mitigatedDamage)));
+    // 練習途中で敵が全滅して操作を試せなくなるのを防ぐ。
+    const damage = Math.min(Math.max(0, this.health - (this.tutorialWaiting ? 1 : 0)), Math.max(1, Math.round(mitigatedDamage)));
     this.health -= damage;
     showBattleNumber(this.scene, this.x, this.y, damage, poison ? 'poison' : damageType);
     this.updateHealthBar();
