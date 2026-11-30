@@ -274,7 +274,7 @@ export class StageScene extends Phaser.Scene {
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.tweens.add({ targets: this.rescueMarker, y: this.rescueGroundY - 120, duration: 850, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
-    this.rescueGuide = new FlowerRescueGuide(this, flower, () => this.contractRescuedFlower());
+    this.rescueGuide = new FlowerRescueGuide(this, flower, this.rescueSeal, () => this.contractRescuedFlower());
     this.rescueSeal.on('pointerup', () => this.contractRescuedFlower());
     const keyboard = this.input.keyboard;
     const onConfirm = () => this.contractRescuedFlower();
@@ -304,12 +304,12 @@ export class StageScene extends Phaser.Scene {
     const nearby = this.canReachRescuePoint();
     const prompt = this.rescuePrompt;
     if (!prompt) return;
-    const label = nearby ? 'タップでも助けられる' : '助けを待つ花';
+    const label = nearby ? this.captive?.name ?? '花' : '助けを待つ花';
     prompt.setPosition(this.rescueX, this.rescueGroundY + 16).setOrigin(.5, 0);
     if (prompt.text !== label) prompt.setText(label);
-    this.rescueMarker?.setVisible(true);
+    this.rescueMarker?.setVisible(!nearby);
     this.tutorial?.hideForRescue();
-    this.rescueGuide?.update(nearby, this.captive?.name ?? '花');
+    this.rescueGuide?.update(nearby);
     const seal = this.rescueSeal;
     if (nearby) {
       if (seal && !seal.input?.enabled) seal.setInteractive({ useHandCursor: true });
