@@ -145,6 +145,11 @@ function buildFlowerSkill(int $flowerId, int $level, int $attackPower): array
         'attackSpeedBonusPercent' => 0,
         'slowPercent' => 0,
         'evasionPercent' => 0,
+        'basicAttackPoisonChancePercent' => 0,
+        'poisonDurationMs' => 0,
+        'poisonDamagePercent' => 0,
+        'witherChancePercent' => 0,
+        'witherDurationMs' => 0,
         'repeatIntervalMs' => 0,
         'stages' => [],
     ], resolveSkillLevelValues($base['effect'] ?? [], $level));

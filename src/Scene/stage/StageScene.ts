@@ -131,7 +131,7 @@ export class StageScene extends Phaser.Scene {
     });
     Object.entries(statusIconUrls).forEach(([path, image]) => {
       const key = path.split('/').pop()?.replace(/\.png$/i, '');
-      if (key) this.load.image(`status-${key}`, image);
+      if (key) this.load.image(`status-${key === "ailment_poison_v2" ? "ailment_poison" : key === "ailment_poison" ? "ailment_poison_legacy" : key}`, image);
     });
     [
       skillIcon01, skillIcon02, skillIcon03, skillIcon04, skillIcon05,

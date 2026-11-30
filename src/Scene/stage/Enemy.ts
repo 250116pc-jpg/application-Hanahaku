@@ -64,9 +64,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   private readonly visual: Phaser.GameObjects.Sprite;
   private readonly healthBarBackground: Phaser.GameObjects.Rectangle;
   private readonly healthBar: Phaser.GameObjects.Rectangle;
-  private statusIconPlate?: Phaser.GameObjects.Arc;
-  private statusIcon?: Phaser.GameObjects.Image;
-  private statusIconUntil = 0;
+  private readonly statusIcons = new Map<string, { image: Phaser.GameObjects.Image; until: number }>();
+  private poisonUntil = 0;
+  private poisonNextTick = 0;
+  private poisonDamage = 0;
+  private witherUntil = 0;
+  private witherStacks = 0;
   private health: number;
   private nextAttackAt = 0;
   private attackSpeedSlowUntil = 0;
@@ -131,6 +134,16 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   public update(time: number): void {
     if (this.dead || !this.body || !this.body.enable) return;
 
+    const now = battleNow(this.scene);
+    while (!this.dead && this.poisonNextTick > 0 && this.poisonNextTick <= now && this.poisonNextTick <= this.poisonUntil) {
+      this.poisonNextTick += 1000;
+      this.receiveDamage(this.poisonDamage, 'physical', true);
+    }
+    if (this.dead) return;
+    if (now >= this.witherUntil) this.witherStacks = 0;
+    for (const [key, status] of this.statusIcons) {
+      if (now >= status.until) { status.image.destroy(); this.statusIcons.delete(key); }
+    }
     this.syncVisualAndHealthBar();
     if (this.locked) return;
 
@@ -155,16 +168,17 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.move(this.patrolDirection, this.patrolSpeed);
   }
 
-  public receiveDamage(amount: number, damageType: DamageType = 'physical'): void {
+  public receiveDamage(amount: number, damageType: DamageType = 'physical', poison = false): void {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 被ダメージと無敵・撃破処理を行う
      * ================================== */
     if (this.dead || amount <= 0) return;
     const defense = Math.max(0, damageType === 'magical' ? this.stats.magicDefense : this.stats.physicalDefense);
-    const mitigatedDamage = amount * 100 / (100 + defense);
+    const reduction = battleNow(this.scene) < this.witherUntil ? this.witherStacks * 0.05 : 0;
+    const mitigatedDamage = poison ? amount : amount * 100 / (100 + defense * (1 - reduction));
     const damage = Math.min(this.health, Math.max(1, Math.round(mitigatedDamage)));
     this.health -= damage;
-    showBattleNumber(this.scene, this.x, this.y, damage, damageType);
+    showBattleNumber(this.scene, this.x, this.y, damage, poison ? 'poison' : damageType);
     this.updateHealthBar();
     this.visual.setTint(0xffbbbb);
     this.scene.time.delayedCall(120, () => {
@@ -176,6 +190,9 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
      * ================================== */
     if (this.health === 0) {
       this.dead = true;
+      this.statusIcons.forEach(status => status.image.destroy());
+      this.statusIcons.clear();
+      this.poisonNextTick = 0;
       this.locked = true;
       this.setVelocity(0, 0);
       const body = this.body as Phaser.Physics.Arcade.Body;
@@ -189,6 +206,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
+    if (poison) return;
     this.locked = true;
     this.setVelocityX(0);
     this.playVisual('enemy-hurt');
@@ -208,27 +226,32 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
    * ================================== */
   public applyStatusIcon(iconKey: string, durationMs: number): void {
     if (this.dead || durationMs <= 0 || !this.scene.textures.exists(`status-${iconKey}`)) return;
-    this.statusIconUntil = Math.max(this.statusIconUntil, battleNow(this.scene) + durationMs);
-    if (!this.statusIcon?.active) {
-      this.statusIconPlate = this.scene.add.circle(this.x + 36, this.y - this.healthBarOffsetY, 17, 0x3978be, 0.9)
-        .setStrokeStyle(2, 0xd9ecff, 0.95)
-        .setDepth(12);
-      this.statusIcon = this.scene.add.image(this.x + 36, this.y - this.healthBarOffsetY, `status-${iconKey}`)
-        .setDisplaySize(28, 28)
-        .setDepth(13);
-    } else {
-      this.statusIcon.setTexture(`status-${iconKey}`).setVisible(true);
-    }
-    const expiresAt = this.statusIconUntil;
-    const remaining = Math.max(0, expiresAt - battleNow(this.scene));
-    this.scene.time.delayedCall(remaining + 30, () => {
-      if (this.statusIcon?.active && this.statusIconUntil <= expiresAt && battleNow(this.scene) >= this.statusIconUntil) {
-        this.statusIcon.destroy();
-        this.statusIcon = undefined;
-        this.statusIconPlate?.destroy();
-        this.statusIconPlate = undefined;
-      }
+    const until = battleNow(this.scene) + durationMs;
+    const existing = this.statusIcons.get(iconKey);
+    if (existing) existing.until = Math.max(existing.until, until);
+    else this.statusIcons.set(iconKey, {
+      image: this.scene.add.image(this.x, this.y - this.healthBarOffsetY - 24, `status-${iconKey}`).setDisplaySize(24, 24).setDepth(13), until,
     });
+  }
+
+  public applyPoison(damage: number, durationMs: number): void {
+    if (this.dead || !Number.isFinite(damage) || damage <= 0 || durationMs <= 0) return;
+    const now = battleNow(this.scene);
+    if (now >= this.poisonUntil) { this.poisonNextTick = now + 1000; this.poisonDamage = 0; }
+    this.poisonDamage = Math.max(this.poisonDamage, damage);
+    this.poisonUntil = now + durationMs;
+    this.applyStatusIcon('ailment_poison', durationMs);
+  }
+
+  public applyWither(durationMs: number): void {
+    if (this.dead || durationMs <= 0) return;
+    const now = battleNow(this.scene);
+    this.witherStacks = Math.min(5, (now < this.witherUntil ? this.witherStacks : 0) + 1);
+    this.witherUntil = now + durationMs;
+    for (const [key, status] of this.statusIcons) {
+      if (key.startsWith('ailment_decline_')) { status.image.destroy(); this.statusIcons.delete(key); }
+    }
+    this.applyStatusIcon(`ailment_decline_${this.witherStacks}`, durationMs);
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===
@@ -276,7 +299,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         const damage = isCritical
           ? Math.round(this.stats.physicalAttack * (1 + this.stats.criticalDamage / 100))
           : this.stats.physicalAttack;
-        this.player.receiveDamage(damage);
+        const reduction = battleNow(this.scene) < this.witherUntil ? this.witherStacks * 0.05 : 0;
+        this.player.receiveDamage(damage * (1 - reduction));
       }
     });
   }
@@ -319,8 +343,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.x - 22 + 22 * this.health / this.maxHealth,
         barY
       );
-    this.statusIconPlate?.setPosition(this.x + 36, barY);
-    this.statusIcon?.setPosition(this.x + 36, barY);
+    [...this.statusIcons.values()].forEach((status, i) => status.image.setPosition(this.x + (i - (this.statusIcons.size - 1) / 2) * 26, barY - 20));
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===
@@ -339,8 +362,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.visual.destroy();
     this.healthBarBackground.destroy();
     this.healthBar.destroy();
-    this.statusIcon?.destroy();
-    this.statusIconPlate?.destroy();
+    this.statusIcons.forEach(status => status.image.destroy());
+    this.statusIcons.clear();
     super.destroy(fromScene);
   }
 }
