@@ -36,14 +36,11 @@ export class VirtualPad {
       .fillTriangle(r - 10, 0, r - 22, -7, r - 22, 7);
     this.knob = scene.add.circle(0, 0, r * .39, 0x668e7a, .95)
       .setStrokeStyle(2, 0xf8e3b8).setScrollFactor(0);
-    const label = scene.add.text(0, r + 10, '移 動', {
-      fontFamily: '"Yu Gothic", sans-serif', fontSize: '14px', color: '#efdfbf',
-    }).setOrigin(.5, 0).setScrollFactor(0);
     this.zone = scene.add.zone(0, 0, r * 2, r * 2).setName('stage-virtual-pad')
       .setScrollFactor(0).setInteractive(new Phaser.Geom.Circle(r, r, r), Phaser.Geom.Circle.Contains);
     if (this.zone.input) this.zone.input.cursor = 'grab';
     this.container = scene.add.container(Math.max(120, scene.scale.width * .105),
-      (options.y ?? scene.scale.height - Math.min(166, scene.scale.height * .22)), [art, this.knob, label, this.zone])
+      (options.y ?? scene.scale.height - Math.min(166, scene.scale.height * .22)), [art, this.knob, this.zone])
       .setScrollFactor(0).setDepth(options.depth ?? 2000);
     this.zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!this.enabled || !this.canUse() || this.held || (!pointer.wasTouch && pointer.button !== 0)) return;
