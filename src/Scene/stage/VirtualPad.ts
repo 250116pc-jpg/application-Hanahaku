@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { loadDisplaySettings } from '../../display/DisplaySettings';
 import type { Player } from './Player';
 
 /** 固定式の移動スティック。つかんだ指だけを追い、指を離す・画面を休止すると解除する。 */
@@ -46,7 +47,15 @@ export class VirtualPad {
     scene.game.events.on(Phaser.Core.Events.BLUR, this.release, this);
     scene.events.on(Phaser.Scenes.Events.PAUSE, this.release, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
+    window.addEventListener('hanahaku-display-settings-changed', this.refreshSize);
+    this.refreshSize();
   }
+
+  private readonly refreshSize = (): void => {
+    this.release();
+    const size = loadDisplaySettings().virtualPadSize;
+    this.container.setScale(size === 'small' ? .8 : size === 'large' ? 1.25 : 1);
+  };
 
   getBounds(): Phaser.Geom.Rectangle { return this.zone.getBounds(); }
 
@@ -77,6 +86,7 @@ export class VirtualPad {
 
   private destroy(): void {
     this.release();
+    window.removeEventListener('hanahaku-display-settings-changed', this.refreshSize);
     this.scene.input.off('pointermove', this.move, this);
     this.scene.input.off('pointerup', this.releasePointer, this);
     this.scene.input.off('pointerupoutside', this.releasePointer, this);

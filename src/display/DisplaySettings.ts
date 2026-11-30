@@ -12,6 +12,7 @@ export interface DisplaySettings {
   borderless: boolean;
   battleButtonSize: 'standard' | 'large';
   menuButtonSize: 'standard' | 'large';
+  virtualPadSize: 'small' | 'standard' | 'large';
 }
 const KEY = 'flowerLinkDisplaySettings';
 /* === [ 担当 : 250056 斎藤永聖 ] ===
@@ -26,8 +27,9 @@ export function loadDisplaySettings(): DisplaySettings {
       borderless: value?.borderless === true,
       battleButtonSize: value?.battleButtonSize === 'large' ? 'large' : 'standard',
       menuButtonSize: value?.menuButtonSize === 'large' ? 'large' : 'standard',
+      virtualPadSize: value?.virtualPadSize === 'small' || value?.virtualPadSize === 'large' ? value.virtualPadSize : 'standard',
     };
-  } catch { return { maxFps: 60, quality: 'crisp', borderless: false, battleButtonSize: 'standard', menuButtonSize: 'standard' }; }
+  } catch { return { maxFps: 60, quality: 'crisp', borderless: false, battleButtonSize: 'standard', menuButtonSize: 'standard', virtualPadSize: 'standard' }; }
 }
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : 画質と最大FPSをブラウザに保存する
@@ -36,6 +38,7 @@ export function saveDisplaySettings(settings: DisplaySettings): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
     document.documentElement.dataset.menuButtonSize = settings.menuButtonSize;
+    window.dispatchEvent(new Event('hanahaku-display-settings-changed'));
     return true;
   }
   catch { return false; }

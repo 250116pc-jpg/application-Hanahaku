@@ -333,35 +333,42 @@ export class SettingsScene extends Phaser.Scene {
         this.updateDisplay({ ...this.display, maxFps: fps });
       });
     });
-    this.text(this.body, 410, 309, '画質', 23);
+    this.text(this.body, 410, 298, '画質', 23);
     (['crisp', 'smooth'] as const).forEach((quality, index) => {
       const label = quality === 'crisp' ? 'くっきり' : 'なめらか';
-      this.displayOption(743 + index * 230, 326, 218, label, this.display.quality === quality, () => {
+      this.displayOption(743 + index * 230, 315, 218, label, this.display.quality === quality, () => {
         this.updateDisplay({ ...this.display, quality });
       });
     });
-    this.text(this.body, 410, 372, 'ボーダーレス表示', 23);
+    this.text(this.body, 410, 350, 'ボーダーレス表示', 23);
     // 担当：250056 斎藤永聖。全画面非対応端末にはホーム画面からの起動方法を表示する。
     const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
       || window.matchMedia('(display-mode: standalone)').matches;
     if (standalone) {
-      this.text(this.body, 650, 385, 'ホーム画面から表示中', 20);
+      this.text(this.body, 650, 363, 'ホーム画面から表示中', 20);
     } else if (!this.scale.fullscreen.available) {
-      this.text(this.body, 650, 372, 'Safariの共有 → ホーム画面に追加\n追加したアイコンから開いてください。', 16).setLineSpacing(6);
+      this.text(this.body, 650, 350, 'Safariの共有 → ホーム画面に追加\n追加したアイコンから開いてください。', 16).setLineSpacing(6);
     } else {
-      this.displayOption(743, 389, 218, this.display.borderless ? 'ON' : 'OFF', this.display.borderless, () => this.toggleBorderless());
+      this.displayOption(743, 367, 218, this.display.borderless ? 'ON' : 'OFF', this.display.borderless, () => this.toggleBorderless());
     }
-    this.displayOption(850, 452, 440, '戦闘ボタン調整', false, () => openBattleButtonEditor(this));
-    this.text(this.body, 410, 498, 'メニューボタン', 23);
+    this.displayOption(850, 419, 440, '戦闘ボタン調整', false, () => openBattleButtonEditor(this));
+    this.text(this.body, 410, 454, 'メニューボタン', 23);
     (['standard', 'large'] as const).forEach((size, index) => {
-      this.displayOption(743 + index * 230, 515, 218, size === 'large' ? '大きめ' : '標準', this.display.menuButtonSize === size, () => {
+      this.displayOption(743 + index * 230, 471, 218, size === 'large' ? '大きめ' : '標準', this.display.menuButtonSize === size, () => {
         this.updateDisplay({ ...this.display, menuButtonSize: size });
       });
     });
-    this.text(this.body, 410, 559, '自動保存。メニューは編成・育成・ショップ・図鑑の操作に反映します。', 14, '#786449');
+    this.text(this.body, 410, 506, '移動パッド', 23);
+    (['small', 'standard', 'large'] as const).forEach((size, index) => {
+      const label = size === 'small' ? '小さめ' : size === 'large' ? '大きめ' : '標準';
+      this.displayOption(700 + index * 155, 523, 145, label, this.display.virtualPadSize === size, () => {
+        this.updateDisplay({ ...this.display, virtualPadSize: size });
+      });
+    });
+    this.text(this.body, 680, 192, '自動保存・移動パッドはすぐ反映', 14, '#786449');
   }
   private displayOption(x: number, y: number, width: number, label: string, selected: boolean, onClick: () => void): void {
-    const image = this.artButton(this.body, x, y, width, 53, label, () => {
+    const image = this.artButton(this.body, x, y, width, 47, label, () => {
       image.clearTint();
       onClick();
     }, selected ? 'settings-tab' : 'settings-tab-cream');

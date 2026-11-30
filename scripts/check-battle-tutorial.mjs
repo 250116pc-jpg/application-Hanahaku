@@ -11,7 +11,7 @@ const browser = process.env.UI_TEST_BROWSER ?? [
 ].find(existsSync);
 if (!browser) throw new Error('UI_TEST_BROWSER に Chromium 系ブラウザの実行ファイルを指定してください。');
 const profile = mkdtempSync(path.join(os.tmpdir(), 'hanahaku-ui-check-'));
-const server = await createServer({ server: { host: '127.0.0.1', port: 0, open: false }, logLevel: 'error' });
+const server = await createServer({ server: { host: '127.0.0.1', port: 5187, open: false }, logLevel: 'error' });
 let chrome, socket;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 try {
@@ -169,6 +169,23 @@ try {
   await touch('touchEnd',[scaledFinger]);
   await evaluate('s.scene.resume();true');
   await until('s.scene.isActive()', 'resume before mobile viewport');
+  // Actual SettingsScene buttons persist pad size and update the paused battle immediately.
+  await evaluate('s.hud.openSettings();true');
+  await until('s.scene.isPaused() && s.game.scene.isActive("SettingsScene")', 'battle settings');
+  await delay(400);
+  await evaluate('window.settings=s.game.scene.getScene("SettingsScene");settings.renderTab("display");true');
+  const sizeButton = label => `(()=>{const walk=o=>o.getData?.("label")?.text===${JSON.stringify(label)}&&o.y===523?o:o.list?.map(walk).find(Boolean);return walk(settings.body)})()`;
+  await clickObject(sizeButton('大きめ'));
+  const settingsShot=await call('Page.captureScreenshot',{format:'png'});
+  writeFileSync(new URL('../review-assets/battle-pad-size-settings.png',import.meta.url),Buffer.from(settingsShot.data,'base64'));
+  await check('s.hud.movementPad.container.scaleX===1.25 && JSON.parse(localStorage.getItem("flowerLinkDisplaySettings")).virtualPadSize==="large"', 'large pad setting saved and applied');
+  await clickObject(sizeButton('小さめ'));
+  await check('s.hud.movementPad.container.scaleX===.8', 'small pad updates visual and hit area');
+  await clickObject(sizeButton('標準'));
+  await check('s.hud.movementPad.container.scaleX===1', 'standard pad restored');
+  await evaluate('settings.closeSettings();true');
+  await until('s.scene.isActive() && !s.game.scene.isActive("SettingsScene")', 'return from settings');
+  await check('(async()=>{const d=await import("/src/display/DisplaySettings.ts");return d.loadDisplaySettings().virtualPadSize==="standard"})()', 'pad size reloads from storage');
   await call('Emulation.setDeviceMetricsOverride', {width:844,height:390,deviceScaleFactor:1,mobile:true});
   await delay(400);
   await check('(()=>{const r=s.game.canvas.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=-1&&r.right<=845&&r.top>=-1&&r.bottom<=391})()', 'mobile landscape canvas fits viewport');

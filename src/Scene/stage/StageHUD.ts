@@ -26,7 +26,7 @@ import { SCENE_KEYS } from '../sceneKeys';
 import type { CombatTarget, Player } from './Player';
 import { SkillEffects } from './SkillEffects';
 import { beginStageSkillStates, type FlowerSkillState } from './SkillApi.ts';
-import { loadFormation } from '../../form/formationStorage.ts';
+import { loadFormation, saveFormation } from '../../form/formationStorage.ts';
 import retreatButtonAsset from '../../assets/ui/button/retreat_button.png';
 import rawSkillDefinitions from '../../../php/skill/skills.json?raw';
 import rawStatusDefinitions from '../../../php/skill/statuses.json?raw';
@@ -877,6 +877,9 @@ export class StageHUD {
       }));
       const battle = await beginStageSkillStates(stageId, flowers, this.formation);
       if (this.disposed) return;
+      if (stageId === 2 && !isBattlePreview && this.formation.every(id => id === null) && battle.formation.includes(1)) {
+        saveFormation(battle.formation);
+      }
       this.formation = battle.formation;
       this.flowers = import.meta.env.DEV && isBattlePreview ? testData.characters : battle.flowers.flatMap(saved => {
         const definition = testData.characters.find(flower => flower.id === saved.flowerId);
@@ -1003,7 +1006,7 @@ export class StageHUD {
    * ================================== */
   // 担当：250056 斎藤永聖。設定中は戦闘を停止し、閉じると同じ戦闘を再開する。
   private openSettings(): void {
-    if (isBattlePreview) return;
+    if (isBattlePreview && !isTutorialPreview) return;
     if (this.scene.scene.isActive(SCENE_KEYS.SETTINGS)) return;
     this.scene.scene.launch(SCENE_KEYS.SETTINGS, {
       returnScene: SCENE_KEYS.STAGE,

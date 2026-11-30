@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/../flower/starter.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') respond(['ok' => false, 'error' => 'POSTで送信してください。'], 405);
 $userId = requireStageUserId($pdo);
@@ -37,6 +38,7 @@ try {
     $sceneId = $chapter . ':' . $stage;
     if (!in_array($sceneId, $completedStories, true)) $completedStories[] = $sceneId;
     $stageData['completedStories'] = $completedStories;
+    if ($chapter === 1 && $stage === 1) ensureStarterFlower($pdo, $userId);
 
     $update = $pdo->prepare('UPDATE users SET stage_data = ? WHERE id = ?');
     $update->execute([json_encode($stageData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $userId]);

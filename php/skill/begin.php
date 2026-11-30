@@ -11,6 +11,7 @@ declare(strict_types=1);
  * ================================== */
 require_once __DIR__ . '/common.php';
 require_once __DIR__ . '/../flower/battle.php';
+require_once __DIR__ . '/../flower/starter.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     respond(['ok' => false, 'error' => 'POSTで送信してください。'], 405);
@@ -37,7 +38,13 @@ foreach ($formation as $id) {
  * ================================== */
 try {
     $pdo->beginTransaction();
+    // 修正前に最初の会話を済ませたユーザーも、1−1で契約と空編成を補完する。
+    if ($stageId === 2) {
+        ensureStarterFlower($pdo, $userId);
+        $formation = openingBattleFormation($formation);
+    }
     $requestedIds = array_values(array_unique(array_filter($formation, static fn($id) => $id !== null)));
+    if ($stageId === 2 && !in_array(1, $requestedIds, true)) $requestedIds[] = 1;
     $rows = [];
     if ($requestedIds !== []) {
         $placeholders = implode(',', array_fill(0, count($requestedIds), '?'));
@@ -48,6 +55,7 @@ try {
     $battleFlowers = buildBattleFlowers($rows);
     $ownedIds = array_column($battleFlowers, 'flowerId');
     $formation = array_map(static fn($id) => in_array($id, $ownedIds, true) ? $id : null, $formation);
+    if ($stageId === 2) $formation = openingBattleFormation($formation);
     $seen = [];
     foreach ($formation as &$id) {
         if ($id !== null && in_array($id, $seen, true)) $id = null;
