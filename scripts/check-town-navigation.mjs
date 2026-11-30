@@ -6,7 +6,7 @@ const exports = {};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/Scene/HomeScene/townAreas.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, { exports });
-const { townAreas, townArrivalX, townShortcuts } = exports;
+const { townAreas, townArrivalX } = exports;
 for (const area of Object.values(townAreas)) {
   assert.ok(area.spawn > 110 && area.spawn < area.width - 110);
   for (const [side, exit] of Object.entries(area.exits)) {
@@ -23,8 +23,7 @@ for (const area of Object.values(townAreas)) {
 }
 assert.ok(townAreas.market.stops.some(stop => stop.scene === 'TrainingScene'));
 assert.ok(townAreas.market.stops.some(stop => stop.scene === 'ShopScene'));
-assert.equal(townShortcuts.length, 4);
 assert.equal(Object.keys(townAreas.plaza.exits).length, 3);
 assert.equal(Object.keys(townAreas.avenue.exits).length, 3);
 assert.equal(townArrivalX('market'), townAreas.market.spawn);
-console.log('PASS: reciprocal exits, map geography, safe arrivals, facility positions and quick destinations');
+console.log('PASS: reciprocal exits, map geography, safe arrivals, facility positions');

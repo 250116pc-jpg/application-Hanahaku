@@ -2,10 +2,11 @@ export type TownAreaId = 'atelier' | 'plaza' | 'market' | 'avenue' | 'gate'
 export interface TownExit { label: string; area?: TownAreaId; scene?: string }
 export interface VillageStop {
   x: number; door: number; key: string; label: string; width: number
-  notice?: string; scene?: string; area?: TownAreaId; prop?: 'workbench'
+  notice?: string; scene?: string; area?: TownAreaId; prop?: 'workbench' | 'bookshelf'
 }
 export interface TownArea {
   id: TownAreaId; name: string; description: string; width: number; spawn: number
+  walkBounds?: { min: number; max: number }
   background: 'bg1' | 'bg2' | 'bg3' | 'bg4'
   mapX: number; mapY: number
   exits: { left?: TownExit; right?: TownExit; branch?: TownExit }
@@ -17,16 +18,16 @@ export interface TownMapDestination {
 export const townAreas: Record<TownAreaId, TownArea> = {
   atelier: {
     id: 'atelier', name: '家', description: '花の編成と旅の記録。右の出口から広場へ。',
-    width: 1280, spawn: 650, background: 'bg1', mapX: 190, mapY: 430,
+    width: 1280, spawn: 640, walkBounds: { min: 220, max: 1060 }, background: 'bg1', mapX: 190, mapY: 430,
     exits: { right: { label: '広場へ', area: 'plaza' } },
     mapDestinations: [
-      { label: '編成', kind: 'facility', scene: 'FormScene', x: 355 },
+      { label: '編成', kind: 'facility', scene: 'FormScene', x: 440 },
       { label: '図鑑', kind: 'facility', scene: 'EncyclopediaScene', x: 790 },
       { label: '家に戻る', kind: 'outdoor', area: 'atelier', x: 650 },
     ],
     stops: [
-      { x: 355, door: 355, key: '', label: '編成', width: 230, scene: 'FormScene', prop: 'workbench' },
-      { x: 790, door: 790, key: '', label: '図鑑', width: 180, scene: 'EncyclopediaScene' },
+      { x: 440, door: 440, key: '', label: '編成', width: 110, scene: 'FormScene', prop: 'workbench' },
+      { x: 790, door: 790, key: '', label: '図鑑', width: 110, scene: 'EncyclopediaScene', prop: 'bookshelf' },
     ],
   },
   plaza: {
@@ -41,13 +42,13 @@ export const townAreas: Record<TownAreaId, TownArea> = {
     width: 1600, spawn: 800, background: 'bg2', mapX: 690, mapY: 205,
     exits: { left: { label: '広場へ', area: 'plaza' }, right: { label: '大通りへ', area: 'avenue' } },
     mapDestinations: [
-      { label: 'ショップ', kind: 'facility', scene: 'ShopScene', x: 540 },
-      { label: '育成', kind: 'facility', scene: 'TrainingScene', x: 1140 },
+      { label: 'ショップ', kind: 'facility', scene: 'ShopScene', x: 530 },
+      { label: '育成', kind: 'facility', scene: 'TrainingScene', x: 1195 },
       { label: '商店街へ', kind: 'outdoor', area: 'market', x: 800 },
     ],
     stops: [
-      { x: 480, door: 540, key: 'home-tavern', label: 'ショップ', width: 350, scene: 'ShopScene' },
-      { x: 1080, door: 1140, key: 'home-house2', label: '育成', width: 350, scene: 'TrainingScene' },
+      { x: 430, door: 530, key: 'home-house2', label: 'ショップ', width: 480, scene: 'ShopScene' },
+      { x: 1080, door: 1195, key: 'home-house2', label: '育成', width: 530, scene: 'TrainingScene' },
     ],
   },
   avenue: {
@@ -72,13 +73,7 @@ export function getTownArea(value: unknown): TownArea {
 export function townArrivalX(target: TownAreaId, from?: TownAreaId): number {
   const area = townAreas[target]
   if (from && area.exits.left?.area === from) return 180
-  if (from && area.exits.right?.area === from) return area.width - 180
+  if (from && area.exits.right?.area === from) return (area.walkBounds?.max ?? area.width) - 180
   if (from && area.exits.branch?.area === from) return area.width / 2 + 180
   return area.spawn
 }
-export const townShortcuts: Array<{ area: TownAreaId; destination: TownMapDestination }> = [
-  { area: 'atelier', destination: townAreas.atelier.mapDestinations[0] },
-  { area: 'market', destination: townAreas.market.mapDestinations[1] },
-  { area: 'market', destination: townAreas.market.mapDestinations[0] },
-  { area: 'gate', destination: townAreas.gate.mapDestinations[0] },
-]

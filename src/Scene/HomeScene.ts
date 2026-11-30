@@ -127,10 +127,10 @@ export class HomeScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 保存位置に主人公を配置し、タッチ範囲と待機動作を設定する
      * ================================== */
-    const savedX = Phaser.Math.Clamp(this.registry.get(positionKey) ?? area.spawn, 32, area.width - 32)
+    const savedX = Phaser.Math.Clamp(this.registry.get(positionKey) ?? area.spawn, area.walkBounds?.min ?? 32, area.walkBounds?.max ?? area.width - 32)
     const player = createCharacterSprite(this, savedX * scaleX, 568 * scaleY, 'home-player-idle', 'home-player-idle')
     player.setName('town-player')
-    player.setOrigin(.5, 1).setScale(1.6 * scaleX, 1.6 * scaleY).setDepth(10)
+    player.setOrigin(.5, 1).setScale(1.3 * scaleX, 1.3 * scaleY).setDepth(10)
     // 主人公は建物と道より手前に描画する。
     // スプライトシートの余白が、建物や看板のタッチを遮らないようにする。
     player.setInteractive({
@@ -238,7 +238,7 @@ export class HomeScene extends Phaser.Scene {
     let destination: VillageStop | null = null
     let entering = false
     let marker: Phaser.GameObjects.Ellipse | undefined
-    const clampX = (x: number): number => Phaser.Math.Clamp(x, 32 * scaleX, (area.width - 32) * scaleX)
+    const clampX = (x: number): number => Phaser.Math.Clamp(x, (area.walkBounds?.min ?? 32) * scaleX, (area.walkBounds?.max ?? area.width - 32) * scaleX)
     const clearTarget = (): void => {
       targetX = null
       destination = null
@@ -381,8 +381,8 @@ export class HomeScene extends Phaser.Scene {
     // Edge travel is explicit: reaching an edge reveals a button; it never warps automatically.
     let edgeExit: TownExit | undefined
     const edgePanel = this.add.container(width / 2, 610 * scaleY).setName('town-edge-prompt').setScrollFactor(0).setVisible(false)
-    const edgeButton = this.add.rectangle(0, 0, 310 * scaleX, 58 * scaleY, 0x344c3c, .97)
-      .setStrokeStyle(2, 0xd4bd84).setInteractive({ useHandCursor: true }).setName('town-edge-travel').setScrollFactor(0)
+    const edgeButton = this.add.rectangle(0, 0, 310 * scaleX, 58 * scaleY, 0x29251f, .94)
+      .setStrokeStyle(1, 0xbca77c).setInteractive({ useHandCursor: true }).setName('town-edge-travel').setScrollFactor(0)
     const edgeCaption = this.add.text(0, 0, '', { fontFamily: '"Yu Gothic", sans-serif', fontSize: '20px', color: '#fff2d2' }).setOrigin(.5).setScrollFactor(0)
     edgePanel.add([edgeButton, edgeCaption])
     ui.add(edgePanel)
@@ -401,7 +401,7 @@ export class HomeScene extends Phaser.Scene {
     const confirmExit = (event: KeyboardEvent): void => { if (!event.repeat) takeExit() }
     this.input.keyboard?.on('keydown-E', confirmExit)
     const updateExit = (): void => {
-      const side = player.x <= 110 * scaleX ? 'left' : player.x >= (area.width - 110) * scaleX ? 'right' : area.exits.branch && Math.abs(player.x - area.width / 2 * scaleX) <= 85 * scaleX ? 'branch' : undefined
+      const side = player.x <= 110 * scaleX ? 'left' : player.x >= (area.walkBounds ? area.walkBounds.max - 55 : area.width - 110) * scaleX ? 'right' : area.exits.branch && Math.abs(player.x - area.width / 2 * scaleX) <= 85 * scaleX ? 'branch' : undefined
       edgeExit = side ? area.exits[side] : undefined
       const visible = !!edgeExit && !mapOpen && !entering && !isActing && this.input.enabled
       edgePanel.setVisible(visible)

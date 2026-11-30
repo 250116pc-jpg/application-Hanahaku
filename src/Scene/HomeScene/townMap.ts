@@ -6,7 +6,7 @@ import { registerGui, registerButton } from '../../utils/ui/layout';
  * 氏名：中村伊安
  * ================================== */
 import Phaser from 'phaser'
-import { townAreas, townShortcuts, type TownAreaId, type TownMapDestination } from './townAreas'
+import { townAreas, type TownAreaId, type TownMapDestination } from './townAreas'
 
 import townArt from '../../assets/ui/town-map/pixel-town-overview.png'
 import homeArt from '../../assets/ui/town-map/pixel-home.png'
@@ -91,7 +91,6 @@ export function createTownMap(
   paths.forEach(path => road.strokePoints(path, false))
   road.lineStyle(8, 0xe0d2ad, 1)
   paths.forEach(path => road.strokePoints(path, false))
-  add(label(640, 536, 'よく使う施設へ直接移動', 18))
 
   const landmarks: { id: TownAreaId; name: Phaser.GameObjects.Text; halo: Phaser.GameObjects.Ellipse }[] = []
   let selected: TownAreaId | null = null
@@ -168,17 +167,6 @@ export function createTownMap(
     }
   }
 
-  townShortcuts.forEach(({ area, destination }, index) => {
-    const x = 340 + index * 200
-    const button = add(scene.add.rectangle(x, 578, 178, large ? 64 : 54, 0x315942))
-      .setStrokeStyle(1, 0xa7b58b).setName('town-shortcut-' + destination.scene).setInteractive({ useHandCursor: true })
-    add(label(x, 578, destination.label + ' ›', large ? 23 : 20)).setColor('#fff5dd')
-    button.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.getDistance() >= 10) return
-      close()
-      travel(area, destination)
-    })
-  })
   registerButton(scene, 'HomeScene.closeMap', [closeButton, closeCaption], { x: 1125, y: 77 })
   closeButton.on('pointerup', close)
   return close
