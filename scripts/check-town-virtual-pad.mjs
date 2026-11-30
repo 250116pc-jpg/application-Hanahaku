@@ -130,6 +130,14 @@ try {
   const mobileX=await evaluate('player.x');await touch('touchStart',[finger]);await delay(250);await touch('touchEnd',[finger]);
   await check(`player.x<${mobileX}-30`,'mobile town pad moves player');
   await check('(()=>{const r=s.townPad.container.getBounds();return r.left>=0&&r.bottom<=s.scale.height})()','large pad stays inside town viewport');
+  // Tap the real character and sample every emote frame, including the movement/jump reactions.
+  await until('player.anims.currentAnim.key==="home-player-idle"','idle before character tap');
+  await evaluate('window.emoteClicks=0;window.emoteSamples=0;window.emotePadHidden=false;player.once("pointerup",()=>emoteClicks++);window.checkEmote=()=>{if(player.anims.currentAnim.key!=="home-player-idle"){emoteSamples++;emotePadHidden ||= !s.townPad.container.visible;}};s.events.on("update",checkEmote);true');
+  const character=await evaluate('(()=>{const a=player.input.hitArea;const p=player.getWorldTransformMatrix().transformPoint(a.centerX-player.displayOriginX,a.centerY-player.displayOriginY);const c=game.canvas.getBoundingClientRect();return {x:c.x+(p.x-s.cameras.main.scrollX)*c.width/s.scale.width,y:c.y+(p.y-s.cameras.main.scrollY)*c.height/s.scale.height}})()');
+  await tap(character.x,character.y);
+  await until('emoteClicks===1 && player.anims.currentAnim.key==="home-player-idle"','character emote finishes');
+  await evaluate('s.events.off("update",checkEmote);true');
+  await check('emoteSamples>0 && !emotePadHidden && s.townPad.container.visible','virtual pad remains visible throughout character emote');
   mkdirSync(new URL('../review-assets/',import.meta.url),{recursive:true});
   const shot=await call('Page.captureScreenshot',{format:'png'});writeFileSync(new URL('../review-assets/town-virtual-pad-mobile.png',import.meta.url),Buffer.from(shot.data,'base64'));
   if(errors.length)throw new Error(errors.join('\n'));

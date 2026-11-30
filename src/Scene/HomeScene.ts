@@ -299,9 +299,9 @@ export class HomeScene extends Phaser.Scene {
      * 処理内容 : 主人公を目的地へ移動し、到着・向き・歩行表示と位置保存を更新する
      * ================================== */
     const movePlayer = (_time: number, delta: number): void => {
-      const canMove = !mapOpen && !entering && !isActing && this.input.enabled && !document.hidden;
-      this.townPad?.setEnabled(canMove)
-      if (!canMove) return
+      const showPad = !mapOpen && !entering && this.input.enabled && !document.hidden
+      this.townPad?.setEnabled(showPad)
+      if (!showPad || isActing) return
       const keyboardDirection = Number(!!(keys?.right.isDown || keys?.d.isDown)) - Number(!!(keys?.left.isDown || keys?.a.isDown))
       const direction = keyboardDirection || padAxis
       const step = 310 * townScaleX * Math.min(delta, 50) / 1000
