@@ -39,6 +39,8 @@ export interface CombatTarget {
   receiveDamage(amount: number, damageType?: DamageType): void;
   applyAttackSpeedSlow?(percent: number, durationMs: number): void;
   applyStatusIcon?(iconKey: string, durationMs: number): void;
+  applyPoison?(damage: number, durationMs: number): void;
+  applyWither?(durationMs: number): void;
   applyKnockback?(direction: number): void;
 }
 
@@ -75,9 +77,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private attackBonusUntil = 0;
   private evasionUntil = 0;
   private evasionPercent = 0;
+  private poisonChance = 0;
+  private poisonDuration = 0;
+  private poisonDamage = 0;
   private chargeUntil = 0;
   private comboUntil = 0;
   private continuousUntil = 0;
+  private attackSpeedBonusPercent = 0;
   private mapleIsRed = false;
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : モミジの紅葉状態の取得
@@ -388,8 +394,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   public isGuarding(): boolean {
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     // 地上で下キーか防御ボタンを押すと防御
-    return !this.dead && this.action === null && body?.blocked.down === true &&
-      battleNow(this.scene) >= Math.max(this.chargeUntil, this.continuousUntil) &&
+    return !this.dead && this.action === null && (body?.blocked.down === true || body?.touching.down === true) &&
+      battleNow(this.scene) >= this.chargeUntil &&
       (this.cursors?.down?.isDown === true || this.guardHeld);
   }
 
@@ -420,7 +426,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const extraGravity = isFalling ? this.FALL_GRAVITY_BONUS : 0;
     const gravityScale = isFalling ? AIR_GRAVITY_SCALE * FALL_GRAVITY_REDUCTION : AIR_GRAVITY_SCALE;
     // 上昇と下降で重力を変更
-    body.setGravityY(!body.blocked.down
+    body.setGravityY(!(body.blocked.down || body.touching.down)
       ? (worldGravity + extraGravity) * gravityScale - worldGravity
       : 0);
 
@@ -440,9 +446,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // 地上にいる場合のみジャンプ
-    if (this.cursors.up?.isDown && body.blocked.down) this.jump();
+    if (this.cursors.up?.isDown && (body.blocked.down || body.touching.down)) this.jump();
 
-    const isGrounded = body.blocked.down && body.velocity.y >= 0;
+    const isGrounded = (body.blocked.down || body.touching.down) && body.velocity.y >= 0;
     if (isGrounded && !this.wasGrounded && this.scene.scene.key === SCENE_KEYS.STAGE) {
       playSe(this.scene, PLAYER_RUN_STEP_KEYS[0], 0.3);
     }
@@ -483,7 +489,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.scene.scene.key !== SCENE_KEYS.STAGE) return;
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     if (!body?.enable || this.dead || this.action !== null || this.scene.physics.world.isPaused ||
-        !body.blocked.down || body.velocity.x === 0 || Math.abs(body.deltaX()) < 0.01) return;
+        !(body.blocked.down || body.touching.down) || body.velocity.x === 0 || Math.abs(body.deltaX()) < 0.01) return;
 
     playSe(this.scene, PLAYER_RUN_STEP_KEYS[this.nextRunStep], 0.4);
     this.nextRunStep = (this.nextRunStep + 1) % PLAYER_RUN_STEP_KEYS.length;
@@ -509,7 +515,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.playAnimation(body.velocity.y <= 0 ? 'player-jump' : 'player-fall');
       }
     }
-    if (this.action === null && battleNow(this.scene) >= Math.max(this.chargeUntil, this.comboUntil) && !this.isGuarding() && body.blocked.down && body.velocity.y >= 0) {
+    if (this.action === null && battleNow(this.scene) >= Math.max(this.chargeUntil, this.comboUntil) && !this.isGuarding() && (body.blocked.down || body.touching.down) && body.velocity.y >= 0) {
       this.setVelocityY(-this.JUMP_POWER * JUMP_POWER_SCALE);
       this.landingAnimationPlaying = false;
       this.playAnimation('player-jump');
@@ -522,7 +528,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    * ================================== */
   public attack(targets: readonly CombatTarget[] = []): void {
     const body = this.body as Phaser.Physics.Arcade.Body;
-    if (body && (!body.blocked.down || body.velocity.y < 0)) {
+    if (body && (!(body.blocked.down || body.touching.down) || body.velocity.y < 0)) {
       this.startAirAttack(targets);
       return;
     }
@@ -533,7 +539,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     const now = battleNow(this.scene);
     // コンボの先行入力
-    if (this.dead || now < Math.max(this.chargeUntil, this.comboUntil, this.continuousUntil)) return;
+    if (this.dead || now < Math.max(this.chargeUntil, this.comboUntil)) return;
     if (this.action === 'attack' || (this.action === null && now < this.nextBasicAttackAt && now < this.basicComboUntil)) {
       this.queuedBasicAttack = targets;
       return;
@@ -545,14 +551,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (!this.playAction('attack', key)) return;
     this.basicComboStep = step;
     this.basicAttackDirection = this.flipX ? -1 : 1;
-    this.nextBasicAttackAt = now + this.stats.attackIntervalMs;
+    this.nextBasicAttackAt = now + this.stats.attackIntervalMs / (1 + (now < this.continuousUntil ? this.attackSpeedBonusPercent : 0) / 100);
     this.basicComboUntil = Math.max(this.nextBasicAttackAt, now + 600) + 900;
     this.basicAttackTargets = targets;
   }
 
   private startAirAttack(targets: readonly CombatTarget[]): void {
     const now = battleNow(this.scene);
-    if (now < Math.max(this.nextBasicAttackAt, this.chargeUntil, this.comboUntil, this.continuousUntil)) return;
+    if (now < Math.max(this.nextBasicAttackAt, this.chargeUntil, this.comboUntil)) return;
     if (!this.playAction('airAttack', 'player-airAttack')) return;
     this.queuedBasicAttack = null;
     this.basicAttackTargets = null;
@@ -560,7 +566,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.basicComboStep = -1;
     this.airAttackTargets = targets;
     this.airAttackPreviousY = this.y;
-    this.nextBasicAttackAt = now + this.stats.attackIntervalMs;
+    this.nextBasicAttackAt = now + this.stats.attackIntervalMs / (1 + (now < this.continuousUntil ? this.attackSpeedBonusPercent : 0) / 100);
     playSe(this.scene, 'player-sword-swing');
   }
 
@@ -568,7 +574,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body;
     const ready = (this.anims.currentFrame?.index ?? 0) >= 3;
     const swordX = this.x;
-    if (ready && !body.blocked.down) this.setVelocityY(Math.max(body.velocity.y, 420));
+    if (ready && !(body.blocked.down || body.touching.down)) this.setVelocityY(Math.max(body.velocity.y, 420));
     // 落下攻撃のすり抜け防止
     if (ready && body.velocity.y >= 0 && this.airAttackTargets) {
       const top = Math.min(this.airAttackPreviousY, this.y) - 24;
@@ -578,12 +584,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (target) {
         this.airAttackTargets = null;
         target.receiveDamage(this.applyPlayerCritical(this.applyAttackBonus(this.stats.physicalAttack)));
+        this.tryBasicPoison(target);
         playSe(this.scene, 'player-sword-hit', 0.65);
         this.showHit(target.x, target.y - 40);
       }
     }
     this.airAttackPreviousY = this.y;
-    if (body.blocked.down && body.velocity.y >= 0) {
+    if ((body.blocked.down || body.touching.down) && body.velocity.y >= 0) {
       this.airAttackTargets = null;
       this.action = null;
       this.setVelocityX(0);
@@ -604,6 +611,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // 通常攻撃は敵1体まで
     hits.slice(0, 1).forEach(target => {
       target.receiveDamage(this.applyPlayerCritical(this.applyAttackBonus(this.stats.physicalAttack)));
+        this.tryBasicPoison(target);
       this.showHit(target.x, target.y - 44);
     });
   }
@@ -611,6 +619,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 斬撃エフェクト
    * ================================== */
+  private tryBasicPoison(target: CombatTarget): void {
+    if (!target.isDefeated && battleNow(this.scene) < this.evasionUntil && Math.random() * 100 < this.poisonChance) {
+      target.applyPoison?.(this.poisonDamage, this.poisonDuration);
+    }
+  }
+
   private showSlash(): void {
     const direction = this.flipX ? -1 : 1;
     const range = getPlayerAttackTiming().range;
@@ -792,9 +806,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         // 攻撃速度に応じて攻撃間隔を変更
         this.applyTimedBuff(skill.attackBonusPercent, skill.defenseBonusPercent, skill.durationMs);
         this.continuousUntil = battleNow(this.scene) + skill.durationMs;
+        this.attackSpeedBonusPercent = skill.attackSpeedBonusPercent;
         this.repeatUntil(
           skill.durationMs,
-          Math.max(100, Math.round(skill.repeatIntervalMs / (1 + skill.attackSpeedBonusPercent / 100))),
+          skill.repeatIntervalMs,
           () => {
           const hitTargets = this.damageTargetsInArea(targets, this.skillDamage(skill.damagePercent, skill.attackPower), skill.area, this.getSkillDamageType(skill));
           this.emitSkillVisual(skill, 'impact', hitTargets);
@@ -814,6 +829,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
               this.emitSkillVisual(skill, 'impact', hitTarget ? [hitTarget] : [], stage.area);
               if (hitTarget) {
                 hitTarget.receiveDamage(this.skillDamage(stage.damagePercent, skill.attackPower), this.getSkillDamageType(skill));
+                if (!hitTarget.isDefeated && Math.random() * 100 < skill.witherChancePercent) hitTarget.applyWither?.(skill.witherDurationMs);
                 if (stage.knockback) hitTarget.applyKnockback?.(this.flipX ? -1 : 1);
               }
             });
@@ -854,7 +870,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         });
         break;
       case 'heal':
-        this.restoreHealth(this.maxHealth * skill.healPercent / 100);
+        this.restoreHealth(this.stats.healingPower * skill.healPercent / 100);
         this.emitSkillVisual(skill, 'heal', [this]);
         break;
       case 'evasion':
@@ -863,6 +879,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.emitSkillVisual(skill, 'impact', hitTargets);
         this.evasionUntil = battleNow(this.scene) + skill.durationMs;
         this.evasionPercent = skill.evasionPercent;
+        this.poisonChance = skill.basicAttackPoisonChancePercent;
+        this.poisonDuration = skill.poisonDurationMs;
+        this.poisonDamage = Math.max(1, Math.round(skill.attackPower * skill.poisonDamagePercent / 100));
         this.emitSkillVisual(skill, 'buff', [this]);
         break;
     }

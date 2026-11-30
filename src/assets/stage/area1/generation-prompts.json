@@ -1,0 +1,31 @@
+{
+  "generator": "built-in image_gen",
+  "style": "控えめなHD-2D風ドット絵背景",
+  "assets": [
+    {
+      "stage": "1-1",
+      "file": "background-1.png",
+      "prompt": "Original game environment asset, a wide landscape 16:9 side-scrolling 2D JRPG battle background. Scene 1: sunny quiet wildflower meadow with distant rural cottages and rolling hills, sage green and pale wheat. Octopath Traveler inspired HD-2D pixel-art scenery: refined visible pixel clusters, miniature diorama depth, subtle atmospheric perspective, understated natural lighting. Restrained saturation, peaceful early-game flower fantasy. Side-on view, horizon around 60 percent height, distant scenery in upper two thirds, quiet low-detail dark earth and grass in lower third to sit behind separate playable platform tiles. Panoramic landscape, no central vanishing-point road, no characters, UI, words, borders, magical lights, glowing particles, dramatic god rays or excessive bloom. Distinct natural environment, professional cohesive pixel game background."
+    },
+    {
+      "stage": "1-2",
+      "file": "background-2.png",
+      "prompt": "Original game environment asset, a wide landscape 16:9 side-scrolling 2D JRPG battle background. Scene 2: shaded woodland trail with tall old trees, ferns, muted olive and cool teal, soft overcast light. Octopath Traveler inspired HD-2D pixel-art scenery: refined visible pixel clusters, miniature diorama depth, subtle atmospheric perspective, understated natural lighting. Restrained saturation, peaceful early-game flower fantasy. Side-on view, horizon around 60 percent height, distant scenery in upper two thirds, quiet low-detail dark earth and grass in lower third to sit behind separate playable platform tiles. Panoramic landscape, no central vanishing-point road, no characters, UI, words, borders, magical lights, glowing particles, dramatic god rays or excessive bloom. Distinct natural environment, professional cohesive pixel game background."
+    },
+    {
+      "stage": "1-3",
+      "file": "background-3.png",
+      "prompt": "Original game environment asset, a wide landscape 16:9 side-scrolling 2D JRPG battle background. Scene 3: quiet riverbank with reeds and a small old stone bridge in the middle distance, muted blue gray and moss. Octopath Traveler inspired HD-2D pixel-art scenery: refined visible pixel clusters, miniature diorama depth, subtle atmospheric perspective, understated natural lighting. Restrained saturation, peaceful early-game flower fantasy. Side-on view, horizon around 60 percent height, distant scenery in upper two thirds, quiet low-detail dark earth and grass in lower third to sit behind separate playable platform tiles. Panoramic landscape, no central vanishing-point road, no characters, UI, words, borders, magical lights, glowing particles, dramatic god rays or excessive bloom. Distinct natural environment, professional cohesive pixel game background."
+    },
+    {
+      "stage": "1-4",
+      "file": "background-4.png",
+      "prompt": "Original game environment asset, a wide landscape 16:9 side-scrolling 2D JRPG battle background. Scene 4: abandoned walled botanical garden with crumbling low stone arches and sparse white flowers, weathered warm gray stone. Octopath Traveler inspired HD-2D pixel-art scenery: refined visible pixel clusters, miniature diorama depth, subtle atmospheric perspective, understated natural lighting. Restrained saturation, peaceful early-game flower fantasy. Side-on view, horizon around 60 percent height, distant scenery in upper two thirds, quiet low-detail dark earth and grass in lower third to sit behind separate playable platform tiles. Panoramic landscape, no central vanishing-point road, no characters, UI, words, borders, magical lights, glowing particles, dramatic god rays or excessive bloom. Distinct natural environment, professional cohesive pixel game background."
+    },
+    {
+      "stage": "1-5",
+      "file": "background-5.png",
+      "prompt": "Original game environment asset, a wide landscape 16:9 side-scrolling 2D JRPG battle background. Scene 5: small ruined rural chapel and overgrown courtyard, distant forest and pale evening sky, subdued gray violet and warm stone. Octopath Traveler inspired HD-2D pixel-art scenery: refined visible pixel clusters, miniature diorama depth, subtle atmospheric perspective, understated natural lighting. Restrained saturation, peaceful early-game flower fantasy. Side-on view, horizon around 60 percent height, distant scenery in upper two thirds, quiet low-detail dark earth and grass in lower third to sit behind separate playable platform tiles. Panoramic landscape, no central vanishing-point road, no characters, UI, words, borders, magical lights, glowing particles, dramatic god rays or excessive bloom. Distinct natural environment, professional cohesive pixel game background."
+    }
+  ]
+}

@@ -6,21 +6,21 @@
       "id": 2,
       "enhancementId": 1,
       "level": 3,
-      "x": 520,
+      "x": 272,
       "y": 480
     },
     {
       "id": 3,
       "enhancementId": 1,
       "level": 3,
-      "x": 980,
-      "y": 480
+      "x": 1008,
+      "y": 640
     },
     {
       "id": 1,
       "enhancementId": 1,
       "level": 3,
-      "x": 1480,
+      "x": 1872,
       "y": 480
     }
   ]

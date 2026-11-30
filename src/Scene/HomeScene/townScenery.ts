@@ -33,6 +33,8 @@ export function prepareTownProps(scene: Phaser.Scene): void {
     ['table', 314, 168, 78, 58], ['bench', 451, 88, 89, 42],
     ['flowers', 870, 257, 90, 66], ['barrel', 194, 28, 29, 38], ['tree', 840, 447, 143, 164],
     ['market', 386, 318, 94, 100],
+    ['signpost', 480, 18, 35, 48], ['noticeboard', 188, 163, 70, 62],
+    ['papers', 260, 165, 27, 49],
   ]
   frames.forEach(([name, x, y, w, h]) => { if (!texture.has(name)) texture.add(name, 0, x, y, w, h) })
   texture.setFilter(Phaser.Textures.FilterMode.NEAREST)
@@ -42,17 +44,17 @@ export function prepareTownProps(scene: Phaser.Scene): void {
  * ================================== */
 export function drawTownGround(scene: Phaser.Scene, world: World, area: TownArea): void {
   const indoor = area.id === 'atelier'
-  rect(scene, world, area.width / 2, 640, area.width, 164, indoor ? 0x584033 : 0x514f45)
+  rect(scene, world, area.width / 2, 640, indoor ? 900 : area.width, 164, indoor ? 0x584033 : 0x514f45)
   if (indoor) {
     for (let y = 574; y < 720; y += 32) {
-      rect(scene, world, 640, y, 1280, 2, 0x38291f)
-      for (let x = (y % 64 ? 0 : 90); x < 1280; x += 180) rect(scene, world, x, y + 16, 2, 30, 0x38291f)
+      rect(scene, world, 640, y, 900, 2, 0x38291f)
+      for (let x = 190 + (y % 64 ? 0 : 90); x < 1090; x += 180) rect(scene, world, x, y + 16, 2, 30, 0x38291f)
     }
   } else {
-    rect(scene, world, area.width / 2, 569, area.width, 24, 0xc5b9a0)
-    rect(scene, world, area.width / 2, 583, area.width, 4, 0xe0d3b5)
-    for (let y = 598; y < 646; y += 24) for (let x = y % 48 ? 0 : 40; x < area.width; x += 80) {
-      rect(scene, world, x + 39, y, 76, 20, y % 48 ? 0x817b69 : 0x918976)
+    rect(scene, world, area.width / 2, 564, area.width, 12, 0xc5b9a0)
+    rect(scene, world, area.width / 2, 572, area.width, 3, 0xe0d3b5)
+    for (let y = 582; y < 646; y += 16) for (let x = y % 32 ? 0 : 24; x < area.width; x += 48) {
+      rect(scene, world, x + 23, y, 46, 13, y % 32 ? 0x817b69 : 0x918976)
     }
   }
 }
@@ -61,20 +63,31 @@ export function drawTownGround(scene: Phaser.Scene, world: World, area: TownArea
  * ================================== */
 export function drawTownFeature(scene: Phaser.Scene, world: World, area: TownArea): void {
   if (area.id === 'atelier') {
-    rect(scene, world, 640, 279, 1280, 558, 0x9e8768)
-    addTownProp(scene, world, 'barrel', 955, 558, 2.5)
+    rect(scene, world, 640, 360, 1280, 720, 0x28251f)
+    rect(scene, world, 640, 378, 900, 360, 0x9e8768)
+    rect(scene, world, 640, 198, 924, 20, 0x69503a)
+    // Timber framing and a modest window give the room a readable human scale.
+    for (const x of [198, 570, 1082]) rect(scene, world, x, 378, 16, 360, 0x69503a)
+    rect(scene, world, 640, 332, 900, 13, 0x69503a)
+    rect(scene, world, 640, 546, 900, 24, 0x76593e)
+    rect(scene, world, 790, 402, 130, 108, 0x4c4233)
+    rect(scene, world, 790, 402, 112, 90, 0x849b96)
+    rect(scene, world, 790, 402, 6, 90, 0x65513e)
+    rect(scene, world, 790, 402, 112, 6, 0x65513e)
+    rect(scene, world, 790, 460, 144, 9, 0x66503a)
+    addTownProp(scene, world, 'barrel', 955, 558, 1.2)
   } else if (area.id === 'plaza') {
-    addTownProp(scene, world, 'tree', 1420, 558, 2.8)
-    addTownProp(scene, world, 'bench', 1050, 558, 2)
-    addTownProp(scene, world, 'flowers', 580, 558, 1.5)
+    addTownProp(scene, world, 'tree', 960, 558, 2.2)
+    addTownProp(scene, world, 'bench', 800, 558, 1.25)
+    addTownProp(scene, world, 'flowers', 710, 558, 1.0)
   } else if (area.id === 'market') {
-    addTownProp(scene, world, 'market', 1130, 558, 2)
-    addTownProp(scene, world, 'barrel', 470, 558, 2)
-    addTownProp(scene, world, 'flowers', 1660, 558, 1.5)
+    addTownProp(scene, world, 'market', 720, 558, 1.6)
+    addTownProp(scene, world, 'barrel', 1360, 558, 1.2)
+    addTownProp(scene, world, 'flowers', 790, 558, .85)
   } else if (area.id === 'avenue') {
-    addTownProp(scene, world, 'tree', 1160, 558, 2.8)
-    addTownProp(scene, world, 'bench', 1600, 558, 2.5)
-    addTownProp(scene, world, 'flowers', 1800, 558, 1.6)
+    addTownProp(scene, world, 'tree', 870, 558, 2.2)
+    addTownProp(scene, world, 'bench', 460, 558, 1.25)
+    addTownProp(scene, world, 'flowers', 730, 558, 1.0)
   } else {
     addTownProp(scene, world, 'tree', 390, 558, 2.2)
   }
@@ -83,5 +96,12 @@ export function drawTownFeature(scene: Phaser.Scene, world: World, area: TownAre
  * 処理内容 : タッチで選べる施設・出入口を配置する
  * ================================== */
 export function drawInteractiveProp(scene: Phaser.Scene, world: World, stop: VillageStop): void {
-  addTownProp(scene, world, 'table', stop.x, 558, 3.2)
+  addTownProp(scene, world, 'table', stop.x, 558, 1.05)
+  if (stop.prop === 'bookshelf') {
+    // Small bound volumes on the reading desk, scaled to the player's hands.
+    for (let i = 0; i < 4; i++) {
+      rect(scene, world, stop.x - 17 + i * 10, 504, 8, 18 + i % 2 * 4, [0x675446, 0x516657, 0x6d5360, 0x756b48][i])
+      rect(scene, world, stop.x - 17 + i * 10, 501, 6, 2, 0xc7b58b)
+    }
+  }
 }

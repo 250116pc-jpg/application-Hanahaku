@@ -39,6 +39,11 @@ export interface ServerFlowerSkill {
   attackSpeedBonusPercent: number;
   slowPercent: number;
   evasionPercent: number;
+  basicAttackPoisonChancePercent: number;
+  poisonDurationMs: number;
+  poisonDamagePercent: number;
+  witherChancePercent: number;
+  witherDurationMs: number;
   repeatIntervalMs: number;
   area: number[][];
   stages: FlowerSkillStage[];
@@ -99,7 +104,7 @@ function parseSkill(value: unknown): ServerFlowerSkill {
     'mpCost', 'cooldownSeconds', 'level', 'attackPower', 'damagePercent', 'hitCount', 'range',
     'durationMs', 'attackBonusPercent', 'defenseBonusPercent', 'healPercent',
     'healIntervalMs', 'maxHealthBonusPercent', 'attackSpeedBonusPercent',
-    'slowPercent', 'evasionPercent', 'repeatIntervalMs'
+    'slowPercent', 'evasionPercent', 'repeatIntervalMs', 'basicAttackPoisonChancePercent', 'poisonDurationMs', 'poisonDamagePercent', 'witherChancePercent', 'witherDurationMs'
   ] as const;
   if (
     !['multiHit', 'defensiveRecovery', 'charge', 'balanced', 'continuous', 'maple', 'fortify', 'slowAttack', 'heal', 'evasion'].includes(String(record.type)) ||
@@ -156,6 +161,11 @@ function parseSkill(value: unknown): ServerFlowerSkill {
     attackSpeedBonusPercent: getNumber('attackSpeedBonusPercent'),
     slowPercent: getNumber('slowPercent'),
     evasionPercent: getNumber('evasionPercent'),
+    basicAttackPoisonChancePercent: getNumber('basicAttackPoisonChancePercent'),
+    poisonDurationMs: getNumber('poisonDurationMs'),
+    poisonDamagePercent: getNumber('poisonDamagePercent'),
+    witherChancePercent: getNumber('witherChancePercent'),
+    witherDurationMs: getNumber('witherDurationMs'),
     repeatIntervalMs: getNumber('repeatIntervalMs'),
     area: record.area
   };

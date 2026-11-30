@@ -30,6 +30,7 @@ export function buildPreviewSkillStates(flowers: readonly StageFlowerStats[]): F
       mpCost: Math.max(1, base.mpCost - (flower.level - 1)), cooldownSeconds: Math.max(1, base.cooldownSeconds - (flower.level - 1)),
       damagePercent: 0, hitCount: 1, range: 190, durationMs: 0, attackBonusPercent: 0, defenseBonusPercent: 0,
       healPercent: 0, healIntervalMs: 0, maxHealthBonusPercent: 0, attackSpeedBonusPercent: 0, slowPercent: 0,
+      basicAttackPoisonChancePercent: 0, poisonDurationMs: 0, poisonDamagePercent: 0, witherChancePercent: 0, witherDurationMs: 0,
       evasionPercent: 0, repeatIntervalMs: 0, stages: [], area: [[1]], ...resolve(base.effect, flower.level) as object,
     } as ServerFlowerSkill;
     return [{ flowerId: flower.flowerId, mp: base.maxMp, maxMp: base.maxMp, cooldownUntil: 0, skill }];

@@ -1,113 +1,79 @@
-/* ==================================
- * 期末テスト提出プログラム
- * 学籍番号：250116
- * 氏名：中村伊安
- * ================================== */
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 町エリア定義を定義する
- * ================================== */
 export type TownAreaId = 'atelier' | 'plaza' | 'market' | 'avenue' | 'gate'
+export interface TownExit { label: string; area?: TownAreaId; scene?: string }
 export interface VillageStop {
-  x: number
-  door: number
-  key: string
-  label: string
-  width: number
-  notice?: string
-  scene?: string
-  area?: TownAreaId
-  prop?: 'workbench'
+  x: number; door: number; key: string; label: string; width: number
+  notice?: string; scene?: string; area?: TownAreaId; prop?: 'workbench' | 'bookshelf'
 }
 export interface TownArea {
-  id: TownAreaId
-  name: string
-  description: string
-  width: number
-  spawn: number
-  mapX: number
-  mapY: number
-  stops: VillageStop[]
-  mapDestinations: TownMapDestination[]
+  id: TownAreaId; name: string; description: string; width: number; spawn: number
+  walkBounds?: { min: number; max: number }
+  background: 'bg1' | 'bg2' | 'bg3' | 'bg4'
+  mapX: number; mapY: number
+  exits: { left?: TownExit; right?: TownExit; branch?: TownExit }
+  stops: VillageStop[]; mapDestinations: TownMapDestination[]
 }
 export interface TownMapDestination {
-  label: string
-  kind: 'facility' | 'outdoor'
-  scene?: string
-  area?: TownAreaId
-  notice?: string
-  x?: number
+  label: string; kind: 'facility' | 'outdoor'; scene?: string; area?: TownAreaId; notice?: string; x?: number
 }
 export const townAreas: Record<TownAreaId, TownArea> = {
   atelier: {
-    id: 'atelier', name: '家', description: '花を育て、旅の記録をひもとく、小さな拠点。',
-    width: 1280, spawn: 650, mapX: 268, mapY: 465,
+    id: 'atelier', name: '家', description: '花の編成と旅の記録。右の出口から広場へ。',
+    width: 1280, spawn: 640, walkBounds: { min: 220, max: 1060 }, background: 'bg1', mapX: 190, mapY: 430,
+    exits: { right: { label: '広場へ', area: 'plaza' } },
     mapDestinations: [
-      { label: '編成', kind: 'facility', scene: 'FormScene' },
-      { label: '図鑑', kind: 'facility', scene: 'EncyclopediaScene' },
-      { label: '家の前（外）', kind: 'outdoor', area: 'atelier', x: 1140 },
+      { label: '編成', kind: 'facility', scene: 'FormScene', x: 440 },
+      { label: '図鑑', kind: 'facility', scene: 'EncyclopediaScene', x: 790 },
+      { label: '家に戻る', kind: 'outdoor', area: 'atelier', x: 650 },
     ],
     stops: [
-      { x: 355, door: 355, key: '', label: '編成', width: 230, scene: 'FormScene', prop: 'workbench' },
-      { x: 790, door: 790, key: '', label: '図鑑', width: 180, scene: 'EncyclopediaScene' },
-      { x: 1140, door: 1140, key: '', label: '外へ · 広場', width: 130, area: 'plaza' },
+      { x: 440, door: 440, key: '', label: '編成', width: 110, scene: 'FormScene', prop: 'workbench' },
+      { x: 790, door: 790, key: '', label: '図鑑', width: 110, scene: 'EncyclopediaScene', prop: 'bookshelf' },
     ],
   },
   plaza: {
-    id: 'plaza', name: '花時計の広場', description: '街の中心。クエスト掲示板はこちら。',
-    width: 1800, spawn: 620, mapX: 583, mapY: 360,
-    mapDestinations: [
-      { label: 'クエスト', kind: 'facility', notice: 'クエストは未実装です。' },
-      { label: '広場', kind: 'outdoor', area: 'plaza', x: 900 },
-    ],
-    stops: [
-      { x: 300, door: 300, key: 'home-house1', label: '家へ', width: 296, area: 'atelier' },
-      { x: 550, door: 550, key: '', label: 'クエスト掲示板', width: 180, notice: 'クエストは未実装です。' },
-      { x: 1180, door: 1180, key: '', label: '商店街へ', width: 150, area: 'market' },
-      { x: 1640, door: 1640, key: '', label: '大通りへ', width: 150, area: 'avenue' },
-    ],
+    id: 'plaza', name: '花時計の広場', description: '家・商店街・大通りへつながる、街の中心。',
+    width: 1280, spawn: 640, background: 'bg1', mapX: 450, mapY: 370,
+    exits: { left: { label: '家へ', area: 'atelier' }, right: { label: '商店街へ', area: 'market' }, branch: { label: '大通りへの小道', area: 'avenue' } },
+    mapDestinations: [{ label: '広場へ', kind: 'outdoor', area: 'plaza', x: 640 }],
+    stops: [{ x: 360, door: 360, key: '', label: 'クエスト掲示板', width: 180, notice: 'クエストは準備中です。' }],
   },
   market: {
-    id: 'market', name: '木漏れ日の商店街', description: '道具や種をそろえて、冒険の支度を整えよう。',
-    width: 2000, spawn: 350, mapX: 268, mapY: 236,
+    id: 'market', name: '木漏れ日の商店街', description: 'ショップと育成の店が並ぶ、冒険支度の通り。',
+    width: 1600, spawn: 800, background: 'bg2', mapX: 690, mapY: 205,
+    exits: { left: { label: '広場へ', area: 'plaza' }, right: { label: '大通りへ', area: 'avenue' } },
     mapDestinations: [
-      { label: 'ショップ', kind: 'facility', scene: 'ShopScene' },
-      { label: 'ショップ前', kind: 'outdoor', area: 'market', x: 896 },
+      { label: 'ショップ', kind: 'facility', scene: 'ShopScene', x: 530 },
+      { label: '育成', kind: 'facility', scene: 'TrainingScene', x: 1195 },
+      { label: '商店街へ', kind: 'outdoor', area: 'market', x: 800 },
     ],
     stops: [
-      { x: 135, door: 135, key: '', label: '広場へ', width: 140, area: 'plaza' },
-      { x: 760, door: 896, key: 'home-tavern', label: 'ショップ', width: 400, scene: 'ShopScene' },
-      { x: 1840, door: 1840, key: '', label: '大通りへ', width: 140, area: 'avenue' },
+      { x: 430, door: 530, key: 'home-house2', label: 'ショップ', width: 480, scene: 'ShopScene' },
+      { x: 1080, door: 1195, key: 'home-house2', label: '育成', width: 530, scene: 'TrainingScene' },
     ],
   },
   avenue: {
-    id: 'avenue', name: '風の大通り', description: '仲間と合流し、城門へ向かう石畳の道。',
-    width: 2200, spawn: 340, mapX: 900, mapY: 217,
-    mapDestinations: [
-      { label: '育成できる店', kind: 'facility', scene: 'TrainingScene' },
-      { label: '店の外', kind: 'outdoor', area: 'avenue', x: 850 },
-    ],
-    stops: [
-      { x: 135, door: 135, key: '', label: '広場へ', width: 140, area: 'plaza' },
-      { x: 760, door: 850, key: 'home-house2', label: '育成できる店', width: 440, scene: 'TrainingScene' },
-      { x: 1440, door: 1440, key: '', label: '商店街へ', width: 140, area: 'market' },
-      { x: 2030, door: 2030, key: '', label: '城門へ', width: 140, area: 'gate' },
-    ],
+    id: 'avenue', name: '風の大通り', description: '商店街・広場・城門へ。広場への小道は通りの中央。',
+    width: 1280, spawn: 640, background: 'bg3', mapX: 870, mapY: 370,
+    exits: { left: { label: '商店街へ', area: 'market' }, right: { label: '城門へ', area: 'gate' }, branch: { label: '広場への小道', area: 'plaza' } },
+    mapDestinations: [{ label: '大通りへ', kind: 'outdoor', area: 'avenue', x: 640 }],
+    stops: [],
   },
   gate: {
-    id: 'gate', name: '旅立ちの城門', description: '準備ができたら、門の向こうの冒険へ。',
-    width: 1800, spawn: 450, mapX: 945, mapY: 508,
-    mapDestinations: [
-      { label: '冒険へ', kind: 'facility', scene: 'AreaSelectScene' },
-    ],
-    stops: [
-      { x: 145, door: 145, key: '', label: '大通りへ', width: 140, area: 'avenue' },
-      { x: 1240, door: 1240, key: '', label: '冒険へ', width: 150, scene: 'AreaSelectScene' },
-    ],
+    id: 'gate', name: '旅立ちの城門', description: '左は大通り。右の門を抜けて冒険へ。',
+    width: 1280, spawn: 640, background: 'bg4', mapX: 1100, mapY: 320,
+    exits: { left: { label: '大通りへ', area: 'avenue' }, right: { label: '冒険へ', scene: 'AreaSelectScene' } },
+    mapDestinations: [{ label: '冒険へ', kind: 'facility', scene: 'AreaSelectScene', x: 1120 }],
+    stops: [],
   },
 }
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : エリアIDに対応する町の定義を取得する
- * ================================== */
 export function getTownArea(value: unknown): TownArea {
   return typeof value === 'string' && Object.hasOwn(townAreas, value) ? townAreas[value as TownAreaId] : townAreas.atelier
+}
+/** Enter from the edge shared with the area we just left, outside the exit prompt zone. */
+export function townArrivalX(target: TownAreaId, from?: TownAreaId): number {
+  const area = townAreas[target]
+  if (from && area.exits.left?.area === from) return 180
+  if (from && area.exits.right?.area === from) return (area.walkBounds?.max ?? area.width) - 180
+  if (from && area.exits.branch?.area === from) return area.width / 2 + 180
+  return area.spawn
 }

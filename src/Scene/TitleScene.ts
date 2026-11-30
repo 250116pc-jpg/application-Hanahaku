@@ -7,6 +7,7 @@ import { registerGui, registerButton } from '../utils/ui/layout';
 import { transitionWithLoading, openSceneWithLoading } from '../utils/ui/scene-loading';
 import Phaser from 'phaser';
 import { restoreSession } from '../auth/Session';
+import { loadDisplaySettings } from '../display/DisplaySettings';
 import { shouldSkipLogin } from '../debug';
 import titleBackground from '../assets/images/background/title_background.png';
 import titleLogo from '../assets/images/background/title_logo.png';
@@ -123,6 +124,11 @@ export class TitleScene extends Phaser.Scene {
     const start = async (): Promise<void> => {
       if (starting || !this.input.enabled) return;
       starting = true;
+      // 保存済みのボーダーレス設定は開始操作でだけ復元する。
+      // ユーザー操作が有効な間に要求するため、セッション確認のawaitより先に実行する。
+      if (loadDisplaySettings().borderless && !this.scale.isFullscreen && this.scale.fullscreen.available) {
+        this.scale.startFullscreen();
+      }
       prompt.disableInteractive();
       this.input.enabled = false;
       breathing.stop();

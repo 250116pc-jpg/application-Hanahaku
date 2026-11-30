@@ -1,3 +1,4 @@
+import { TOWN_ZOOM } from './townScale'
 import { registerGui } from '../../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
@@ -43,49 +44,74 @@ export function trimFrame(scene: Phaser.Scene, key: string, frame = 'building', 
  * ================================== */
 export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop: VillageStop) => void): Phaser.GameObjects.Text {
   const sx = scene.scale.width / 1280, sy = scene.scale.height / 720
-  const world = scene.add.container(0, 0).setScale(sx, sy)
+  const world = scene.add.container(0, 558 * sy * (1 - TOWN_ZOOM)).setScale(sx * TOWN_ZOOM, sy * TOWN_ZOOM).setName('town-scenery')
   prepareTownProps(scene)
   drawTownFeature(scene, world, area)
   drawTownGround(scene, world, area)
   const textStyle = { fontFamily: 'sans-serif', fontSize: '22px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }
-  for (const stop of area.stops) {
+  const exitStops: VillageStop[] = Object.entries(area.exits).map(([side, exit]) => ({
+    x: side === 'branch' ? area.width / 2 : side === 'left' ? 92 : area.walkBounds ? area.walkBounds.max - 20 : area.width - 92,
+    door: side === 'branch' ? area.width / 2 : side === 'left' ? 60 : area.width - 60,
+    key: '', label: (side === 'left' ? '← ' : '') + exit.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : ''),
+    width: side === 'branch' ? 220 : 160, area: exit.area, scene: exit.scene,
+  }))
+  const caption = (x: number, y: number, value: string): Phaser.GameObjects.Text => {
+    const text = scene.add.text(x, y, value, {
+      fontFamily: '"Yu Gothic", sans-serif', fontSize: '17px', color: '#f1e8ce',
+      stroke: '#302d25', strokeThickness: 3, shadow: { offsetY: 2, color: '#211d17', blur: 2, fill: true },
+    }).setOrigin(.5, 1)
+    world.add(text)
+    return text
+  }
+  const wire = (hit: Phaser.GameObjects.GameObject, stop: VillageStop): void => {
+    hit.setInteractive({ useHandCursor: true })
+    hit.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) select(stop) })
+  }
+  for (const stop of [...area.stops, ...exitStops]) {
     if (stop.key) {
       trimFrame(scene, stop.key)
       const art = scene.add.image(stop.x, 558, stop.key, 'building').setOrigin(.5, 1)
-      art.setScale(stop.width / art.width)
+        .setName('town-building-' + stop.scene)
+      const buildingTint = stop.scene === 'ShopScene' ? 0xf0debe : 0xffffff
+      art.setScale(stop.width / art.width).setTint(buildingTint)
       world.add(art)
-      // 建物全体をタッチ対象にする。透明部分の大きな元画像は判定に使わない。
-      art.setInteractive({ useHandCursor: true }).on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) select(stop) })
+      wire(art, stop)
       art.on('pointerover', () => art.setTint(0xffe5aa))
-      art.on('pointerout', () => art.clearTint())
+      art.on('pointerout', () => art.setTint(buildingTint))
+      // A quiet entrance label replaces the freestanding billboard.
+      const name = caption(stop.door, 444, stop.label)
+      wire(name, stop)
     } else if (stop.prop) {
       drawInteractiveProp(scene, world, stop)
-      const zone = scene.add.zone(stop.x, 438, stop.width, 240).setInteractive({ useHandCursor: true })
+      const zone = scene.add.zone(stop.x, 520, 116, 92)
       world.add(zone)
-      zone.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) select(stop) })
+      wire(zone, stop)
+      const name = caption(stop.x, 482, stop.label)
+      wire(name, stop)
+    } else if (stop.notice) {
+      const board = scene.add.image(stop.x, 558, 'home-props', 'noticeboard').setOrigin(.5, 1).setScale(1.55)
+      const papers = scene.add.image(stop.x, 506, 'home-props', 'papers').setScale(.65)
+      world.add([board, papers])
+      wire(board, stop)
+      const name = caption(stop.x, 453, stop.label)
+      wire(name, stop)
     } else {
-      world.add(scene.add.rectangle(stop.x, 485, 12, 146, 0x61452e))
-      const sign = scene.add.rectangle(stop.x, 445, stop.width, 60, 0x4b6550).setStrokeStyle(3, 0xdcc18a)
+      const sign = scene.add.image(stop.x, 558, 'home-props', 'signpost').setOrigin(.5, 1).setScale(1.5)
+        .setName('town-waypost')
       world.add(sign)
-      world.add(scene.add.text(stop.x, 445, stop.area ? stop.label + ' →' : stop.label, { ...textStyle, fontSize: '18px' }).setOrigin(.5))
-      sign.setInteractive({ useHandCursor: true }).on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) select(stop) })
-    }
-    if (stop.key || stop.prop) {
-      // 建物を覆わない道端の木製看板。短い行き先だけを表示する。
-      const signX = stop.x - stop.width / 2 - 64
-      world.add(scene.add.rectangle(signX, 549, 7, 36, 0x65462f))
-      const board = scene.add.rectangle(signX, 525, 126, 36, 0x6b4b32).setStrokeStyle(2, 0xa78351)
-      world.add(board)
-      world.add(scene.add.text(signX, 525, stop.label, { ...textStyle, fontSize: '17px', strokeThickness: 1 }).setOrigin(.5))
-      board.setInteractive({ useHandCursor: true }).on('pointerup', (pointer: Phaser.Input.Pointer) => {
-        if (pointer.getDistance() < 10) select(stop)
-      })
+      const hit = scene.add.zone(stop.x, 519, 98, 92)
+      world.add(hit)
+      wire(hit, stop)
+      const name = caption(stop.x, 477, stop.label)
+      wire(name, stop)
+      hit.on('pointerover', () => sign.setTint(0xffe5b8))
+      hit.on('pointerout', () => sign.clearTint())
     }
   }
   const hud = scene.add.container(0, 0).setScale(sx, sy).setScrollFactor(0).setDepth(30)
   registerGui(scene, hud)
   hud.add(scene.add.text(32, 28, area.name, { ...textStyle, fontSize: '26px' }))
-  hud.add(scene.add.text(34, 66, area.description, { fontFamily: 'sans-serif', fontSize: '14px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }))
+  hud.add(scene.add.text(34, 66, area.description, { fontFamily: 'sans-serif', fontSize: '17px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }))
   const status = scene.add.text(640, 668, '左右にスワイプで村を見渡す · 建物をタッチして移動', {
     fontFamily: 'sans-serif', fontSize: '17px', color: '#f6e8c6',
   }).setOrigin(.5)
@@ -99,7 +125,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
  * ================================== */
 export function setupVillageScroll(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, travelling: () => boolean, worldWidth: number, blocked: () => boolean): void {
   const camera = scene.cameras.main
-  const sx = scene.scale.width / 1280
+  const sx = scene.scale.width / 1280 * TOWN_ZOOM
   camera.setBounds(0, 0, worldWidth * sx, scene.scale.height)
   const clamp = (x: number): number => Phaser.Math.Clamp(x, 0, worldWidth * sx - scene.scale.width)
   camera.scrollX = clamp(player.x - scene.scale.width / 2)
