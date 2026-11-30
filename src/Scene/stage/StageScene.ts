@@ -44,7 +44,7 @@ import { characterAnimations } from '../../animation/animationData.ts';
 import { Player } from './Player.ts';
 import { Enemy, isEnemyStats } from './Enemy.ts';
 import { StageHUD } from './StageHUD.ts';
-import { createStageGimmicks } from './StageGimmicks';
+import { createStageGimmicks, preloadStageGimmickAudio } from './StageGimmicks';
 import { createStageMinimap } from './StageMinimap';
 import { createStageAtmosphere } from './StageAtmosphere';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -117,6 +117,7 @@ export class StageScene extends Phaser.Scene {
    * 処理内容 : 使用する画像・音声を読み込む
    * ================================== */
   preload(): void {
+    preloadStageGimmickAudio(this);
     this.captive = drawContractFlower(this.stageNumber);
     if (this.captive && !this.textures.exists(this.captive.key)) {
       this.load.image(this.captive.key, this.captive.url);

@@ -2,6 +2,18 @@ import Phaser from 'phaser';
 import type { Player } from './Player';
 import type { Enemy } from './Enemy';
 import { battleNow } from './BattleClock';
+import { playSe } from '../../audio/BgmManager';
+// 効果音ラボ：建物が少し崩れる1／門を開ける／スイッチを押す（テスト用）。
+import crumbleSe from '../../assets/audio/terrain-crumble.mp3';
+import gateOpenSe from '../../assets/audio/terrain-gate-open.mp3';
+import switchSe from '../../assets/audio/terrain-switch.mp3';
+
+const gimmickSounds = { 'terrain-crumble': crumbleSe, 'terrain-gate-open': gateOpenSe, 'terrain-switch': switchSe };
+export function preloadStageGimmickAudio(scene: Phaser.Scene): void {
+  for (const [key, url] of Object.entries(gimmickSounds)) {
+    if (!scene.cache.audio.exists(key)) scene.load.audio(key, url);
+  }
+}
 
 /** Map-authored, reusable platforms. All deadlines use the paused battle clock. */
 export function createStageGimmicks(scene: Phaser.Scene, map: Phaser.Tilemaps.Tilemap, player: Player, enemies: Enemy[]): void {
@@ -81,6 +93,9 @@ export function createStageGimmicks(scene: Phaser.Scene, map: Phaser.Tilemaps.Ti
         if (!deadline || battleNow(scene) < deadline) return;
         if (!collapsed) {
           collapsed = true; body.enable = false; platform.setVisible(false);
+          if (!scene.sound.getAllPlaying().some(sound => sound.key === 'terrain-crumble')) {
+            playSe(scene, 'terrain-crumble', .5);
+          }
           deadline = battleNow(scene) + 3500;
         } else {
           // Do not rematerialize inside the player.
@@ -99,6 +114,8 @@ export function createStageGimmicks(scene: Phaser.Scene, map: Phaser.Tilemaps.Ti
         const actor = player.body as Phaser.Physics.Arcade.Body;
         if (Math.abs(actor.center.x - switchX) <= 28 && Math.abs(actor.bottom - y) < 12 && (actor.blocked.down || actor.touching.down)) {
           opened = true; body.enable = false; plate.setTint(0xb2d394);
+          playSe(scene, 'terrain-switch', .5);
+          playSe(scene, 'terrain-gate-open', .4);
           hint.setText('門が開いた');
           scene.tweens.add({ targets: platform, y: platform.y - height, alpha: .2, duration: 650 });
         }
@@ -115,5 +132,6 @@ export function createStageGimmicks(scene: Phaser.Scene, map: Phaser.Tilemaps.Ti
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     scene.events.off(Phaser.Scenes.Events.UPDATE, update);
     colliders.forEach(collider => collider.destroy());
+    for (const key of Object.keys(gimmickSounds)) scene.sound.stopByKey(key);
   });
 }
