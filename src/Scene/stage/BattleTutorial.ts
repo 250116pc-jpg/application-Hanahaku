@@ -20,6 +20,7 @@ export class BattleTutorial {
   private lastX = 0;
   private guardSince = 0;
   private completeAt = 0;
+  private rescueMode = false;
   private readonly panel: Phaser.GameObjects.Container;
   private readonly title: Phaser.GameObjects.Text;
   private readonly line: Phaser.GameObjects.Text;
@@ -36,7 +37,7 @@ export class BattleTutorial {
   private readonly onSwing = () => { if (this.enemies.every(enemy => enemy.isDefeated)) this.success(3); };
   private readonly onSkill = () => this.success(4);
   private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.repeat || !this.scene.input.enabled) return;
+    if (event.repeat || !this.scene.input.enabled || this.rescueMode) return;
     if (event.code === 'Escape' && this.isLearning) this.finish(false);
     if (event.code === 'KeyH' && !this.isLearning) this.start();
   };
@@ -93,6 +94,7 @@ export class BattleTutorial {
   get isLearning(): boolean { return this.step >= 0; }
 
   private start(): void {
+    if (this.rescueMode) return;
     this.step = 0;
     this.busyUntil = 0;
     this.completeAt = 0;
@@ -194,6 +196,16 @@ export class BattleTutorial {
       this.panel.setVisible(false);
       this.replay.setVisible(true);
     }
+  }
+
+  public hideForRescue(): void {
+    this.rescueMode = true;
+    if (this.isLearning) this.finish(false);
+    this.completeAt = 0;
+    this.panel.setVisible(false);
+    this.replay.setVisible(false);
+    this.targetLabel.setVisible(false);
+    this.ring.clear();
   }
 
   private setSafety(enabled: boolean): void {

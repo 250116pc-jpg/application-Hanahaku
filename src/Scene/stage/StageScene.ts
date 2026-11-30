@@ -45,6 +45,7 @@ import { Player } from './Player.ts';
 import { Enemy, isEnemyStats } from './Enemy.ts';
 import tutorialStage from '../../../php/stage/stage2.json';
 import tutorialEnemy from '../../../php/enemy/enemy1.json';
+import { FlowerRescueGuide } from './FlowerRescueGuide';
 import { BattleTutorial } from './BattleTutorial';
 import { StageHUD } from './StageHUD.ts';
 import { createStageGimmicks, preloadStageGimmickAudio } from './StageGimmicks';
@@ -100,6 +101,8 @@ export class StageScene extends Phaser.Scene {
   private rescueArt?: Phaser.GameObjects.Image;
   private rescueSeal?: Phaser.GameObjects.Arc;
   private rescuePrompt?: Phaser.GameObjects.Text;
+  private rescueMarker?: Phaser.GameObjects.Text;
+  private rescueGuide?: FlowerRescueGuide;
   private rescued = false;
 
   /* === [ 担当 : 250116 中村伊安 ] ===
@@ -204,6 +207,7 @@ export class StageScene extends Phaser.Scene {
     battleNow(this);
     this.isEnding = false;
     this.tutorial = undefined;
+    this.rescueGuide = undefined;
     this.rescued = false;
     this.createSkillEffectAnimations();
     this.physics.world.drawDebug = false;
@@ -261,10 +265,17 @@ export class StageScene extends Phaser.Scene {
       .setStrokeStyle(3, 0xd2b5fa).setDepth(6);
     const art = this.add.image(x, this.rescueGroundY - 60, flower.key).setDepth(7).setTintFill(0x211831);
     this.rescueArt = art.setScale(76 / Math.max(art.width, art.height));
-    this.rescuePrompt = this.add.text(x + 72, this.rescueGroundY - 134, '封印された花　敵を全滅させよう', {
-      fontSize: '18px', color: '#fff4df', backgroundColor: '#252035', padding: { x: 10, y: 6 },
+    this.rescuePrompt = this.add.text(x + 72, this.rescueGroundY - 154, '封印された花\n敵を倒すと助けられる', {
+      fontSize: '17px', align: 'center', color: '#fff4df', backgroundColor: '#252035', padding: { x: 10, y: 6 },
     }).setOrigin(1, 0.5).setDepth(8);
-    this.rescuePrompt.on('pointerup', () => this.contractRescuedFlower());
+    this.rescueMarker = this.add.text(x, this.rescueGroundY - 112, '▼', {
+      fontSize: '28px', color: '#ffe4a2', stroke: '#25432d', strokeThickness: 4,
+    }).setOrigin(.5).setDepth(9).setVisible(false);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.tweens.add({ targets: this.rescueMarker, y: this.rescueGroundY - 120, duration: 850, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    this.rescueGuide = new FlowerRescueGuide(this, flower, () => this.contractRescuedFlower());
+    this.rescueSeal.on('pointerup', () => this.contractRescuedFlower());
     const keyboard = this.input.keyboard;
     const onConfirm = () => this.contractRescuedFlower();
     keyboard?.on('keydown-E', onConfirm);
@@ -293,13 +304,16 @@ export class StageScene extends Phaser.Scene {
     const nearby = this.canReachRescuePoint();
     const prompt = this.rescuePrompt;
     if (!prompt) return;
-    const label = nearby ? `${this.captive?.name}と契約する ［E］` : '封印が解けた！ ステージ奥の花に近づこう';
-    if (prompt.text !== label && !prompt.text.includes('保存できません')) prompt.setText(label);
+    const label = nearby ? 'タップでも助けられる' : '助けを待つ花';
+    prompt.setPosition(this.rescueX, this.rescueGroundY + 16).setOrigin(.5, 0);
+    if (prompt.text !== label) prompt.setText(label);
+    this.rescueMarker?.setVisible(true);
+    this.tutorial?.hideForRescue();
+    this.rescueGuide?.update(nearby, this.captive?.name ?? '花');
+    const seal = this.rescueSeal;
     if (nearby) {
-      if (!prompt.input?.enabled) prompt.setInteractive({ useHandCursor: true });
-    } else {
-      prompt.disableInteractive();
-    }
+      if (seal && !seal.input?.enabled) seal.setInteractive({ useHandCursor: true });
+    } else seal?.disableInteractive();
   }
 
   /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
@@ -307,8 +321,9 @@ export class StageScene extends Phaser.Scene {
    * ================================== */
   private contractRescuedFlower(): void {
     const flower = this.captive;
-    if (!flower || !this.rescued || this.isEnding || !this.canReachRescuePoint()) return;
+    if (!flower || !this.rescued || this.isEnding || !this.canReachRescuePoint() || !this.scene.isActive() || this.physics.world.isPaused) return;
     this.isEnding = true;
+    this.rescueGuide?.setPending();
     transitionWithLoading(this, SCENE_KEYS.CONTRACT, { flower, stageId: this.stageId, stageNumber: this.stageNumber });
   }
 
