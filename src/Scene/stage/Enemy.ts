@@ -48,12 +48,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
    * 処理内容 : 状態・能力値・操作対象を保持する
    * ================================== */
   private readonly player: Player;
-  private readonly homeX: number;
+  private patrolCenterX: number;
   private readonly maxHealth: number;
   private readonly stats: EnemyStats;
   private readonly patrolDistance = 90;
   private readonly patrolSpeed = 35;
   private readonly chaseSpeed = 65;
+  private readonly obstacleJumpSpeed = 210;
+  private readonly obstacleJumpCooldownMs = 1200;
+  private nextObstacleJumpAt = 0;
   private readonly aggroRange = 520;
   private readonly attackRange = 72;
   private readonly attackVerticalRange = 90;
@@ -90,7 +93,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.enemyId = enemyId;
     this.maxHealth = stats.hp;
     this.health = this.maxHealth;
-    this.homeX = x;
+    this.patrolCenterX = x;
 
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -150,7 +153,10 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     const distanceX = this.player.x - this.x;
     const distanceY = Math.abs(this.player.y - this.y);
     const distance = Math.abs(distanceX);
-    if (distanceY <= this.attackVerticalRange && distance <= this.attackRange) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const direction = Math.sign(distanceX);
+    const wallAhead = direction < 0 ? body.blocked.left : direction > 0 && body.blocked.right;
+    if (!wallAhead && distanceY <= this.attackVerticalRange && distance <= this.attackRange) {
       this.setVelocityX(0);
       this.setFlipX(distanceX < 0);
       this.visual.setFlipX(this.flipX);
@@ -159,12 +165,28 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
 
     if (distanceY <= this.aggroVerticalRange && distance <= this.aggroRange) {
-      this.move(Math.sign(distanceX), this.chaseSpeed);
+      this.move(direction, this.chaseSpeed);
+      this.jumpOverObstacle(direction, now);
       return;
     }
 
-    if (this.x <= this.homeX - this.patrolDistance) this.patrolDirection = 1;
-    if (this.x >= this.homeX + this.patrolDistance) this.patrolDirection = -1;
+    this.patrol();
+  }
+
+  private patrol(): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    if (body.blocked.left && body.blocked.right) {
+      this.setVelocityX(0);
+      this.playVisual('enemy-idle');
+      return;
+    }
+    if (this.x <= this.patrolCenterX - this.patrolDistance) this.patrolDirection = 1;
+    if (this.x >= this.patrolCenterX + this.patrolDistance) this.patrolDirection = -1;
+    if ((this.patrolDirection < 0 && body.blocked.left) || (this.patrolDirection > 0 && body.blocked.right)) {
+      this.patrolDirection *= -1;
+      // 壁で折り返した後、元の巡回範囲へ戻そうとして即反転するのを防ぐ。
+      this.patrolCenterX = this.x + this.patrolDirection * this.patrolDistance;
+    }
     this.move(this.patrolDirection, this.patrolSpeed);
   }
 
@@ -272,6 +294,19 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 敵の移動方向と速度を更新する
    * ================================== */
+  // 担当：250056 斎藤永聖。追跡中に壁へ接触したら、接地中だけ段差越えを試す。
+  private jumpOverObstacle(direction: number, now: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    if (direction === 0 || now < this.nextObstacleJumpAt || body.blocked.up) return;
+    if (!(body.blocked.down || body.touching.down)) return;
+    const blocked = direction < 0 ? body.blocked.left : body.blocked.right;
+    const bounds = this.scene.physics.world.bounds;
+    // マップの端はジャンプしても越えられないため対象外。
+    if (!blocked || (direction < 0 ? body.left <= bounds.left : body.right >= bounds.right)) return;
+    this.nextObstacleJumpAt = now + this.obstacleJumpCooldownMs;
+    this.setVelocityY(-this.obstacleJumpSpeed);
+  }
+
   private move(direction: number, speed: number): void {
     this.setVelocityX(direction * speed * this.stats.agility / 100);
     this.setFlipX(direction < 0);
