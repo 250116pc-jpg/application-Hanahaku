@@ -166,6 +166,8 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
     controls.append(step);
   }
   panel.append(controls);
+  // 警告文の行数が変わっても、パネルと配置エリアを上下に動かさない。
+  Object.assign(status.style, { height: '6em', lineHeight: '1.5', overflowY: 'auto', scrollbarGutter: 'stable', margin: '4px 0', boxSizing: 'border-box', overflowWrap: 'anywhere' });
   status.id = 'battle-button-layout-status';
   status.setAttribute('aria-live', 'polite');
   status.setAttribute('role', 'status');
