@@ -53,11 +53,13 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
   responsive.textContent = `
     [data-battle-button-editor] section { display: flex; flex-direction: column; }
     [data-battle-button-editor] .battle-field { max-width: calc((96dvh - 280px) * ${scene.scale.width / scene.scale.height}); flex-shrink: 0; align-self: center; }
+    [data-battle-button-editor] .battle-layout-status { height: 3em; }
     @media (orientation: landscape) and (max-height: 500px) {
       [data-battle-button-editor] section { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 8px; }
       [data-battle-button-editor] .battle-title { grid-column: 1 / -1; }
       [data-battle-button-editor] .battle-field { max-width: calc((96dvh - 70px) * ${scene.scale.width / scene.scale.height}); }
       [data-battle-button-editor] .battle-controls { padding: 0 !important; }
+      [data-battle-button-editor] .battle-layout-status { height: 6em; }
     }
   `;
   root.append(responsive);
@@ -167,7 +169,8 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
   }
   panel.append(controls);
   // 警告文の行数が変わっても、パネルと配置エリアを上下に動かさない。
-  Object.assign(status.style, { height: '6em', lineHeight: '1.5', overflowY: 'auto', scrollbarGutter: 'stable', margin: '4px 0', boxSizing: 'border-box', overflowWrap: 'anywhere' });
+  status.className = 'battle-layout-status';
+  Object.assign(status.style, { lineHeight: '1.5', overflowY: 'auto', scrollbarGutter: 'stable', margin: '4px 0', boxSizing: 'border-box', overflowWrap: 'anywhere' });
   status.id = 'battle-button-layout-status';
   status.setAttribute('aria-live', 'polite');
   status.setAttribute('role', 'status');
