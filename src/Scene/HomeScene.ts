@@ -110,6 +110,17 @@ export class HomeScene extends Phaser.Scene {
     // UI用のコンテナ
     const ui = this.add.container(0, 0).setScrollFactor(0).setDepth(40)
 
+    // 町での次の行き先を常に示す。街マップを開いている間は隠す。
+    const goalPanel = this.add.container(24 * scaleX, 20 * scaleY).setScrollFactor(0).setDepth(45)
+    const goalBg = this.add.rectangle(0, 0, 400, 72, 0x14253a, .92).setOrigin(0).setStrokeStyle(2, 0xd8b878)
+    const goalTitle = this.add.text(16, 8, '次の目標', { fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '16px', color: '#f4d595', fontStyle: 'bold' })
+    const goalText = this.add.text(16, 33, area.id === 'gate' ? '右の門から冒険へ進もう' : '街マップから「旅立ちの城門」へ行こう', {
+      fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '18px', color: '#fff8e8', fontStyle: 'bold', wordWrap: { width: 368 },
+    })
+    goalPanel.add([goalBg, goalTitle, goalText])
+    goalPanel.setScale(Math.min(scaleX, scaleY))
+    registerGui(this, goalPanel)
+
     // 2. 左側の主人公。速度と繰り返し回数はhomeAnimationData.tsで設定する。
     /* === [ 担当 : 250082 武田優人 ] ===
      * 処理内容 : ホーム専用の主人公アニメーションを登録する
@@ -443,10 +454,12 @@ export class HomeScene extends Phaser.Scene {
       player.play('home-player-idle', true)
       Object.values(keys ?? {}).forEach(key => key.reset())
       mapOpen = true
+      goalPanel.setVisible(false)
       this.townPad?.setEnabled(false)
       edgePanel.setVisible(false)
       closeMap = createTownMap(this, area.id, visitMapDestination, () => {
         mapOpen = false
+        goalPanel.setVisible(true)
         this.townPad?.setEnabled(true)
         closeMap = undefined
         Object.values(keys ?? {}).forEach(key => key.reset())
