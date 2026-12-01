@@ -1,4 +1,3 @@
-import maleAirAttack from '../assets/characters/1001/sprites/air-plunge-vertical.png';
 import maleAttack2 from '../assets/characters/1001/sprites/combo-2-distinct.png';
 import maleAttack3 from '../assets/characters/1001/sprites/combo-3-distinct.png';
 import maleAttack from '../assets/characters/1001/sprites/attack-heavy-down.png';
@@ -51,7 +50,7 @@ export interface PlayerAnimationData {
 type PlayerAnimationSet = Record<PlayerAnimationName, PlayerAnimationData>;
 
 const maleAnimations: PlayerAnimationSet = {
-  airAttack: { image: maleAirAttack, frameWidth: 384, frameHeight: 128, frameCount: 6, frameRate: 16 },
+  airAttack: { image: maleAttack, frameWidth: 384, frameHeight: 128, frameCount: 10, frameRate: 20 },
   idle: { image: maleIdle, frameWidth: 384, frameHeight: 128, frameCount: 6, frameRate: 8 },
   run: { image: maleRun, frameWidth: 384, frameHeight: 128, frameCount: 8, frameRate: 12 },
   jump: { image: maleJump, frameWidth: 384, frameHeight: 128, frameCount: 4, frameRate: 10 },

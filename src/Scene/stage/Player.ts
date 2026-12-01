@@ -3,7 +3,7 @@
  * 学籍番号：250116
  * 氏名：中村伊安
  * ================================== */
-import { getPlayerAttackTiming } from '../../animation/playerCharacter';
+import { getPlayerAttackTiming, getSelectedPlayerCharacter } from '../../animation/playerCharacter';
 import { showBattleNumber } from './BattleFeedback';
 import { PLAYER_RUN_STEP_KEYS, playSe } from '../../audio/BgmManager';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -280,6 +280,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.jump();
         return;
       }
+      // 空中でも振り下ろしに合わせて前方へ一度だけ判定する。
+      if (animation.key === 'player-airAttack' && getSelectedPlayerCharacter() === 'male' &&
+          frame.index >= getPlayerAttackTiming().impactFrame && this.airAttackTargets) {
+        const targets = this.airAttackTargets;
+        this.airAttackTargets = null;
+        this.landBasicAttack(targets);
+      }
       // 攻撃の判定タイミング
       if (!['player-attack', 'player-attack2', 'player-attack3'].includes(animation.key) || frame.index < getPlayerAttackTiming(this.basicComboStep).impactFrame || !this.basicAttackTargets) return;
       // 二重ヒット防止
@@ -291,6 +298,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
      * 処理内容 : アニメーション終了時の処理
      * ================================== */
     this.on(Phaser.Animations.Events.ANIMATION_STOP, (animation: Phaser.Animations.Animation) => {
+      if (animation.key === 'player-land') this.landingAnimationPlaying = false;
       if (animation.key === 'player-airAttack') {
         this.airAttackTargets = null;
         if (this.action === 'airAttack') this.action = null;
@@ -307,6 +315,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.on(Phaser.Animations.Events.ANIMATION_COMPLETE, (animation: Phaser.Animations.Animation) => {
       if (animation.key === 'player-land') {
         this.landingAnimationPlaying = false;
+      }
+      if (animation.key === 'player-airAttack' && getSelectedPlayerCharacter() === 'male') {
+        this.airAttackTargets = null;
+        if (this.action === 'airAttack') this.action = null;
       }
       if ([
         'player-attack',
@@ -436,7 +448,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // 行動中は移動を制限
     if (this.action === 'attack') {
       // 踏み込みは上で処理済み
-    } else if (this.action !== null || this.isGuarding() || battleNow(this.scene) < Math.max(this.chargeUntil, this.comboUntil)) {
+    } else if ((this.action !== null && !(this.action === 'airAttack' && getSelectedPlayerCharacter() === 'male')) || this.isGuarding() || battleNow(this.scene) < Math.max(this.chargeUntil, this.comboUntil)) {
       this.setVelocityX(0);
     } else if (this.cursors.left?.isDown || this.touchDirection < 0) {
       this.setVelocityX(-this.PLAYER_SPEED * this.stats.agility / 100 * (this.cursors.left?.isDown ? 1 : Math.abs(this.touchDirection)));
@@ -474,6 +486,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     } else if (!isGrounded) {
       this.landingAnimationPlaying = false;
       changeCharacterAnimation(this, body.velocity.y < 0 ? 'jump' : 'fall');
+    } else if (body.velocity.x !== 0) {
+      // 着地ポーズのまま滑らず、移動入力に合わせて走行へ戻す。
+      this.landingAnimationPlaying = false;
+      changeCharacterAnimation(this, 'run');
     } else if (!this.wasGrounded) {
       this.landingAnimationPlaying = true;
       changeCharacterAnimation(this, 'land');
@@ -577,6 +593,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private updateAirAttack(): void {
+    // 男主人公は急降下せず、着地しても振り下ろしを最後まで再生する。
+    if (getSelectedPlayerCharacter() === 'male') return;
     const body = this.body as Phaser.Physics.Arcade.Body;
     const ready = (this.anims.currentFrame?.index ?? 0) >= 3;
     const swordX = this.x;
