@@ -10,7 +10,7 @@ import { openSceneWithLoading, trackSceneLoading } from '../utils/ui/scene-loadi
 import testData, { getFlowerSkill } from './test_data';
 import type { CharacterData } from './test_data';
 import { SCENE_KEYS } from './sceneKeys';
-import { navigateToTownMap } from './HomeScene/townMapNavigation';
+import { navigateToTownOutdoor } from './HomeScene/townMapNavigation';
 import { applySmoothDisplay, BACK_BUTTON_POSITION } from '../utils/ui';
 import background from '../assets/ui/training_background.png';
 import parchment from '../assets/ui/training_panel.png';
@@ -404,7 +404,7 @@ export class TrainingScene extends Phaser.Scene {
     this.content.add(
       this.add.image(640, 74, 'training-title-ornament', 'divider').setScale(300 / 2172)
     );
-    this.button(BACK_BUTTON_POSITION.x - 70, BACK_BUTTON_POSITION.y - 8, 140, 36, '‹  町マップへ', () => navigateToTownMap(this));
+    this.button(BACK_BUTTON_POSITION.x - 70, BACK_BUTTON_POSITION.y - 8, 140, 36, '‹ 町の外へ', () => navigateToTownOutdoor(this, 'market', 1195));
     this.content = previousContent;
   }
 

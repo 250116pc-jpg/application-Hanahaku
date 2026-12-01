@@ -16,7 +16,7 @@ import type { ShopItem } from './types'
 import { PurchaseConfirm } from './PurchaseConfirm'
 import { SCENE_KEYS } from '../sceneKeys';
 import { BACK_BUTTON_POSITION, createTextButton } from '../../utils/ui'
-import { navigateToTownMap } from '../HomeScene/townMapNavigation'
+import { navigateToTownOutdoor } from '../HomeScene/townMapNavigation'
 
 //--------------------------------------------------------------
 
@@ -167,8 +167,8 @@ export class ShopScene extends Phaser.Scene {
    * 処理内容 : 共通の戻るボタンを生成する
    * ================================== */
   private createBackButton(): void {
-    createTextButton(this, BACK_BUTTON_POSITION.x, BACK_BUTTON_POSITION.y, '← 町マップ', () => {
-      navigateToTownMap(this)
+    createTextButton(this, BACK_BUTTON_POSITION.x, BACK_BUTTON_POSITION.y, '← 町の外へ', () => {
+      navigateToTownOutdoor(this, 'market', 530)
     }, {
       fontSize: 19,
       bgColor: '#193447',

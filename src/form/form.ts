@@ -14,7 +14,7 @@ import { getMenuButtonDimensions } from '../display/MenuButtonLayout';
 import { loadFormation, saveFormation } from './formationStorage'
 import { parseOwnedProgress, visibleFormationFlowers, type OwnedFormationFlower, type FormationSort } from './FormationData'
 import { SCENE_KEYS } from '../Scene/sceneKeys'
-import { navigateToTownMap } from '../Scene/HomeScene/townMapNavigation'
+import { navigateToTownOutdoor } from '../Scene/HomeScene/townMapNavigation'
 import { requestOwnedFlowers } from '../flower/OwnedFlowersApi'
 import { flowerStats, MAX_FLOWER_LEVEL } from '../Scene/training/trainingRules'
 import { applySmoothDisplay, smoothText, BACK_BUTTON_POSITION } from '../utils/ui'
@@ -340,7 +340,7 @@ export class FormScene extends Phaser.Scene {
     this.rosterMask?.destroy(); this.rosterClip?.destroy()
     this.rosterMask = undefined; this.rosterClip = undefined; this.rosterBody = undefined; this.scrollThumb = undefined
     this.overlay?.destroy(); this.overlay = undefined; this.content.removeAll(true)
-    this.button(BACK_BUTTON_POSITION.x, BACK_BUTTON_POSITION.y + 10, 158, 43, this.returnToStage ? '‹ ステージ選択' : '‹ 町マップへ', () => this.leave())
+    this.button(BACK_BUTTON_POSITION.x, BACK_BUTTON_POSITION.y + 10, 158, 43, this.returnToStage ? '‹ ステージ選択' : '‹ 町の外へ', () => this.leave())
     this.label(640, 39, '編成', 38, '#fff4dc').setOrigin(.5)
     this.content.add(this.add.image(640, 73, 'form-ornament', 'ui').setScale(290 / 2172))
     this.panel(28, 100, 278, 522); this.panel(322, 100, 930, 220); this.panel(322, 333, 930, 300)
@@ -539,7 +539,7 @@ export class FormScene extends Phaser.Scene {
     const exit = () => {
       this.preserveDraft = false
       if (this.returnToStage && this.scene.isSleeping(SCENE_KEYS.SELECT_STAGE)) returnWithLoading(this, SCENE_KEYS.SELECT_STAGE, 'wake')
-      else navigateToTownMap(this)
+      else navigateToTownOutdoor(this, 'atelier', 440)
     }
     if (!this.loading && !this.loadError && this.manager.getFormation().every(id => id === null)) {
       const message = this.flowers.length === 0

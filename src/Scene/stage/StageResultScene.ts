@@ -11,7 +11,7 @@ import { SCENE_KEYS } from '../sceneKeys';
 import { BACK_BUTTON_POSITION, getTextStyle } from '../../utils/ui';
 import { showDebugSceneName } from '../../debug';
 import { playSe, stopBgm } from '../../audio/BgmManager';
-import { navigateToTownMap } from '../HomeScene/townMapNavigation';
+import { navigateToTownOutdoor } from '../HomeScene/townMapNavigation';
 import { getSelectedPlayerCharacter } from '../../animation/playerCharacter';
 import { loadFormation } from '../../form/formationStorage';
 import formationData from '../../../php/flower/formation.json';
@@ -162,8 +162,8 @@ export class StageResultScene extends Phaser.Scene {
       this.createButton(BACK_BUTTON_POSITION.x, BACK_BUTTON_POSITION.y, '‹ ステージ選択へ', 0x586f84, () => {
         transitionWithLoading(this, SCENE_KEYS.SELECT_STAGE, { areaId: 1 });
       });
-      this.createButton(width / 2 + 110, buttonY, '町マップへ', 0x80683e, () => {
-        navigateToTownMap(this);
+      this.createButton(width / 2 + 110, buttonY, '町の外へ', 0x80683e, () => {
+        navigateToTownOutdoor(this, 'gate', 1120);
       });
     }
   }

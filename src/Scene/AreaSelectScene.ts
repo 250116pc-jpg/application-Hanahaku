@@ -12,7 +12,7 @@ import backgroundImage from '../assets/ui/eria_back.png';
 import buttonImage from '../assets/ui/eria_btn.png';
 import { preloadBackButton, createBackButton, applySmoothDisplay, smoothText, getHeadingTextStyle, FONT_FAMILY } from '../utils/ui';
 import { SCENE_KEYS } from './sceneKeys';
-import { navigateToTownMap } from './HomeScene/townMapNavigation'
+import { navigateToTownOutdoor } from './HomeScene/townMapNavigation'
 
 /* === [ 担当 : 250082 武田優人 ] ===
  * 処理内容 : エリア選択・仮解放を定義する
@@ -111,7 +111,7 @@ export class AreaSelectScene extends Phaser.Scene {
      * ================================== */
     createBackButton(this,
       { width: 180, height: 55, fontSize: 23 },
-      () => navigateToTownMap(this)
+      () => navigateToTownOutdoor(this, 'gate', 1120)
     ).setX(560);
     this.confirmButton = this.addImageButton('confirm', 1355, 714, 455, 96, () => {
       const area = this.areas.find(item => item.id === this.selectedAreaId);
