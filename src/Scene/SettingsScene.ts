@@ -119,7 +119,7 @@ export class SettingsScene extends Phaser.Scene {
     this.display = loadDisplaySettings();
     // 他の画面と同じ1280×720の座標で組み、縦横比を保って画面に収める。
     this.layout = createFittedContainer(this);
-    const battlePopup = this.resumeOnClose && this.returnScene === 'StageScene';
+    const battlePopup = this.resumeOnClose && ['StageScene', 'HomeScene'].includes(this.returnScene);
     this.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
     if (battlePopup) {
       this.popupShade = this.add.rectangle(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height, 0x000000, .5)
@@ -177,7 +177,7 @@ export class SettingsScene extends Phaser.Scene {
       this.voice.stop();
     });
     if (battlePopup && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // 戦闘を止めたまま、設定を上から表示する。
+      // 呼び出し元を止めたまま、設定を上から表示する。
       const targetY = this.layout.y;
       this.layout.setY(targetY - 48 * this.layout.scaleY).setAlpha(0);
       this.popupShade!.setAlpha(0);
@@ -491,9 +491,12 @@ export class SettingsScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.voice.stop();
-    if (this.resumeOnClose && this.returnScene === 'StageScene') {
+    if (this.resumeOnClose && ['StageScene', 'HomeScene'].includes(this.returnScene)) {
       const finish = (): void => {
+        const source = this.scene.get(this.returnScene);
+        source.sys.setVisible(true);
         this.scene.resume(this.returnScene);
+        this.scene.bringToTop(this.returnScene);
         this.scene.stop();
       };
       this.input.enabled = false;

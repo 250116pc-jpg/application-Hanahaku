@@ -49,8 +49,17 @@ export async function requestShop(action: 'state' | 'buy' | 'consume' | 'contrac
  /* === [ 担当 : 250056 斎藤永聖 ] ===
   * 処理内容 : 所持品取得・購入・消費のAPIを呼ぶ
   * ================================== */
- return requestPhpJson<ShopState & { ok: true }>('shop/state.php', {
+ try {
+ return await requestPhpJson<ShopState & { ok: true }>('shop/state.php', {
   body: { action, itemId, quantity, flowerId },
   defaultError: '所持品を読み込めませんでした。',
  })
+ } catch (error) {
+  if (error instanceof TypeError || error instanceof SyntaxError || (error instanceof Error && error.name === 'AbortError')) {
+   throw new Error(action === 'state'
+    ? '通信できませんでした。接続を確認して、もう一度お試しください。'
+    : '通信結果を確認できませんでした。再操作する前に画面を開き直し、最新の所持数を確認してください。')
+  }
+  throw error
+ }
 }

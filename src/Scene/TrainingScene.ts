@@ -104,6 +104,7 @@ export class TrainingScene extends Phaser.Scene {
   // 強化中の状態やメッセージ、画面を開き直したことを見分ける番号を管理
   private upgrading = false;
   private upgradeMessage = '';
+  private upgradeResultUnknown = false;
   private sceneVersion = 0;
 
   // 画面の各パーツと花のアニメーションを管理
@@ -174,6 +175,7 @@ export class TrainingScene extends Phaser.Scene {
     this.sceneVersion++;
     this.upgrading = false;
     this.upgradeMessage = '';
+    this.upgradeResultUnknown = false;
 
     // ボタン画像の周りにある透明な余白を省き、表示に使う範囲を登録する
     const buttonFrames: Array<[string, number, number, number, number]> = [
@@ -451,7 +453,7 @@ export class TrainingScene extends Phaser.Scene {
       this.text(852, 292, this.wrapped(message, 32), 20, COLORS.muted).setAlign('center').setOrigin(0.5);
       if (this.flowersStatus === 'error')
         this.button(752, 350, 200, 46, '再読み込み', () => {
-          void this.loadOwnedFlowers();
+          void this.reloadAfterUpgradeError();
         });
     } else if (this.activeTab === 'status') this.renderStatus(flower);
     else if (this.activeTab === 'level') this.renderLevel(flower);
@@ -613,7 +615,7 @@ export class TrainingScene extends Phaser.Scene {
     } else if (this.inventoryStatus === 'error') {
       this.text(488, isSkillUpgrade ? 345 : 310, this.wrapped(this.inventoryError, 36), 17, '#9b4739');
       this.button(1040, isSkillUpgrade ? 354 : 363, 176, 40, '再読み込み', () => {
-        void this.loadInventory();
+        void this.reloadAfterUpgradeError();
       });
     } else {
       const owned = materials.filter(item => (this.inventory[String(item.id)] ?? 0) > 0);
@@ -697,10 +699,10 @@ export class TrainingScene extends Phaser.Scene {
       ? '強化しています…'
       : this.upgradeMessage || shortage || preview.reason ||
         (isSkillUpgrade && preview.discarded > 0 ? `上限超過の ${preview.discarded.toLocaleString('ja-JP')} EXP は加算されません。` : '');
-    this.upgradeStatusText = this.text(488, isSkillUpgrade ? 500 : 447, this.wrapped(message, isSkillUpgrade ? 60 : 27), isSkillUpgrade ? 11 : 13, isSkillUpgrade ? '#fff1d0' : COLORS.muted).setLineSpacing(3);
+    this.upgradeStatusText = this.text(488, isSkillUpgrade ? 500 : 447, this.wrapped(message, isSkillUpgrade ? 60 : 23), isSkillUpgrade ? 11 : 13, isSkillUpgrade ? '#fff1d0' : COLORS.muted).setLineSpacing(3);
     this.upgradeButtonLabel = this.button(isSkillUpgrade ? 1006 : 986, isSkillUpgrade ? 440 : 430, 200, 46, this.upgrading ? '強化中…' : '強化', () => {
       void this.upgradeLevel(flower);
-    }, true, !this.upgrading && this.inventoryStatus === 'ready' && !preview.reason && preview.used > 0, true);
+    }, true, !this.upgrading && !this.upgradeResultUnknown && this.flowersStatus === 'ready' && this.inventoryStatus === 'ready' && !preview.reason && preview.used > 0, true);
 
     // プロトタイプでは花のレベル上限を50とし、プレイヤーレベルによる制限は設けない。
     // 回復力はレベル強化による成長計算の対象に含めない。（試作品発表会後調整）
@@ -832,6 +834,19 @@ export class TrainingScene extends Phaser.Scene {
   // データ取得・強化の保存
   // ーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーー
 
+  // 通信失敗後は花と素材を両方取得できたときだけ再操作を許可する。
+  private async reloadAfterUpgradeError(): Promise<void> {
+    await Promise.all([this.loadOwnedFlowers(true), this.loadInventory(true)]);
+    if (!this.sys.isActive()) return;
+    if (this.flowersStatus === 'ready' && this.inventoryStatus === 'ready') {
+      this.upgradeResultUnknown = false;
+      this.upgradeMessage = '';
+      this.selectedMaterials = {};
+      this.chooseTarget(this.targetLevel, false);
+    }
+    this.render();
+  }
+
   // ログイン中のユーザーの所持素材を読み込む
   private async loadInventory(silent = false): Promise<void> {
     // 古い通信結果で上書きされないようにする
@@ -932,9 +947,9 @@ export class TrainingScene extends Phaser.Scene {
       this.flowersStatus = 'error';
       this.ownedFlowers = [];
       this.flowersError =
-        error instanceof Error && error.name !== 'AbortError'
-          ? error.message
-          : '通信に時間がかかっています。再度お試しください。';
+        error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
+          ? '通信できませんでした。接続を確認して、もう一度お試しください。'
+          : error instanceof Error ? error.message : '所持花を読み込めませんでした。';
     } finally {
       this.events.off(Phaser.Scenes.Events.SHUTDOWN, abort);
     }
@@ -947,7 +962,7 @@ export class TrainingScene extends Phaser.Scene {
       return;
     const isSkillUpgrade = this.activeTab === 'skill';
     const preview = this.previewMaterials(flower);
-    if (preview.reason || preview.used < 1) return;
+    if (this.upgradeResultUnknown || this.flowersStatus !== 'ready' || this.inventoryStatus !== 'ready' || preview.reason || preview.used < 1) return;
     // 古い画面の通信結果を使わないよう管理番号を保存
     const startedSceneVersion = this.sceneVersion;
     // 強化前のレベルと経験値もPHPに送信（別のブラウザなどで強化されていないか確認するため）
@@ -1047,13 +1062,14 @@ export class TrainingScene extends Phaser.Scene {
       this.upgradeMessage = '強化しました。';
     } catch (error) {
       if (startedSceneVersion !== this.sceneVersion || !this.sys.isActive()) return;
+      this.upgradeResultUnknown = true;
       this.upgradeMessage =
-        error instanceof Error && error.name !== 'AbortError'
-          ? error.message
-          : '通信結果を確認できませんでした。最新の状態を取得します。';
+        error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
+          ? '通信結果を確認できません。再読み込みしてください。'
+          : error instanceof Error ? error.message : '強化できませんでした。';
 
       // 保存結果が不明な場合もあるため、花と素材の最新情報を読み直す
-      await Promise.all([this.loadOwnedFlowers(true), this.loadInventory(true)]);
+      await this.reloadAfterUpgradeError();
     } finally {
       // 操作と画面表示を元に戻す
       if (startedSceneVersion === this.sceneVersion && this.sys.isActive()) {

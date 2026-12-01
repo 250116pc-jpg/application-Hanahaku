@@ -677,13 +677,31 @@ export class StageHUD {
     const baseX = w - 72;
     this.createGuardButton(baseX - 90, h - 199);
     //攻撃
-    this.imageButton(baseX - 154, h - 94, 130, '', 'stage-attack', () => this.player?.attack(this.enemies));
+    const attackButton = this.imageButton(baseX - 154, h - 94, 130, '', 'stage-attack', () => this.player?.attack(this.enemies));
     // Flower cards are the skill buttons; this label reports the selected flower's skill state.
     this.skillNameText = this.text(w - 190, h - 282, '', 14, '#fff4e8', 'bold').setOrigin(1, .5).setWordWrapWidth(150);
     this.updateSkillLabel();
     this.scene.time.addEvent({ delay: 50, loop: true, callback: () => this.updateSkillLabel() });
     //ジャンプ
-    this.imageButton(baseX - 40, h - 64, 130, '', 'stage-jump', () => this.player?.jump());
+    const jumpButton = this.imageButton(baseX - 40, h - 64, 130, '', 'stage-jump', () => this.player?.jump());
+    // キー入力の表示だけを更新し、既存の攻撃・ジャンプ処理を二重に呼ばない。
+    const keys = this.scene.input.keyboard?.addKeys({ attack: 'Z', jump: 'UP' }) as { attack: Phaser.Input.Keyboard.Key; jump: Phaser.Input.Keyboard.Key } | undefined;
+    const refreshKeyFeedback = (): void => {
+      const enabled = this.scene.input.enabled && !document.hidden && document.hasFocus();
+      if (enabled && keys?.attack.isDown) attackButton.setTint(0xffdf8a); else attackButton.clearTint();
+      if (enabled && keys?.jump.isDown) jumpButton.setTint(0xffdf8a); else jumpButton.clearTint();
+    };
+    const clearKeyFeedback = (): void => { attackButton.clearTint(); jumpButton.clearTint(); };
+    this.scene.events.on(Phaser.Scenes.Events.UPDATE, refreshKeyFeedback);
+    this.scene.events.on(Phaser.Scenes.Events.PAUSE, clearKeyFeedback);
+    this.scene.events.on(Phaser.Scenes.Events.SLEEP, clearKeyFeedback);
+    window.addEventListener('blur', clearKeyFeedback);
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scene.events.off(Phaser.Scenes.Events.UPDATE, refreshKeyFeedback);
+      this.scene.events.off(Phaser.Scenes.Events.PAUSE, clearKeyFeedback);
+      this.scene.events.off(Phaser.Scenes.Events.SLEEP, clearKeyFeedback);
+      window.removeEventListener('blur', clearKeyFeedback);
+    });
     this.applyControlLayout();
   }
 
