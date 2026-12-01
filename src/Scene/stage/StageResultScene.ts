@@ -8,7 +8,7 @@ import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
 import { transitionWithLoading } from '../../utils/ui/scene-loading';
 import Phaser from 'phaser';
 import { SCENE_KEYS } from '../sceneKeys';
-import { BACK_BUTTON_POSITION, getTextStyle } from '../../utils/ui';
+import { getTextStyle } from '../../utils/ui';
 import { showDebugSceneName } from '../../debug';
 import { playSe, stopBgm } from '../../audio/BgmManager';
 import { navigateToTownOutdoor } from '../HomeScene/townMapNavigation';
@@ -82,40 +82,39 @@ export class StageResultScene extends Phaser.Scene {
     const portrait = this.add.image(145, 445, playerKey);
     portrait.setScale(Math.min(300 / portrait.width, 390 / portrait.height)).setDepth(2);
 
-    this.add.text(width / 2, 145, data.victory ? 'ステージクリア！' : 'ゲームオーバー', getTextStyle(48, {
+    this.add.text(420, 145, data.victory ? 'ステージクリア！' : 'ゲームオーバー', getTextStyle(42, {
       color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold', align: 'center',
     })).setOrigin(0.5);
-    this.add.text(width / 2, 225, `ステージ ${data.stageNumber ?? `1-${data.stageId}`}`, getTextStyle(26, { color: '#ffffff' })).setOrigin(0.5);
+    this.add.text(420, 225, `ステージ ${data.stageNumber ?? `1-${data.stageId}`}`, getTextStyle(24, { color: '#ffffff', align: 'center' })).setOrigin(0.5);
 
     const rewardPanelX = 810;
-    const rewardPanelY = 318;
-    this.add.rectangle(rewardPanelX, rewardPanelY, 410, 150, 0x172a39, 0.96).setStrokeStyle(2, accent);
-    this.add.text(rewardPanelX - 175, rewardPanelY - 52, 'リザルト', getTextStyle(16, {
+    const rewardPanelY = 304;
+    this.add.rectangle(rewardPanelX, rewardPanelY, 410, 190, 0x172a39, 0.96).setStrokeStyle(2, accent);
+    this.add.text(rewardPanelX - 175, rewardPanelY - 78, 'リザルト', getTextStyle(16, {
       color: '#d8e2ea', fontStyle: 'bold',
     }));
-    this.add.text(rewardPanelX - 175, rewardPanelY - 12,
+    this.add.text(rewardPanelX - 175, rewardPanelY - 42,
       data.victory ? data.persisted !== 'server' ? 'クリア報酬　同期後に確定' : `クリア報酬　+${data.reward} コイン` : '今回の報酬はありません',
-      getTextStyle(27, { color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold' }));
+      getTextStyle(24, { color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold', wordWrap: { width: 350 } }));
     if (data.victory) {
-      this.add.text(rewardPanelX - 175, rewardPanelY + 34, `所持コイン　${data.coins}`, getTextStyle(22, {
+      this.add.text(rewardPanelX - 175, rewardPanelY - 5, `所持コイン　${data.coins}`, getTextStyle(20, {
         color: '#ffffff',
       }));
     }
-    this.add.text(rewardPanelX - 175, rewardPanelY + 67,
+    this.add.text(rewardPanelX - 175, rewardPanelY + 26,
       data.victory
         ? data.persisted === 'server' ? '進行状況を保存しました' : data.persisted === 'device' ? '端末に保存済み・報酬は再同期後に確定' : '未保存・画面を閉じずに再同期してください'
         : 'ステージ選択画面から再挑戦できます',
-      getTextStyle(15, { color: data.victory ? data.persisted === 'server' ? '#a9e6c1' : '#ffd79a' : '#d9e1e8' }));
+      getTextStyle(14, { color: data.victory ? data.persisted === 'server' ? '#a9e6c1' : '#ffd79a' : '#d9e1e8', wordWrap: { width: 350 } }));
 
     if (data.saveError && data.persisted !== 'server') {
-      this.add.text(rewardPanelX, 418, data.saveError, getTextStyle(13, {
+      this.add.text(rewardPanelX, rewardPanelY + 67, data.saveError, getTextStyle(12, {
         color: '#f2c6b8', align: 'center', wordWrap: { width: 390 },
       })).setOrigin(0.5);
-    }
-
-    if (data.contractMessage) {
-      this.add.text(rewardPanelX, 402, data.contractMessage, getTextStyle(21, {
+    } else if (data.contractMessage) {
+      this.add.text(rewardPanelX, rewardPanelY + 67, data.contractMessage, getTextStyle(16, {
         color: '#ffe59c', fontStyle: 'bold',
+        align: 'center', wordWrap: { width: 390 },
       })).setOrigin(0.5);
     }
 
@@ -151,18 +150,18 @@ export class StageResultScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : ボタン操作に応じて画面を切り替える
      * ================================== */
-    if (!data.victory) this.createButton(width / 2 - 110, buttonY, 'もう一度', 0x527c63, () => {
-      transitionWithLoading(this, SCENE_KEYS.STAGE, { stageId: data.stageId, stageNumber: data.stageNumber });
-    });
     if (data.victory) {
       this.createButton(width / 2, buttonY, '‹ ステージ選択へ', 0x586f84, () => {
         transitionWithLoading(this, SCENE_KEYS.SELECT_STAGE, { areaId: 1 });
       });
     } else {
-      this.createButton(BACK_BUTTON_POSITION.x, BACK_BUTTON_POSITION.y, '‹ ステージ選択へ', 0x586f84, () => {
+      this.createButton(width / 2 - 220, buttonY, 'もう一度', 0x527c63, () => {
+        transitionWithLoading(this, SCENE_KEYS.STAGE, { stageId: data.stageId, stageNumber: data.stageNumber });
+      });
+      this.createButton(width / 2, buttonY, '‹ ステージ選択へ', 0x586f84, () => {
         transitionWithLoading(this, SCENE_KEYS.SELECT_STAGE, { areaId: 1 });
       });
-      this.createButton(width / 2 + 110, buttonY, '町の外へ', 0x80683e, () => {
+      this.createButton(width / 2 + 220, buttonY, '町の外へ', 0x80683e, () => {
         navigateToTownOutdoor(this, 'gate', 1120);
       });
     }
