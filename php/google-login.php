@@ -43,17 +43,20 @@ if ($name === '') {
 }
 $name = mb_substr($name, 0, 255);
 
+$registrationStep = 'read_columns';
 try {
     $columns = $pdo->query('SHOW COLUMNS FROM users')->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('google_sub', $columns, true)) {
         respond(['ok' => false, 'error' => '更新済みのsql/hanahaku_users.sqlをphpMyAdminで読み込んでください。'], 500);
     }
 
+    $registrationStep = 'find_google_user';
     $statement = $pdo->prepare('SELECT id, name, email, google_sub FROM users WHERE google_sub = ? LIMIT 1');
     $statement->execute([$googleSub]);
     $user = $statement->fetch();
 
     if (!$user) {
+        $registrationStep = 'find_email_user';
         $statement = $pdo->prepare('SELECT id, name, email, google_sub FROM users WHERE email = ? LIMIT 1');
         $statement->execute([$email]);
         $user = $statement->fetch();
@@ -69,6 +72,7 @@ try {
                 respond(['ok' => false, 'error' => '同じメールアドレスの登録があります。最初だけ通常ログインを利用してください。'], 409);
             }
 
+            $registrationStep = 'link_google_user';
             $update = $pdo->prepare('UPDATE users SET google_sub = ?, name = ?, last_login = CURRENT_TIMESTAMP WHERE id = ?');
             $update->execute([$googleSub, $name, (int)$user['id']]);
             $user['google_sub'] = $googleSub;
@@ -76,6 +80,7 @@ try {
         } else {
             $passwordColumn = passwordColumn($pdo);
             $randomPasswordHash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+            $registrationStep = 'insert_google_user';
             $insert = $pdo->prepare(
                 "INSERT INTO users (name, email, google_sub, `{$passwordColumn}`, last_login) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)"
             );
@@ -88,12 +93,15 @@ try {
             ];
         }
     } else {
+        $registrationStep = 'update_google_user';
         $update = $pdo->prepare('UPDATE users SET name = ?, email = ?, last_login = CURRENT_TIMESTAMP WHERE id = ?');
         $update->execute([$name, $email, (int)$user['id']]);
         $user['name'] = $name;
         $user['email'] = $email;
     }
 } catch (PDOException $error) {
+    // 認証情報や個人情報は記録せず、失敗した処理とDBエラー番号だけを残す。
+    error_log(sprintf('[google-login] step=%s sqlstate=%s driver=%s', $registrationStep, $error->getCode(), (string)($error->errorInfo[1] ?? 'unknown')));
     if ((string)$error->getCode() === '23000') {
         respond(['ok' => false, 'error' => 'このGoogleアカウントはすでに登録されています。'], 409);
     }

@@ -64,7 +64,7 @@ export class FormScene extends Phaser.Scene {
   private returnToStage = false
   private preserveDraft = false
   private menu: 'filter' | 'sort' | null = null
-  private confirmation?: { message: string; action: () => void }
+  private confirmation?: { message: string; action: () => void; confirmLabel?: string; cancelLabel?: string | null }
   private status = ''
   private loading = true
   private loadError = ''
@@ -350,7 +350,7 @@ export class FormScene extends Phaser.Scene {
     this.button(787, 670, 210, 50, '変更を戻す', () => {
       if (this.dirty()) this.confirm('保存前の編成に戻しますか？', () => { this.manager = new FormationManager(this.flowers, this.saved); this.status = '保存済みの編成に戻しました'; this.refresh() })
     }, false, !this.loading && !this.loadError && this.dirty())
-    this.button(1090, 670, 282, 52, '編成を保存', () => this.save(), true, !this.loading && !this.loadError && this.flowers.length > 0)
+    this.button(1090, 670, 282, 52, '編成を保存', () => this.save(), true, !this.loading && !this.loadError)
     if (this.menu) this.drawMenu()
     if (this.confirmation) this.drawConfirmation()
   }
@@ -523,7 +523,13 @@ export class FormScene extends Phaser.Scene {
   private save(): void {
     if (this.loading || this.loadError) return
     const formation = this.manager.getFormation()
-    if (formation.every(id => id === null)) { this.status = '出撃する花を1体以上配置してください'; this.refresh(); return }
+    if (formation.every(id => id === null)) {
+      const message = this.flowers.length === 0
+        ? '所持している花がありません。\n花と契約してから編成してください。'
+        : '出撃する花が編成されていません。\n所持している花を1体以上配置してください。'
+      this.confirm(message, () => this.refresh(), { confirmLabel: '編成へ戻る', cancelLabel: null })
+      return
+    }
     if (!saveFormation(formation)) { this.status = '保存できませんでした。ブラウザーの保存設定を確認してください'; this.refresh(); return }
     this.saved = [...formation]; this.status = '編成を保存しました。このメンバーで冒険に出発できます'; this.refresh()
   }
@@ -536,13 +542,20 @@ export class FormScene extends Phaser.Scene {
       if (this.returnToStage && this.scene.isSleeping(SCENE_KEYS.SELECT_STAGE)) returnWithLoading(this, SCENE_KEYS.SELECT_STAGE, 'wake')
       else navigateToTownMap(this)
     }
-    if (this.dirty() && !this.loading && !this.loadError) this.confirm('未保存の変更を破棄して戻りますか？', exit)
+    if (!this.loading && !this.loadError && this.manager.getFormation().every(id => id === null)) {
+      const message = this.flowers.length === 0
+        ? '所持している花がありません。\n出撃するには、花との契約と編成が必要です。\nこのまま戻りますか？'
+        : this.dirty()
+          ? '出撃する花が編成されていません。\n未保存の変更を破棄して戻りますか？'
+          : '出撃する花が編成されていません。\n出撃には1体以上の編成が必要です。\nこのまま戻りますか？'
+      this.confirm(message, exit, { confirmLabel: this.dirty() ? '破棄して戻る' : '戻る', cancelLabel: '編成を続ける' })
+    } else if (this.dirty() && !this.loading && !this.loadError) this.confirm('未保存の変更を破棄して戻りますか？', exit)
     else exit()
   }
   /* === [ 担当 : 250082 武田優人 ] ===
    * 処理内容 : 確認メッセージと実行時の処理を設定する
    * ================================== */
-  private confirm(message: string, action: () => void): void { this.menu = null; this.confirmation = { message, action }; this.refresh() }
+  private confirm(message: string, action: () => void, labels: { confirmLabel?: string; cancelLabel?: string | null } = {}): void { this.menu = null; this.confirmation = { message, action, ...labels }; this.refresh() }
   /* === [ 担当 : 250082 武田優人 ] ===
    * 処理内容 : 変更確認のダイアログを表示する
    * ================================== */
@@ -550,9 +563,9 @@ export class FormScene extends Phaser.Scene {
     const content = this.content; this.content = this.beginOverlay()
     this.content.add(this.add.rectangle(640, 360, 1280, 720, 0x24160c, .65))
     this.panel(330, 255, 620, 210)
-    this.label(640, 306, this.confirmation!.message, 20).setOrigin(.5)
-    this.button(488, 404, 220, 43, '編集を続ける', () => { this.confirmation = undefined; this.refresh() })
-    this.button(792, 404, 220, 43, '変更を破棄', () => { const action = this.confirmation!.action; this.confirmation = undefined; action() }, true)
+    this.label(640, 306, this.confirmation!.message, 20).setWordWrapWidth(560).setAlign('center').setLineSpacing(6).setOrigin(.5)
+    if (this.confirmation!.cancelLabel !== null) this.button(488, 404, 220, 43, this.confirmation!.cancelLabel ?? '編集を続ける', () => { this.confirmation = undefined; this.refresh() })
+    this.button(this.confirmation!.cancelLabel === null ? 640 : 792, 404, 220, 43, this.confirmation!.confirmLabel ?? '変更を破棄', () => { const action = this.confirmation!.action; this.confirmation = undefined; action() }, true)
     this.content = content
   }
 }
