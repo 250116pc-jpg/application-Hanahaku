@@ -248,7 +248,9 @@ export class FormScene extends Phaser.Scene {
     } catch (error) {
       if (request !== this.request || !this.sys.isActive()) return
       this.flowers = []; this.manager = new FormationManager([], []); this.saved = [null, null, null, null]
-      this.loadError = error instanceof Error ? error.message : '所持花を読み込めません。'
+      this.loadError = error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
+        ? '通信できませんでした。接続を確認して再読み込みしてください。'
+        : error instanceof Error ? error.message : '所持花を読み込めません。'
       this.status = '接続・ログイン状態を確認して再読み込みしてください。'
     } finally {
       clearTimeout(timer); this.events.off(Phaser.Scenes.Events.SHUTDOWN, abort)

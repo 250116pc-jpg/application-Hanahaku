@@ -50,8 +50,17 @@ export async function requestShop(action: 'state' | 'buy' | 'consume' | 'contrac
   * 処理内容 : 所持品取得・購入・消費のAPIを呼ぶ
   * ================================== */
  const base=getPhpBaseUrl()
- const response=await fetch(`${base}/shop/state.php`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,itemId,quantity,flowerId})})
- const result=await response.json()
+ let response: Response
+ try {
+  response=await fetch(`${base}/shop/state.php`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,itemId,quantity,flowerId})})
+ } catch {
+  throw new Error(action === 'state'
+   ? '通信できませんでした。接続を確認して、もう一度お試しください。'
+   : '通信結果を確認できませんでした。再操作する前に画面を開き直し、最新の所持数を確認してください。')
+ }
+ let result: any
+ try { result=await response.json() }
+ catch { throw new Error(action === 'state' ? '所持品を読み込めませんでした。もう一度お試しください。' : '通信結果を確認できませんでした。再操作する前に画面を開き直し、最新の所持数を確認してください。') }
  if(!response.ok || !result.ok) throw new Error(result.error ?? '所持品を読み込めませんでした。')
  return result as ShopState
 }

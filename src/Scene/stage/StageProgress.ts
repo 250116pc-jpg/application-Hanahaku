@@ -141,7 +141,9 @@ export async function completeStage(stageId: number, fallbackReward = 100): Prom
       ...next,
       reward: alreadyCleared ? 0 : fallbackReward,
       persisted: 'device',
-      saveError: error instanceof Error ? error.message : 'サーバーに接続できませんでした。',
+      saveError: error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
+        ? '通信結果を確認できませんでした。接続を確認して進行状況を確認してください。'
+        : error instanceof Error ? error.message : 'サーバーに接続できませんでした。',
     };
   }
 }
@@ -168,7 +170,9 @@ export async function completeStoryScene(chapter: number, stage: number): Promis
     return {
       ...next,
       persisted: 'device',
-      saveError: error instanceof Error ? error.message : 'サーバーに接続できませんでした。',
+      saveError: error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
+        ? '通信結果を確認できませんでした。接続を確認して進行状況を確認してください。'
+        : error instanceof Error ? error.message : 'サーバーに接続できませんでした。',
     };
   }
 }
