@@ -16,7 +16,7 @@ import rawSkillDefinitions from '../../php/skill/skills.json?raw'
 //debug機能
 import { showDebugSceneName } from '../debug';
 import { SCENE_KEYS } from './sceneKeys';
-import { navigateToTownMap } from './HomeScene/townMapNavigation'
+import { navigateToTownOutdoor } from './HomeScene/townMapNavigation'
 
 //--------------------------------------------------------------
 
@@ -221,11 +221,11 @@ export class CharacterDetailScene extends Phaser.Scene {
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===
-   * 処理内容 : 町マップへ戻るボタンを配置する
+   * 処理内容 : 町の外へ戻るボタンを配置する
    * ================================== */
   private createHomeButton(width: number, height: number): void {
-    createTextButton(this, width - 140, height - 65, '町マップへ', () => {
-      navigateToTownMap(this)
+    createTextButton(this, width - 140, height - 65, '町の外へ', () => {
+      navigateToTownOutdoor(this, this.returnScene === SCENE_KEYS.FORM ? 'atelier' : 'market', this.returnScene === SCENE_KEYS.FORM ? 440 : 1195)
     }, { fontSize: 24, padding: { top: 10, bottom: 10, left: 18, right: 18 } })
   }
 

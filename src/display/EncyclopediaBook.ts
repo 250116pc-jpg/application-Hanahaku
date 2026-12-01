@@ -201,9 +201,9 @@ export function mountEncyclopediaBook(options: {
  const footer=document.createElement('footer');ui.append(footer)
  const leftFooter=document.createElement('div');leftFooter.className='encyclopedia-footer-page';const rightFooter=document.createElement('div');rightFooter.className='encyclopedia-footer-page';footer.append(leftFooter,rightFooter)
  /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 / 250116 中村伊安 ] ===
-  * 処理内容 : 町マップへ戻る操作と前のページ・季節への移動を設定する
+  * 処理内容 : 図鑑を閉じる操作と前のページ・季節への移動を設定する
   * ================================== */
- const back=button(root,'‹  町マップへ',close);back.className='encyclopedia-book-back';root.prepend(back)
+ const back=button(root,'‹  閉じる',close);back.className='encyclopedia-book-back';root.prepend(back)
  const seasonIndex=seasons.indexOf(options.season)
  const previousSeason=seasons[Math.max(0,seasonIndex-1)]!
  const previousLastPage=Math.max(0,Math.ceil(prototypeFlowers.filter(f=>f.season===previousSeason).length/8)-1)

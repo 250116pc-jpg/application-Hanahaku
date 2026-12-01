@@ -20,7 +20,7 @@ import { BACK_BUTTON_POSITION, getTextStyle } from '../utils/ui'
 import { prototypeFlowers, contractPreview } from './encyclopedia/contractPreview'
 import type { PrototypeFlower } from './encyclopedia/contractPreview'
 import { mountFlowerDetail } from './encyclopedia/FlowerDetailView'
-import { navigateToTownMap } from './HomeScene/townMapNavigation'
+import { navigateToTownOutdoor } from './HomeScene/townMapNavigation'
 import '../display/encyclopedia-buttons.css'
 
 /* === [ 担当 : 250056 斎藤永聖 ] ===
@@ -100,7 +100,7 @@ export class EncyclopediaScene extends Phaser.Scene {
   this.cameras.main.setBackgroundColor('#edf4ec')
   this.text(420,25,title,30)
   this.text(270,75,'花を選ぶと詳細を表示します。テストの花契状態は再読み込みでリセットされます。',17)
-  this.button(BACK_BUTTON_POSITION.x,BACK_BUTTON_POSITION.y,'← 町マップ',()=>this.returnToTownMap())
+  this.button(BACK_BUTTON_POSITION.x,BACK_BUTTON_POSITION.y,'← 町の外へ',()=>this.returnToTownMap())
  }
  /* === [ 担当 : 250056 斎藤永聖 ] ===
   * 処理内容 : 画面終了時に表示とイベントを解除する
@@ -111,7 +111,7 @@ export class EncyclopediaScene extends Phaser.Scene {
   * ================================== */
  private returnToTownMap(): void {
   if (this.returnToTraining) this.scene.stop(SCENE_KEYS.TRAINING)
-  navigateToTownMap(this)
+  navigateToTownOutdoor(this, 'atelier', 790)
  }
 
  /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 / 250116 中村伊安 ] ===

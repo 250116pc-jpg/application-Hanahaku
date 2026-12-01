@@ -129,7 +129,7 @@ export function mountFlowerDetail(flower: PrototypeFlower, options: {
     }
     spread.append(left, right)
     const footer = node('footer', 'book-footer')
-    footer.append(node('span', 'book-folio', page === 'ability' ? 'I — 能力・スキル' : 'II — 花の説明'), button('町マップへ ›', options.onHome))
+    footer.append(node('span', 'book-folio', page === 'ability' ? 'I — 能力・スキル' : 'II — 花の説明'), button('町の外へ ›', options.onHome))
     book.append(header, spread, footer); root.append(book)
     bindDomGui(book, 'EncyclopediaScene.detail')
     const selected = nav.querySelector<HTMLButtonElement>('[aria-pressed="true"]'); selected?.focus({ preventScroll: true })
