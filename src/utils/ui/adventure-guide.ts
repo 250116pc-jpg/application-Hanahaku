@@ -13,17 +13,25 @@ export function nextAdventureObjective(progress: StageProgress): string {
   return 'エリア1を踏破！ 花の育成と、まだ契約していない花の救出へ';
 }
 
-/** 家の目標表示と、未同期の保存状況だけを表示する。 */
+/** チュートリアルが終わるまでは、冒険への入口だけ案内する。 */
+export function homeAdventureObjective(area: string): string {
+  let completed = false;
+  try {
+    const user = JSON.parse(localStorage.getItem('hanahakuCurrentUser') ?? 'null');
+    completed = Number.isSafeInteger(user?.id) && user.id > 0
+      && localStorage.getItem(`hanahaku.battle-tutorial.v1:${user.id}`) === 'done';
+  } catch { /* 保存を読めない場合は最初の案内を表示する。 */ }
+  return completed ? nextAdventureObjective(getCachedStageProgress())
+    : area === 'gate' ? '右の門から冒険へ進もう' : '街マップから「旅立ちの城門」へ行こう';
+}
+
+/** 未同期の保存状況を表示し、ホーム入場時に進行を読み込む。 */
 export function installAdventureStatus(game: Phaser.Game): void {
-  const objective = document.createElement('aside');
-  objective.className = 'adventure-objective';
-  objective.setAttribute('aria-label', '次の目標');
-  objective.hidden = true;
   const syncBadge = document.createElement('button');
   syncBadge.className = 'adventure-sync';
   syncBadge.hidden = true;
-  document.body.append(objective, syncBadge);
-  let lastScene = '', lastObjective = '', lastSync = '';
+  document.body.append(syncBadge);
+  let lastScene = '', lastSync = '';
   const status = () => {
     const state = getProgressSyncStatus();
     if (lastSync !== state.message) {
@@ -47,22 +55,6 @@ export function installAdventureStatus(game: Phaser.Game): void {
   const step = () => {
     const current = game.scene.getScenes(true).at(-1);
     const name = current?.sys.settings.key ?? '';
-    const isHouse = name === 'HomeScene'
-      && current?.registry.get('home-town-area') === 'atelier'
-      && current?.registry.get('home-town-map-open') !== true;
-    objective.hidden = !isHouse;
-    if (isHouse) {
-      const rect = game.canvas.getBoundingClientRect();
-      objective.style.left = rect.left + 24 * rect.width / 1280 + 'px';
-      objective.style.top = rect.top + 120 * rect.height / 720 + 'px';
-      const text = nextAdventureObjective(getCachedStageProgress());
-      if (text !== lastObjective) {
-        lastObjective = text;
-        const title = document.createElement('strong');
-        title.textContent = '次の目標';
-        objective.replaceChildren(title, document.createTextNode(text));
-      }
-    }
     if (name === 'HomeScene' && lastScene !== name) void loadStageProgress();
     lastScene = name;
   };
@@ -76,7 +68,6 @@ export function installAdventureStatus(game: Phaser.Game): void {
     window.removeEventListener('online', online);
     window.removeEventListener('hanahaku-progress-sync', status);
     game.events.off(Phaser.Core.Events.POST_STEP, step);
-    objective.remove();
     syncBadge.remove();
   });
 }
