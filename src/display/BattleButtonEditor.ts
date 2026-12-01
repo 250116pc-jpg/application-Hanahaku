@@ -5,11 +5,13 @@ import bag from '../assets/ui/button/bag_button.png';
 import attack from '../assets/ui/button/attack_button.png';
 import jump from '../assets/ui/button/jump_button.png';
 import settings from '../assets/ui/button/setting_button.png';
+import { getUiLayoutSettings } from './UiLayoutSettings';
 
 type Position = { x: number; y: number; size: number };
 type Layout = Record<string, Position>;
 const KEY = 'flowerLinkBattleLayout';
 const buttons = [
+  { key: 'stage-virtual-pad', name: '移動パッド', image: '', x: .105, y: .78, size: 151.2 },
   { key: 'stage-bag', name: 'バッグ', image: bag, x: .056, y: .255, size: 74 },
   { key: 'stage-settings-ui', name: '設定', image: settings, x: .056, y: .422, size: 74 },
   { key: 'stage-attack', name: '攻撃', image: attack, x: (1280 - 226) / 1280, y: (720 - 94) / 720, size: 130 },
@@ -24,7 +26,7 @@ export function loadBattleLayout(): Layout {
     for (const button of buttons) {
       const p = value?.[button.key];
       if (p && [p.x, p.y, p.size].every(Number.isFinite)) {
-        layout[button.key] = { x: Phaser.Math.Clamp(p.x, 0, 1), y: Phaser.Math.Clamp(p.y, 0, 1), size: Phaser.Math.Clamp(p.size, 50, 180) };
+        layout[button.key] = { x: Phaser.Math.Clamp(p.x, 0, 1), y: Phaser.Math.Clamp(p.y, 0, 1), size: Phaser.Math.Clamp(p.size, 50, button.key === 'stage-virtual-pad' ? 260 : 180) };
       }
     }
     return layout;
@@ -71,6 +73,22 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
   Object.assign(field.style, { position: 'relative', width: '100%', aspectRatio: `${scene.scale.width} / ${scene.scale.height}`, background: '#314c50', overflow: 'hidden', touchAction: 'none', margin: '8px 0' });
   field.className = 'battle-field';
   panel.append(field);
+  const gui = getUiLayoutSettings().gui;
+  const fixedAreas = [
+    { name: 'HP・MP（固定）', x: 24, y: 18, w: 330, h: 106 },
+    { name: 'ステージ・ミニマップ（固定）', x: 958, y: 18, w: 300, h: 220 },
+    { name: '花・スキル枠（固定）', x: 220, y: 552, w: 700, h: 150 },
+  ].map(area => ({ ...area,
+    x: 640 + (area.x - 640) * gui.scale + gui.offsetX,
+    y: 360 + (area.y - 360) * gui.scale + gui.offsetY,
+    w: area.w * gui.scale, h: area.h * gui.scale,
+  }));
+  for (const area of fixedAreas) {
+    const zone = document.createElement('div');
+    zone.textContent = area.name;
+    Object.assign(zone.style, { position: 'absolute', left: `${area.x / 1280 * 100}%`, top: `${area.y / 720 * 100}%`, width: `${area.w / 1280 * 100}%`, height: `${area.h / 720 * 100}%`, boxSizing: 'border-box', border: '1px dashed #c8b789', background: '#132235aa', color: '#e4d7b7', fontSize: '12px', pointerEvents: 'none', overflow: 'hidden' });
+    field.append(zone);
+  }
   const defaults: Layout = Object.fromEntries(buttons.map(b => [b.key, { x: b.x, y: b.y, size: b.size }]));
   const draft: Layout = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, { ...value }]));
   Object.assign(draft, loadBattleLayout());
@@ -106,10 +124,21 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
         }
       }
     });
+    for (const button of buttons) {
+      const p = draft[button.key];
+      for (const area of fixedAreas) {
+        const x = p.x * 1280, y = p.y * 720;
+        const closestX = Phaser.Math.Clamp(x, area.x, area.x + area.w);
+        const closestY = Phaser.Math.Clamp(y, area.y, area.y + area.h);
+        if (Math.hypot(x - closestX, y - closestY) < p.size / 2) {
+          overlapping.add(button.key); pairs.push(`${button.name}と${area.name}`);
+        }
+      }
+    }
     hasOverlap = pairs.length > 0;
     for (const b of buttons) {
       const p = draft[b.key];
-      Object.assign(nodes.get(b.key)!.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', width: p.size * unit + 'px', height: p.size * unit + 'px', fontSize: p.size * unit + 'px', outline: overlapping.has(b.key) ? '2px solid #ff7979' : b.key === selected ? '2px solid #8ce4ff' : 'none' });
+      Object.assign(nodes.get(b.key)!.style, { left: p.x * 100 + '%', top: p.y * 100 + '%', width: p.size * unit + 'px', height: p.size * unit + 'px', fontSize: (b.key === 'stage-virtual-pad' ? p.size * unit * .13 : p.size * unit) + 'px', outline: overlapping.has(b.key) ? '2px solid #ff7979' : b.key === selected ? '2px solid #8ce4ff' : 'none' });
     }
     status.textContent = hasOverlap
       ? `${pairs.join('、')}が重なっています。赤い枠のボタンを離すか小さくしてください。重なりを解消すると完了できます。`
@@ -121,13 +150,19 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
       finishButton.style.cursor = hasOverlap ? 'not-allowed' : 'pointer';
     }
     label.textContent = buttons.find(b => b.key === selected)!.name + ' の大きさ　' + Math.round(draft[selected].size / defaults[selected].size * 100) + '%';
+    slider.max = selected === 'stage-virtual-pad' ? '260' : '180';
     slider.value = String(draft[selected].size);
   };
   for (const b of buttons) {
     const node = document.createElement('button');
     node.type = 'button'; node.setAttribute('aria-label', b.name);
     Object.assign(node.style, { position: 'absolute', transform: 'translate(-50%,-50%)', borderRadius: '50%', padding: '0', border: '1px solid #e3cf9f', background: b.image ? 'url("' + b.image + '") center / contain no-repeat' : '#202a37', color: '#fff2d5', touchAction: 'none', cursor: 'grab' });
-    if (!b.image) {
+    if (b.key === 'stage-virtual-pad') {
+      node.textContent = '◀　●　▶';
+      node.style.background = '#23453e';
+      node.style.fontSize = '14px';
+      node.style.border = '2px solid #e3cf9f';
+    } else if (!b.image) {
       const key = ensureGuardButtonTexture(scene);
       node.style.background = 'url("' + scene.textures.getBase64(key) + '") center / contain no-repeat';
       const caption = document.createElement('span');
@@ -164,7 +199,7 @@ export function openBattleButtonEditor(scene: Phaser.Scene): void {
     const step = document.createElement('button');
     step.type = 'button'; step.textContent = caption;
     Object.assign(step.style, { minHeight: '44px', padding: '8px 14px', margin: '4px', fontSize: '16px' });
-    step.onclick = () => { draft[selected].size = Phaser.Math.Clamp(draft[selected].size + delta, 50, 180); draw(); };
+    step.onclick = () => { draft[selected].size = Phaser.Math.Clamp(draft[selected].size + delta, 50, selected === 'stage-virtual-pad' ? 260 : 180); draw(); };
     controls.append(step);
   }
   panel.append(controls);

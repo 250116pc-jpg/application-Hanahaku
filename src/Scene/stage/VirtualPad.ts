@@ -1,3 +1,5 @@
+import { loadBattleLayout } from '../../display/BattleButtonEditor';
+import { registerButton } from '../../utils/ui/layout';
 import Phaser from 'phaser';
 import { loadDisplaySettings } from '../../display/DisplaySettings';
 export interface VirtualPadInput { setMoveDirection(direction: number): void; }
@@ -19,11 +21,14 @@ export class VirtualPad {
   private gesture?: { pointer: Phaser.Input.Pointer; downTime: number };
   private readonly radius: number;
   private held: Phaser.Input.Pointer | null = null;
+  private readonly keyboardKeys?: { left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key; a: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key };
 
   constructor(scene: Phaser.Scene, player: VirtualPadInput, options: VirtualPadOptions = {}) {
     this.scene = scene;
     this.player = player;
     this.canUse = options.canUse ?? (() => true);
+    this.keyboardKeys = scene.input.keyboard?.addKeys({ left: 'LEFT', right: 'RIGHT', a: 'A', d: 'D' }) as typeof this.keyboardKeys;
+    scene.events.on(Phaser.Scenes.Events.UPDATE, this.updateKeyboardVisual, this);
     const missingPointers = 4 - scene.input.manager.pointersTotal;
     if (missingPointers > 0) scene.input.addPointer(missingPointers);
     this.radius = Math.min(78, scene.scale.height * .105);
@@ -58,13 +63,34 @@ export class VirtualPad {
     scene.events.on(Phaser.Scenes.Events.SLEEP, this.release, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
     window.addEventListener('hanahaku-display-settings-changed', this.refreshSize);
+    scene.events.on(Phaser.Scenes.Events.RESUME, this.refreshSize);
+    scene.events.on(Phaser.Scenes.Events.WAKE, this.refreshSize);
+    if (scene.sys.settings.key === 'StageScene') registerButton(scene, 'StageScene.stage-virtual-pad', [this.container]);
     this.refreshSize();
+  }
+
+  // キーボードは見た目だけ反映し、移動入力そのものは既存の処理に任せる。
+  private updateKeyboardVisual(): void {
+    if (this.held) return;
+    const keys = this.keyboardKeys;
+    const active = this.enabled && this.canUse() && this.scene.input.enabled && !document.hidden;
+    const town = this.scene.sys.settings.key === 'HomeScene';
+    const left = active && !!(keys?.left.isDown || (town && keys?.a.isDown));
+    const right = active && !!(keys?.right.isDown || (town && keys?.d.isDown));
+    const direction = Number(right) - Number(left);
+    this.knob.setPosition(direction * this.radius * .52, 0).setFillStyle(direction ? 0x9fbb86 : 0x668e7a);
   }
 
   private readonly refreshSize = (): void => {
     this.release();
     const size = loadDisplaySettings().virtualPadSize;
-    this.container.setScale(size === 'small' ? .8 : size === 'large' ? 1.25 : 1);
+    const custom = this.scene.sys.settings.key === 'StageScene' ? loadBattleLayout()['stage-virtual-pad'] : undefined;
+    const scale = custom ? custom.size / (this.radius * 2) : size === 'small' ? .8 : size === 'large' ? 1.25 : 1;
+    this.container.setScale(scale);
+    if (custom) {
+      const half = custom.size / 2;
+      this.container.setPosition(Phaser.Math.Clamp(custom.x * this.scene.scale.width, half, this.scene.scale.width - half), Phaser.Math.Clamp(custom.y * this.scene.scale.height, half, this.scene.scale.height - half));
+    }
   };
 
   get isHeld(): boolean { return this.held !== null; }
@@ -111,7 +137,10 @@ export class VirtualPad {
 
   private destroy(): void {
     this.release();
+    this.scene.events.off(Phaser.Scenes.Events.RESUME, this.refreshSize);
+    this.scene.events.off(Phaser.Scenes.Events.WAKE, this.refreshSize);
     window.removeEventListener('hanahaku-display-settings-changed', this.refreshSize);
+    this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.updateKeyboardVisual, this);
     this.scene.input.off('pointermove', this.move, this);
     this.scene.input.off('pointerup', this.releasePointer, this);
     this.scene.input.off('pointerupoutside', this.releasePointer, this);
