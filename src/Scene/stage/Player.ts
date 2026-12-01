@@ -126,6 +126,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    * ================================== */
   public get maxMp(): number { return this.stats.mp; }
 
+  public get battleGrowthSummary(): string {
+    const n = (value: number) => Number(value.toFixed(1));
+    return '花の編成効果  HP +' + n(this.stats.hp - playerStats.hp) +
+      ' / 攻撃 +' + n(this.stats.physicalAttack - playerStats.physicalAttack) +
+      ' / 防御 +' + n(this.stats.physicalDefense - playerStats.physicalDefense);
+  }
+
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 編成した花のステータスを反映
    * ================================== */

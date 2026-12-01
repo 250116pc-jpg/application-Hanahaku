@@ -10,12 +10,14 @@ declare(strict_types=1);
  * 処理内容 : 共通処理を読み込み、要求と認証状態を確認する
  * ================================== */
 require_once __DIR__ . '/../stage/common.php';
+require_once __DIR__ . '/starter.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     respond(['ok' => false, 'error' => 'POSTで送信してください。'], 405);
 }
 try {
     // ユーザーIDはリクエストの値ではなく、ログインCookieから確定する。
     $userId = requireStageUserId($pdo);
+    ensureStarterFlower($pdo, $userId);
     $query = $pdo->prepare('SELECT flower_id, level, exp, skill_level, skill_exp, contracted_at FROM player_flowers WHERE user_id = ? ORDER BY flower_id');
     $query->execute([$userId]);
     $flowers = array_map(static function (array $row): array {

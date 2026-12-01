@@ -1,0 +1,12 @@
+
+:root { --game-ui-font: 'Yu Gothic', Meiryo, sans-serif; --game-paper: #fff8e7; --game-ink: #302a21; --game-accent: #426647; }
+.adventure-objective { max-width: min(380px, 54vw); text-align: left; font-size: clamp(11px,1.3vw,16px); }
+.adventure-objective strong { display:block; margin-bottom:4px; }
+.adventure-sync { bottom: 10px; right: 12px; max-width: 32vw; font-size:12px; }
+.keyboard-game-button { position:fixed; opacity:0; pointer-events:none; z-index:9400; border:0; padding:0; }
+.keyboard-game-button:focus-visible { opacity:1; outline:3px solid #ffe171; outline-offset:3px; background:#142b2be8; color:white; font: bold 15px var(--game-ui-font); border-radius:8px; }
+
+.adventure-objective, .adventure-sync { position: fixed; z-index: 9500; border: 1px solid #b09a6c; background: #fff8e7f5; border-radius: 12px; padding: 8px 14px; font-family: var(--game-ui-font); color: var(--game-ink); }
+.adventure-objective { pointer-events: none; }
+.adventure-sync { cursor: pointer; }
+.adventure-sync:focus-visible { outline: 3px solid #125db1; outline-offset: 3px; }

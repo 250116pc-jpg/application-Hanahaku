@@ -1,3 +1,4 @@
+import { keyboardAction } from '../utils/ui/keyboard-action';
 import { createFittedContainer } from '../utils/ui';
 import { enableSceneUiLayout, registerButton } from '../utils/ui/layout';
 /* ==================================
@@ -86,6 +87,7 @@ export class AreaSelectScene extends Phaser.Scene {
       const marker = this.add.image(area.x, area.y, 'area-buttons', `locked-${area.id}`)
         .setDisplaySize(82, 80).setInteractive({ useHandCursor: true });
       marker.on('pointerdown', () => this.selectArea(area.id));
+      keyboardAction(this, marker, 'エリア ' + area.id, () => this.selectArea(area.id));
       this.layout.add(marker);
       return marker;
     });
@@ -150,6 +152,7 @@ export class AreaSelectScene extends Phaser.Scene {
     button.on('pointerover', () => button.setTint(0xffe6ba));
     button.on('pointerout', () => button.clearTint());
     button.on('pointerdown', onClick);
+    keyboardAction(this, button, frame === 'location' ? '現在地を確認' : 'エリア決定', onClick);
     this.layout.add(button);
     registerButton(this, `AreaSelectScene.${frame}`, [button]);
     return button;

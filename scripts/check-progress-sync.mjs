@@ -1,0 +1,45 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import assert from 'node:assert/strict';
+const source = ts.transpileModule(fs.readFileSync('src/Scene/stage/StageProgress.ts','utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const config=JSON.parse(fs.readFileSync('php/stage/progression.json','utf8'));
+let previousReward=0, previousEnemyHealth=0;
+const growth=JSON.parse(fs.readFileSync('php/ally/upgrades.json','utf8')).upgrades;
+for (const rule of config.stages) {
+ const stage=JSON.parse(fs.readFileSync('php/stage/stage'+rule.id+'.json','utf8'));
+ const health=stage.enemies.reduce((total,enemy)=>{const base=JSON.parse(fs.readFileSync('php/enemy/enemy'+enemy.id+'.json','utf8'));return total+base.hp+growth.find(p=>p.upgrade_id===enemy.enhancementId).growth.hp*(enemy.level-1);},0);
+ assert.ok(rule.reward>previousReward && health>previousEnemyHealth,'reward and total enemy health increase with depth');previousReward=rule.reward;previousEnemyHealth=health;
+}
+const store=new Map([['hanahakuCurrentUser',JSON.stringify({id:1})]]);
+let offline=true,failStorage=false,loseResponse=false;
+const server=new Map();
+const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(failStorage)throw Error('quota');store.set(k,v);}};
+const fetch=async(url,options)=>{
+ if(offline)throw Error('offline');
+ const id=JSON.parse(store.get('hanahakuCurrentUser')).id;
+ const progress=server.get(id)??{completedStageIds:[],completedStorySceneIds:[],coins:0};server.set(id,progress);
+ const body=JSON.parse(options.body);let reward=0;
+ if(url.endsWith('/complete.php')&&!progress.completedStageIds.includes(body.stageId)){progress.completedStageIds.push(body.stageId);reward=config.stages.find(s=>s.id===body.stageId).reward;progress.coins+=reward;}
+ if(url.endsWith('/story-complete.php')){const key=body.chapter+':'+body.stage;if(!progress.completedStorySceneIds.includes(key))progress.completedStorySceneIds.push(key);}
+ if(loseResponse){loseResponse=false;throw Error('response lost after commit');}
+ return {ok:true,json:async()=>({ok:true,progress:structuredClone(progress),reward})};
+};
+const load=()=>{const out={};vm.runInNewContext(source,{exports:out,require:name=>name.includes('PhpBaseUrl')?{getPhpBaseUrl:()=>'/php'}:{__esModule:true,default:config},localStorage:storage,fetch,AbortController,window:{setTimeout,clearTimeout,dispatchEvent(){}},Event:class{}});return out;};
+let api=load();
+await api.completeStoryScene(1,1);let result=await api.completeStage(2);assert.equal(result.persisted,'device');assert.equal(result.coins,0);assert.equal(api.getProgressSyncStatus().pending,2);
+await api.completeStage(2);assert.equal(api.getProgressSyncStatus().pending,2,'duplicate pending completion is deduplicated');
+api=load();assert.equal(api.getProgressSyncStatus().pending,2,'reload retains pending records');offline=false;
+await api.syncStageProgress();assert.equal(api.getProgressSyncStatus().pending,0);assert.equal(api.getCachedStageProgress().coins,100);
+await api.completeStage(2);assert.equal(api.getCachedStageProgress().coins,100,'replay cannot grant twice');
+loseResponse=true;await api.completeStage(4);assert.equal(api.getProgressSyncStatus().pending,1);await api.syncStageProgress();assert.equal(api.getCachedStageProgress().coins,250,'response loss is safely replayed');
+offline=true;await api.completeStage(6);await api.loadStageProgress();assert.ok(api.getCachedStageProgress().completedStageIds.includes(6),'failed refresh preserves pending progress');
+store.set('hanahakuCurrentUser',JSON.stringify({id:2}));assert.equal(api.getProgressSyncStatus().pending,0,'accounts do not share queue');offline=false;await api.loadStageProgress();assert.equal(api.getCachedStageProgress().coins,0);
+offline=true;failStorage=true;result=await api.completeStage(2);assert.equal(result.persisted,'memory');assert.match(result.saveError,/端末にも保存できません/);
+failStorage=false;offline=false;await api.syncStageProgress();assert.equal(api.getProgressSyncStatus().pending,0);assert.equal(api.getCachedStageProgress().coins,100);
+store.set('hanahakuCurrentUser',JSON.stringify({id:3}));store.set('hanahakuStageProgress:3','{broken');assert.equal(load().getCachedStageProgress().coins,0);
+const formationSource=ts.transpileModule(fs.readFileSync('src/form/formationStorage.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const formation={};vm.runInNewContext(formationSource,{exports:formation,require:()=>({__esModule:true,default:fs.readFileSync('php/flower/formation.json','utf8')}),localStorage:storage});
+store.set('hanahaku.formation.v3:3',JSON.stringify([999,999,null,null]));assert.equal(formation.loadFormation(new Set([1]))[0],1,'unowned and duplicate formation recovers');
+assert.equal(formation.loadFormation(new Set())[0],null,'no fake ownership');
+console.log('PASS: offline, reload, duplicate, response loss, refresh, account isolation, storage denial, recovery, malformed data, formation ownership');

@@ -189,8 +189,8 @@ export class BattleTutorial {
       try { if (persist && this.storageKey) localStorage.setItem(this.storageKey, 'done'); } catch { /* 保存不可でも進行を止めない。 */ }
       this.speaker.setText('練習できたね！');
       this.title.setText('さあ、花を助けに行こう！');
-      this.line.setText('ここからは一緒に戦おう。わたしも力を貸すよ！');
-      this.hint.setText('困ったら「操作ガイドをもう一度」で確認できるよ。');
+      this.line.setText('困ったらバッグ [I]。回復薬を選んで「使用」できるよ。');
+      this.hint.setText('HPが減ったら、バッグから回復薬を使ってみよう。');
       this.completeAt = this.scene.time.now + 3500;
     } else {
       this.panel.setVisible(false);

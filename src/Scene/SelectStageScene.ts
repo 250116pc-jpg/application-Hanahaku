@@ -1,3 +1,4 @@
+import { keyboardAction } from '../utils/ui/keyboard-action';
 import { enableSceneUiLayout, registerButton } from '../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
@@ -13,7 +14,7 @@ import testData from './test_data';
 import { loadFormation } from '../form/formationStorage';
 import { getPhpBaseUrl } from '../auth/PhpBaseUrl';
 import { AREA_STAGE_LAYOUTS, type StagePosition } from './stageSelectData';
-import { getCachedStageProgress, loadStageProgress, type StageProgress } from './stage/StageProgress';
+import { STAGE_PROGRESSION, getCachedStageProgress, loadStageProgress, type StageProgress } from './stage/StageProgress';
 /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
  * 処理内容 : ステージ選択・詳細・移動を定義する
  * ================================== */
@@ -285,6 +286,7 @@ export class SelectStageScene extends Phaser.Scene {
 
       if (!enabled) return;
       circle.setInteractive({ useHandCursor: true });
+      keyboardAction(this, circle, direction < 0 ? '前のページ' : '次のページ', () => this.scene.restart({ areaId: this.currentChapter, page: this.currentPage + direction }), () => !this.isMoving && !this.isStageInfoOpen);
       circle.on('pointerover', () => circle.setFillStyle(0x345747, 1));
       circle.on('pointerout', () => circle.setFillStyle(0x172a39, 0.88));
       circle.on('pointerup', () => {
@@ -367,7 +369,7 @@ export class SelectStageScene extends Phaser.Scene {
     preview.add(status);
 
     const renderSlots = (owned: ReadonlySet<number>): void => {
-      const slots = loadFormation().map(id => id !== null && owned.has(id) ? id : null);
+      const slots = loadFormation(owned);
       const gap = 8;
       const slotWidth = (width - 24 - gap * (slots.length - 1)) / slots.length;
       slots.forEach((id, index) => {
@@ -536,16 +538,18 @@ export class SelectStageScene extends Phaser.Scene {
     const enemyLines = stage.enemies.map(e => `・ 敵ID: ${e.id} 数量: ${e.num}体 Lv.${e.level}`).join('\n');
     const bossLine = `・ [BOSS] 敵ID: ${stage.boss.id} 数量: ${stage.boss.num}体 Lv.${stage.boss.level}`;
 
+    const stageRule = STAGE_PROGRESSION.find(rule => rule.id === stage.id);
+    const enemyNames: Record<number, string> = { 1: 'シーカー', 2: 'コケモリ', 3: 'ツキノコ' };
     const enemySummary = battle
-      ? battle.enemies.map(enemy => '・ 敵ID: ' + enemy.id + ' Lv.' + enemy.level).join('\n')
+      ? battle.enemies.map(enemy => '・ ' + (enemyNames[enemy.id] ?? '影') + ' Lv.' + enemy.level).join('\n')
       : [enemyLines, bossLine].filter(Boolean).join('\n');
 
     // サブタイトル大きく (18 → 22)
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 敵情報と契約候補の画像・名前・出現率を表示する
      * ================================== */
-    const enemyTitle = scene.add.text(cardX + 20, cardY - cardH / 2 + 20, '出現する敵', {
-      ...getTextStyle(22),
+    const enemyTitle = scene.add.text(cardX + 20, cardY - cardH / 2 + 20, stageRule ? '推奨Lv.' + stageRule.recommendedLevel + ' / 初回 ' + stageRule.reward + 'コイン' : '出現する敵', {
+      ...getTextStyle(18),
       color: '#51391f',
       fontStyle: 'bold',
       padding: { top: 0, bottom: 0, left: 0, right: 0 }
@@ -660,7 +664,8 @@ export class SelectStageScene extends Phaser.Scene {
         onClick();
       });
 
-      registerButton(scene, `SelectStageScene.${label}`, [btnContainer]);
+      keyboardAction(scene, btnContainer, text, onClick, () => !closing);
+      registerButton(scene, `SelectStageScene.${text}`, [btnContainer]);
       return btnContainer;
     };
 
@@ -704,6 +709,7 @@ export class SelectStageScene extends Phaser.Scene {
      * 処理内容 : 閉じる操作を接続し、詳細画面の表示部品をまとめる
      * ================================== */
     closeButton.on('pointerup', () => closePopup());
+    keyboardAction(scene, closeButton, 'ステージ詳細を閉じる', () => closePopup(), () => !closing);
     darkBackground.on('pointerdown', () => closePopup());
 
     container.add([
@@ -753,6 +759,7 @@ export class SelectStageScene extends Phaser.Scene {
         .setDepth(1);
       smoothText(text);
     }
+    keyboardAction(this, button, this.stages[targetIndex].name, () => this.movePlayerToStage(targetIndex), () => !this.isMoving && !this.isStageInfoOpen && this.isStageUnlocked(targetIndex));
     button.on('pointerover', () => button.setTint(0xffe4b5));
     button.on('pointerout', () => button.clearTint());
     button.on('pointerup', () => {

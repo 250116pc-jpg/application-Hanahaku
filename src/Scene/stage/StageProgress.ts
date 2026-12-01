@@ -1,174 +1,115 @@
-/* ==================================
- * 期末テスト提出プログラム
- * 学籍番号：250116
- * 氏名：中村伊安
- * ================================== */
 import { getPhpBaseUrl } from '../../auth/PhpBaseUrl';
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 受け渡すデータの型と共通設定を定義する
- * ================================== */
-export interface StageProgress {
-  completedStageIds: number[];
-  completedStorySceneIds: string[];
-  coins: number;
+import progression from '../../../php/stage/progression.json';
+export interface StageProgress { completedStageIds: number[]; completedStorySceneIds: string[]; coins: number }
+export interface StoryCompletion extends StageProgress { persisted: 'server' | 'device' | 'memory'; saveError?: string }
+export interface StageCompletion extends StoryCompletion { reward: number }
+type Pending = { endpoint: 'complete' | 'story-complete'; body: Record<string, number>; id: string };
+type Journal = { version: 2; confirmed: StageProgress; pending: Pending[] };
+const memory = new Map<string, Journal>();
+const queues = new Map<string, Promise<unknown>>();
+const durable = new Map<string, boolean>();
+const synchronizing = new Set<string>();
+const syncErrors = new Map<string, string>();
+const verified = new Set<string>();
+export const STAGE_PROGRESSION = progression.stages;
+const empty = (): StageProgress => ({ completedStageIds: [], completedStorySceneIds: [], coins: 0 });
+function key(): string {
+  try { const user = JSON.parse(localStorage.getItem('hanahakuCurrentUser') ?? 'null'); return 'hanahakuStageProgress:' + (user?.id ?? 'guest'); }
+  catch { return 'hanahakuStageProgress:guest'; }
 }
-
-export interface StageCompletion extends StageProgress {
-  reward: number;
-  persisted: 'server' | 'device';
-  saveError?: string;
+function parse(value: unknown): StageProgress {
+  const p = value as Partial<StageProgress> | null;
+  if (!p || !Array.isArray(p.completedStageIds) || !Number.isFinite(p.coins)) throw new Error('進行データを読み取れません。');
+  return { completedStageIds: [...new Set(p.completedStageIds.filter(id => STAGE_PROGRESSION.some(s => s.id === id)))],
+    completedStorySceneIds: Array.isArray(p.completedStorySceneIds) ? [...new Set(p.completedStorySceneIds.filter(id => typeof id === 'string' && /^\d+:\d+$/.test(id)))] : [], coins: Math.max(0, Number(p.coins)) };
 }
-
-export interface StoryCompletion extends StageProgress {
-  persisted: 'server' | 'device';
-  saveError?: string;
-}
-
-
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : ユーザーごとの進行状況の保存キーを作る
- * ================================== */
-function localProgressKey(): string {
-  let userKey = 'guest';
+function read(k: string): Journal {
+  if (memory.has(k)) return memory.get(k)!;
+  let journal: Journal = { version: 2, confirmed: empty(), pending: [] };
   try {
-    const user = JSON.parse(localStorage.getItem('hanahakuCurrentUser') ?? 'null') as { id?: number | string } | null;
-    if (user?.id !== undefined) userKey = String(user.id);
-  } catch { /* Use the guest progress slot when the saved profile is unreadable. */ }
-  return `hanahakuStageProgress:${userKey}`;
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 端末に保存されたクリア状況とコインを読み込む
- * ================================== */
-function readLocalProgress(): StageProgress {
-  try {
-    const saved = JSON.parse(localStorage.getItem(localProgressKey()) ?? 'null') as Partial<StageProgress> | null;
-    return {
-      completedStageIds: Array.isArray(saved?.completedStageIds)
-        ? saved.completedStageIds.filter((id): id is number => Number.isInteger(id)) : [],
-      completedStorySceneIds: Array.isArray(saved?.completedStorySceneIds)
-        ? saved.completedStorySceneIds.filter((id): id is string => typeof id === 'string' && /^\d+:\d+$/.test(id)) : [],
-      coins: Number.isFinite(saved?.coins) ? Math.max(0, Number(saved?.coins)) : 0,
-    };
-  } catch { return { completedStageIds: [], completedStorySceneIds: [], coins: 0 }; }
-}
-
-export function getCachedStageProgress(): StageProgress {
-  return readLocalProgress();
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : クリア状況とコインを端末へ保存する
- * ================================== */
-function writeLocalProgress(progress: StageProgress): void {
-  try { localStorage.setItem(localProgressKey(), JSON.stringify(progress)); } catch { /* Browser storage can be disabled. */ }
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : サーバーから受け取った進行データの形式を検証する
- * ================================== */
-function parseProgress(value: unknown): StageProgress {
-  if (typeof value !== 'object' || value === null || !('completedStageIds' in value) || !Array.isArray(value.completedStageIds) || !('coins' in value) || typeof value.coins !== 'number') {
-    throw new Error('進行状況のデータを読み取れませんでした。');
-  }
-  const completedStorySceneIds = 'completedStorySceneIds' in value && Array.isArray(value.completedStorySceneIds)
-    ? value.completedStorySceneIds.filter((id): id is string => typeof id === 'string' && /^\d+:\d+$/.test(id))
-    : [];
-  return {
-    completedStageIds: value.completedStageIds.filter((id): id is number => typeof id === 'number' && Number.isInteger(id)),
-    completedStorySceneIds,
-    coins: Math.max(0, value.coins),
-  };
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 進行取得・クリア保存APIへ送信し、応答を検証する
- * ================================== */
-async function request(endpoint: 'progress' | 'complete' | 'story-complete', body: Record<string, number> = {}): Promise<unknown> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(`${getPhpBaseUrl()}/stage/${endpoint}.php`, {
-      method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal,
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
-    const result: unknown = await response.json();
-    if (!response.ok || typeof result !== 'object' || result === null || !('ok' in result) || result.ok !== true) {
-      const message = typeof result === 'object' && result !== null && 'error' in result && typeof result.error === 'string'
-        ? result.error : 'ステージの進行状況を保存できませんでした。';
-      throw new Error(message);
+    const value = JSON.parse(localStorage.getItem(k) ?? 'null');
+    if (value?.version === 2) {
+      journal.confirmed = parse(value.confirmed);
+      journal.pending = Array.isArray(value.pending) ? value.pending.filter((p: Pending) =>
+        p && ((p.endpoint === 'complete' && STAGE_PROGRESSION.some(s => s.id === p.body?.stageId) && p.id === 'stage:' + p.body.stageId) ||
+        (p.endpoint === 'story-complete' && Number.isInteger(p.body?.chapter) && p.body.chapter > 0 && Number.isInteger(p.body?.stage) && p.body.stage > 0 && p.id === 'story:' + p.body.chapter + ':' + p.body.stage))) : [];
+    } else if (value) {
+      // 旧版の端末記録もサーバーで確認する。コインは加算せずサーバーを正とする。
+      const old = parse(value); journal.confirmed = old;
+      journal.pending = [...old.completedStageIds.map(stageId => ({endpoint: 'complete' as const, body: {stageId}, id: 'stage:' + stageId})),
+        ...old.completedStorySceneIds.map(id => { const [chapter,stage] = id.split(':').map(Number); return {endpoint: 'story-complete' as const,body:{chapter,stage},id:'story:'+id}; })];
     }
-    return result;
-  } finally { window.clearTimeout(timeout); }
+  } catch { /* 壊れた保存は空状態で復旧する。 */ }
+  memory.set(k, journal); return journal;
 }
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 進行状況をサーバーから取得し、失敗時は端末保存を読む
- * ================================== */
-export async function loadStageProgress(): Promise<StageProgress> {
-  try {
-    const result = await request('progress');
-    if (typeof result !== 'object' || result === null || !('progress' in result)) throw new Error('進行状況のデータを読み取れませんでした。');
-    const progress = parseProgress(result.progress);
-    writeLocalProgress(progress);
-    return progress;
-  } catch { return readLocalProgress(); }
+function save(k: string, journal: Journal): void {
+  memory.set(k, journal);
+  try { localStorage.setItem(k, JSON.stringify(journal)); durable.set(k, true); }
+  catch { durable.set(k, false); }
+  window.dispatchEvent(new Event('hanahaku-progress-sync'));
 }
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : クリア報酬と進行状況を保存し、失敗時は端末保存へ切り替える
- * ================================== */
-export async function completeStage(stageId: number, fallbackReward = 100): Promise<StageCompletion> {
+function view(j: Journal): StageProgress {
+  return { ...j.confirmed,
+    completedStageIds: [...new Set([...j.confirmed.completedStageIds, ...j.pending.filter(p => p.endpoint === 'complete').map(p => p.body.stageId)])],
+    completedStorySceneIds: [...new Set([...j.confirmed.completedStorySceneIds, ...j.pending.filter(p => p.endpoint === 'story-complete').map(p => p.body.chapter + ':' + p.body.stage)])] };
+}
+export function getCachedStageProgress(): StageProgress { return view(read(key())); }
+export function getProgressSyncStatus(): { pending: number; syncing: boolean; message: string } {
+  const k = key(), count = read(k).pending.length, syncing = synchronizing.has(k);
+  return { pending: count, syncing, message: syncing ? '進行状況を同期中…' : count ?
+    (durable.get(k) === false ? '端末保存が使えません。画面を閉じずに再同期してください。' : '未同期 ' + count + '件・端末に保存済み（報酬は同期後に確定）') : syncErrors.get(k) || (verified.has(k) ? '進行状況を同期済み' : '保存状況は再同期で確認できます') };
+}
+function serial<T>(k: string, task: () => Promise<T>): Promise<T> {
+  const next = (queues.get(k) ?? Promise.resolve()).catch(() => {}).then(task);
+  queues.set(k, next); return next;
+}
+async function request(k: string, endpoint: string, body: Record<string, number> = {}): Promise<{ progress: StageProgress; reward: number }> {
+  if (key() !== k) throw new Error('アカウントが切り替わりました。');
+  const controller = new AbortController(), timer = window.setTimeout(() => controller.abort(), 8000);
   try {
-    const result = await request('complete', { stageId });
-    if (typeof result !== 'object' || result === null || !('progress' in result) || !('reward' in result) || typeof result.reward !== 'number') {
-      throw new Error('クリア結果を保存できませんでした。');
+    const response = await fetch(getPhpBaseUrl() + '/stage/' + endpoint + '.php', { method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+    const result = await response.json();
+    if (key() !== k) throw new Error('アカウントが切り替わりました。');
+    if (!response.ok || result?.ok !== true) throw new Error(result?.error ?? '通信に失敗しました。再同期できます。');
+    return { progress: parse(result.progress), reward: Number.isFinite(result.reward) ? result.reward : 0 };
+  } finally { window.clearTimeout(timer); }
+}
+async function sync(k: string): Promise<Map<string, number>> {
+  const rewards = new Map<string, number>();
+  synchronizing.add(k); syncErrors.delete(k); window.dispatchEvent(new Event('hanahaku-progress-sync'));
+  try {
+    const j = read(k);
+    while (j.pending.length) {
+      const p = j.pending[0];
+      const result = await request(k, p.endpoint, p.body);
+      j.confirmed = result.progress; j.pending.shift(); save(k, j); rewards.set(p.id, result.reward);
     }
-    const progress = parseProgress(result.progress);
-    writeLocalProgress(progress);
-    return { ...progress, reward: result.reward, persisted: 'server' };
-  } catch (error) {
-    const progress = readLocalProgress();
-    const alreadyCleared = progress.completedStageIds.includes(stageId);
-    const next: StageProgress = {
-      completedStageIds: alreadyCleared ? progress.completedStageIds : [...progress.completedStageIds, stageId],
-      completedStorySceneIds: progress.completedStorySceneIds,
-      coins: progress.coins + (alreadyCleared ? 0 : fallbackReward),
-    };
-    writeLocalProgress(next);
-    return {
-      ...next,
-      reward: alreadyCleared ? 0 : fallbackReward,
-      persisted: 'device',
-      saveError: error instanceof Error ? error.message : 'サーバーに接続できませんでした。',
-    };
-  }
+    const result = await request(k, 'progress'); j.confirmed = result.progress; save(k, j); verified.add(k);
+  } catch (e) { syncErrors.set(k, e instanceof Error ? e.message : '再同期に失敗しました。'); }
+  finally { synchronizing.delete(k); window.dispatchEvent(new Event('hanahaku-progress-sync')); }
+  return rewards;
 }
-
-export async function completeStoryScene(chapter: number, stage: number): Promise<StoryCompletion> {
-  const sceneId = `${chapter}:${stage}`;
-  try {
-    const result = await request('story-complete', { chapter, stage });
-    if (typeof result !== 'object' || result === null || !('progress' in result)) {
-      throw new Error('シナリオの進行状況を保存できませんでした。');
-    }
-    const progress = parseProgress(result.progress);
-    writeLocalProgress(progress);
-    return { ...progress, persisted: 'server' };
-  } catch (error) {
-    const progress = readLocalProgress();
-    const next: StageProgress = {
-      ...progress,
-      completedStorySceneIds: progress.completedStorySceneIds.includes(sceneId)
-        ? progress.completedStorySceneIds
-        : [...progress.completedStorySceneIds, sceneId],
-    };
-    writeLocalProgress(next);
-    return {
-      ...next,
-      persisted: 'device',
-      saveError: error instanceof Error ? error.message : 'サーバーに接続できませんでした。',
-    };
-  }
+export function loadStageProgress(): Promise<StageProgress> {
+  const k = key(); return serial(k, async () => { await sync(k); return view(read(k)); });
+}
+export const syncStageProgress = loadStageProgress;
+async function complete(p: Pending): Promise<StageCompletion> {
+  const k = key();
+  return serial(k, async () => {
+    const j = read(k);
+    if (!j.pending.some(item => item.id === p.id)) { j.pending.push(p); save(k, j); }
+    const rewards = await sync(k);
+    const pending = j.pending.some(item => item.id === p.id);
+    return { ...view(j), reward: rewards.get(p.id) ?? 0,
+      persisted: pending ? durable.get(k) === false ? 'memory' : 'device' : 'server',
+      saveError: pending ? (durable.get(k) === false ? '端末にも保存できません。画面を閉じずに再同期してください。' : syncErrors.get(k)) : undefined };
+  });
+}
+export function completeStage(stageId: number): Promise<StageCompletion> {
+  if (!STAGE_PROGRESSION.some(stage => stage.id === stageId)) return Promise.reject(new Error('ステージが不正です。'));
+  return complete({ endpoint: 'complete', body: {stageId}, id: 'stage:' + stageId });
+}
+export function completeStoryScene(chapter: number, stage: number): Promise<StoryCompletion> {
+  if (!Number.isSafeInteger(chapter) || chapter < 1 || !Number.isSafeInteger(stage) || stage < 1) return Promise.reject(new Error('シナリオが不正です。'));
+  return complete({ endpoint: 'story-complete', body: {chapter, stage}, id: 'story:' + chapter + ':' + stage });
 }

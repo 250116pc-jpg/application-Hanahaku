@@ -1,0 +1,39 @@
+{
+  "stages": [
+    {
+      "id": 2,
+      "name": "1-1",
+      "recommendedLevel": 1,
+      "reward": 100,
+      "focus": "移動・防御・スキルの基本"
+    },
+    {
+      "id": 4,
+      "name": "1-2",
+      "recommendedLevel": 2,
+      "reward": 150,
+      "focus": "段差を越えて敵の間合いを読む"
+    },
+    {
+      "id": 6,
+      "name": "1-3",
+      "recommendedLevel": 3,
+      "reward": 220,
+      "focus": "複数の敵に花のスキルを使い分ける"
+    },
+    {
+      "id": 8,
+      "name": "1-4",
+      "recommendedLevel": 4,
+      "reward": 300,
+      "focus": "防御と回復を使って連戦を突破"
+    },
+    {
+      "id": 10,
+      "name": "1-5",
+      "recommendedLevel": 6,
+      "reward": 400,
+      "focus": "育てた花のスキルを組み合わせて最奥へ"
+    }
+  ]
+}

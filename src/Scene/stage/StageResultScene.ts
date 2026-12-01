@@ -1,3 +1,4 @@
+import { keyboardAction } from '../../utils/ui/keyboard-action';
 import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
@@ -33,7 +34,7 @@ interface StageResultData {
   victory: boolean;
   reward: number;
   coins: number;
-  persisted: 'server' | 'device';
+  persisted: 'server' | 'device' | 'memory';
   saveError?: string;
   contractMessage?: string;
   fromContract?: boolean;
@@ -93,7 +94,7 @@ export class StageResultScene extends Phaser.Scene {
       color: '#d8e2ea', fontStyle: 'bold',
     }));
     this.add.text(rewardPanelX - 175, rewardPanelY - 12,
-      data.victory ? `クリア報酬　+${data.reward} コイン` : '今回の報酬はありません',
+      data.victory ? data.persisted !== 'server' ? 'クリア報酬　同期後に確定' : `クリア報酬　+${data.reward} コイン` : '今回の報酬はありません',
       getTextStyle(27, { color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold' }));
     if (data.victory) {
       this.add.text(rewardPanelX - 175, rewardPanelY + 34, `所持コイン　${data.coins}`, getTextStyle(22, {
@@ -102,11 +103,11 @@ export class StageResultScene extends Phaser.Scene {
     }
     this.add.text(rewardPanelX - 175, rewardPanelY + 67,
       data.victory
-        ? data.persisted === 'server' ? '進行状況を保存しました' : 'この端末に進行状況を保存しました'
+        ? data.persisted === 'server' ? '進行状況を保存しました' : data.persisted === 'device' ? '端末に保存済み・報酬は再同期後に確定' : '未保存・画面を閉じずに再同期してください'
         : 'ステージ選択画面から再挑戦できます',
       getTextStyle(15, { color: data.victory ? data.persisted === 'server' ? '#a9e6c1' : '#ffd79a' : '#d9e1e8' }));
 
-    if (data.saveError && data.persisted === 'device') {
+    if (data.saveError && data.persisted !== 'server') {
       this.add.text(rewardPanelX, 418, data.saveError, getTextStyle(13, {
         color: '#f2c6b8', align: 'center', wordWrap: { width: 390 },
       })).setOrigin(0.5);
@@ -178,6 +179,7 @@ export class StageResultScene extends Phaser.Scene {
     button.on('pointerover', () => button.setScale(1.04));
     button.on('pointerout', () => button.setScale(1));
     button.on('pointerup', onClick);
+    keyboardAction(this, button, label, onClick);
     registerButton(this, `StageResultScene.${label}`, [button]);
   }
 }

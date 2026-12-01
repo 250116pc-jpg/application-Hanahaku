@@ -17,8 +17,9 @@ $body = requestBody();
 $stageId = filter_var($body['stageId'] ?? null, FILTER_VALIDATE_INT);
 if (!in_array($stageId, [2, 4, 6, 8, 10], true)) respond(['ok' => false, 'error' => 'このステージのクリア結果は保存できません。'], 422);
 
-const STAGE_CLEAR_REWARD = 100;
 try {
+    $progression = json_decode(file_get_contents(__DIR__ . '/progression.json'), true, 512, JSON_THROW_ON_ERROR);
+    $rewards = array_column($progression['stages'], 'reward', 'id');
     $pdo->beginTransaction();
     $query = $pdo->prepare('SELECT coin, stage_data FROM users WHERE id = ? FOR UPDATE');
     $query->execute([$userId]);
@@ -38,7 +39,7 @@ try {
     $completedStories = isset($stageData['completedStories']) && is_array($stageData['completedStories'])
         ? array_values(array_unique(array_filter($stageData['completedStories'], static fn($id) => is_string($id) && preg_match('/^\d+:\d+$/', $id) === 1)))
         : [];
-    $reward = $alreadyCleared ? 0 : STAGE_CLEAR_REWARD;
+    $reward = $alreadyCleared ? 0 : $rewards[$stageId];
     $coins = (int)$row['coin'] + $reward;
 
     $update = $pdo->prepare('UPDATE users SET coin = ?, stage_data = ? WHERE id = ?');

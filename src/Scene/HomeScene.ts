@@ -77,6 +77,7 @@ export class HomeScene extends Phaser.Scene {
 
     const area = getTownArea(this.registry.get('home-town-area'))
     this.registry.set('home-town-area', area.id)
+    this.registry.set('home-town-map-open', false)
     const positionKey = 'home-town-x-' + area.id
     let mapOpen = false
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 / 250116 中村伊安 ] ===
@@ -443,10 +444,12 @@ export class HomeScene extends Phaser.Scene {
       player.play('home-player-idle', true)
       Object.values(keys ?? {}).forEach(key => key.reset())
       mapOpen = true
+      this.registry.set('home-town-map-open', true)
       this.townPad?.setEnabled(false)
       edgePanel.setVisible(false)
       closeMap = createTownMap(this, area.id, visitMapDestination, () => {
         mapOpen = false
+        this.registry.set('home-town-map-open', false)
         this.townPad?.setEnabled(true)
         closeMap = undefined
         Object.values(keys ?? {}).forEach(key => key.reset())
@@ -464,6 +467,7 @@ export class HomeScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-M', mapKey)
       this.input.keyboard?.off('keydown-ESC', escapeMap)
+      this.registry.set('home-town-map-open', false)
     })
     setupVillageScroll(this, player, () => travelling, area.width, () => mapOpen || entering || this.townPad?.isHeld === true)
     /* === [ 担当 : 250116 中村伊安 ] ===

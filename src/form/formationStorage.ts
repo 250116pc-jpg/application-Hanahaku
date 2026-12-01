@@ -39,10 +39,14 @@ export function loadFormation(ownedFlowerIds?: ReadonlySet<number>): Array<numbe
     const key = getFormationStorageKey();
     if (!key) return normalizeFormation(null);
     const saved = localStorage.getItem(key);
-    if (saved !== null) return normalizeFormation(JSON.parse(saved));
+    if (saved !== null) {
+      const formation = normalizeFormation(JSON.parse(saved)).map(id => ownedFlowerIds && id !== null && !ownedFlowerIds.has(id) ? null : id);
+      if (ownedFlowerIds && !formation.some(id => id !== null)) formation[0] = [...ownedFlowerIds].find(id => availableFlowerIds.has(id)) ?? null;
+      return formation;
+    }
 
     // DBで所持を確認できた場合だけ旧編成を引き継ぐ。旧データの持ち主は断定しない。
-    // 保存済みの空編成も尊重し、アカウントごとの設定を上書きしない。
+    // 空編成は所持確認済みの花で補完する。
     if (!ownedFlowerIds) return normalizeFormation(null);
     const v2 = localStorage.getItem('hanahaku.formation.v2');
     const legacy = v2 ?? localStorage.getItem('hanahaku.formation.v1');
@@ -52,10 +56,13 @@ export function loadFormation(ownedFlowerIds?: ReadonlySet<number>): Array<numbe
       value = value.map(id => typeof id === 'number' ? ids[id] ?? null : null);
     }
     const recovered = normalizeFormation(value).map(id => id !== null && ownedFlowerIds.has(id) ? id : null);
+    if (!recovered.some(id => id !== null)) recovered[0] = [...ownedFlowerIds].find(id => availableFlowerIds.has(id)) ?? null;
     localStorage.setItem(key, JSON.stringify(recovered));
     return recovered;
   } catch {
-    return normalizeFormation(null);
+    const fallback = normalizeFormation(null);
+    if (ownedFlowerIds) fallback[0] = [...ownedFlowerIds].find(id => availableFlowerIds.has(id)) ?? null;
+    return fallback;
   }
 }
 

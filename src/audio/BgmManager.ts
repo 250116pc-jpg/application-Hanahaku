@@ -452,3 +452,10 @@ export function playSe(scene: Phaser.Scene, key: string, volumeScale = 1): void 
     scene.sound.play(key, { volume: stateFor(scene).settings.seVolume * volumeScale })
   }
 }
+
+/** キーボード操作も共通の音量を使い、操作固有の効果音と重ねない。 */
+export function playMenuClickIfSilent(scene: Phaser.Scene): void {
+  queueMicrotask(() => {
+    if (performance.now() - (lastUiSound.get(scene.game) ?? -Infinity) > 50) playSe(scene, CLICK_SE_KEY)
+  })
+}

@@ -1,3 +1,4 @@
+import { keyboardAction } from '../../utils/ui/keyboard-action';
 import { VirtualPad } from './VirtualPad';
 import { ensureGuardButtonTexture } from '../../display/GuardButtonTexture';
 import { loadBattleLayout } from '../../display/BattleButtonEditor';
@@ -19,7 +20,7 @@ import retreatButtonNormal from '../../assets/inventory-fantasy/button-normal.pn
 import retreatButtonHover from '../../assets/inventory-fantasy/button-hover.png';
 import retreatButtonPressed from '../../assets/inventory-fantasy/button-pressed.png';
 import Phaser from 'phaser';
-import { getTextStyle } from '../../utils/ui/index.ts';
+import { FONT_FAMILY, getTextStyle } from '../../utils/ui/index.ts';
 import testData, { getFlowerSkill } from '../test_data.ts';
 import type { CharacterData } from '../test_data.ts';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -392,7 +393,7 @@ export class StageHUD {
       alignItems: 'center',
       justifyContent: 'center',
       background: 'rgba(0, 0, 0, 0.55)',
-      fontFamily: 'Yu Mincho, YuMincho, serif'
+      fontFamily: FONT_FAMILY
     });
 
     /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
@@ -877,7 +878,7 @@ export class StageHUD {
       }));
       const battle = await beginStageSkillStates(stageId, flowers, this.formation);
       if (this.disposed) return;
-      if (stageId === 2 && !isBattlePreview && this.formation.every(id => id === null) && battle.formation.includes(1)) {
+      if (!isBattlePreview && JSON.stringify(this.formation) !== JSON.stringify(battle.formation)) {
         saveFormation(battle.formation);
       }
       this.formation = battle.formation;
@@ -903,6 +904,7 @@ export class StageHUD {
       this.createActionButtons();
       const onKey = (event: KeyboardEvent): void => {
         if (event.repeat || !this.scene.input.enabled) return;
+        if (event.code === 'KeyI') this.openInventory();
         if (event.code === 'KeyZ') this.player?.attack(this.enemies);
         const slot = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(event.code);
         if (slot >= 0) this.useSelectedFlowerSkill(slot);
@@ -920,10 +922,12 @@ export class StageHUD {
       const message = error instanceof Error ? error.message : 'スキルデータを読み込めませんでした。';
       this.skillLoadError = message;
       const errorLabel = this.text(24, 145, `育成データを読み込めません。${message}\nここを押して再試行できます。`, 16, '#ffb4a2');
-      errorLabel.setWordWrapWidth(650).setInteractive({ useHandCursor: true }).once('pointerdown', () => {
+      const retry = () => {
         errorLabel.destroy(); this.skillLoadError = '';
         trackSceneLoading(this.scene, this.initializeFlowerSkills(stageId));
-      });
+      };
+      errorLabel.setWordWrapWidth(650).setInteractive({ useHandCursor: true }).once('pointerdown', retry);
+      keyboardAction(this.scene, errorLabel, '育成データを再読み込み', retry);
       console.error('Flower skill state loading failed:', error);
     }
   }
@@ -984,7 +988,7 @@ export class StageHUD {
   private text(x: number, y: number, value: string, size: number, color: string, fontStyle?: string): Phaser.GameObjects.Text {
     return registerGui(this.scene, this.scene.add.text(x, y, value, getTextStyle(size, {
       color, fontStyle,
-      fontFamily: 'Yu Mincho, YuMincho, serif',
+      fontFamily: FONT_FAMILY,
       padding: { top: 0, bottom: 0, left: 0, right: 0 }
     })).setScrollFactor(0).setDepth(this.depth + 1));
   }

@@ -8,7 +8,7 @@ function ensureStarterFlower(PDO $pdo, int $userId): void
     $query->execute([$userId]);
 }
 
-/** 1−1の空編成を初期化。すでに選んだ編成はそのまま使う。 */
+/** 空編成を初期化。すでに選んだ編成はそのまま使う。 */
 function openingBattleFormation(array $formation): array
 {
     if (array_filter($formation, static fn($id) => $id !== null) !== []) return $formation;

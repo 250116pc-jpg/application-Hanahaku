@@ -1,3 +1,4 @@
+import { keyboardAction } from '../utils/ui/keyboard-action';
 import { createFittedContainer, createImageButton } from '../utils/ui';
 import { enableSceneUiLayout, syncGuiMask } from '../utils/ui/layout';
 /* ==================================
@@ -279,6 +280,7 @@ export class FormScene extends Phaser.Scene {
     const dimensions = getMenuButtonDimensions(w, h, h <= 43 ? 44 : 64);
     w = dimensions.width;
     h = dimensions.height;
+    const layer = this.content;
     const button = createImageButton(this, {
       parent: this.content, x, y, width: w, height: h,
       texture: compact ? 'form-square' : selected ? 'form-amber' : 'form-wood', frame: 'ui',
@@ -286,7 +288,7 @@ export class FormScene extends Phaser.Scene {
       textStyle: { fontFamily: FONT, fontSize: (compact ? 22 : 17) * (w >= 100 ? dimensions.fontScale : 1), fontStyle: 'normal',
         color: enabled ? '#fff5df' : '#66523b', resolution: 2, padding: { top: 2, bottom: 2 } },
       enabled, disabledAlpha: .45, hoverAlpha: .82,
-      canActivate: () => this.dragDistance <= 6, onClick: action,
+      canActivate: () => this.dragDistance <= 6 && (!this.overlay || this.overlay === layer), onClick: action,
     });
     smoothText(button.label);
   }
@@ -313,7 +315,7 @@ export class FormScene extends Phaser.Scene {
     if (selected) frame.setTint(0xffefce)
     this.content.add(frame)
     if (selected) this.content.add(this.add.graphics().lineStyle(2, 0xd79a25).strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 5))
-    const hit = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }); this.content.add(hit); if (flower) hit.setData('formationFlower', flower.id); hit.on('pointerup', () => { if (this.dragDistance <= 6) action() })
+    const hit = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }); this.content.add(hit); if (flower) hit.setData('formationFlower', flower.id); hit.on('pointerup', () => { if (this.dragDistance <= 6) action() }); if (flower) keyboardAction(this, hit, flower.name, action, () => !this.menu && !this.confirmation)
     if (!flower) { this.label(x + w / 2, y + h / 2, '＋\n空き枠', 20, '#8a795a').setOrigin(.5).setAlign('center'); return }
     const large = h > 130
     this.label(x + 9, y + 4, `戦力 ${this.manager.getPower(flower).toLocaleString()}`, 12)

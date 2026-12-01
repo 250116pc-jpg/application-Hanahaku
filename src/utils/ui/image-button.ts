@@ -1,3 +1,4 @@
+import { keyboardAction } from './keyboard-action';
 import Phaser from 'phaser';
 import { registerButton } from './layout';
 import { FONT_FAMILY } from './styles';
@@ -61,6 +62,7 @@ export function createImageButton(scene: Phaser.Scene, options: ImageButtonOptio
   });
   if (hit === parent) registerButton(scene, options.layoutId, [parent]);
   else registerButton(scene, options.layoutId, [image, label, hit], { x, y });
+  if (options.onClick) keyboardAction(scene, hit, options.label, options.onClick, () => options.enabled !== false && (options.canActivate?.() ?? true));
   image.setData('label', label);
   return { image, label, hit };
 }

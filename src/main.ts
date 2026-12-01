@@ -1,3 +1,4 @@
+import { installAdventureStatus } from './utils/ui/adventure-guide';
 import { installLandscapeGuide } from './display/LandscapeGuide';
 /* ==================================
  * 期末テスト提出プログラム
@@ -94,6 +95,7 @@ async function startGame(): Promise<void> {
   document.documentElement.dataset.menuButtonSize = loadDisplaySettings().menuButtonSize;
   const game = new Phaser.Game(config);
   installLandscapeGuide(game);
+  installAdventureStatus(game);
   /* === [ 担当 : 250056 斎藤永聖 ] ===
    * 処理内容 : キーボード開閉・画面回転後の実表示位置でタッチ座標を補正し、終了時に監視を解除する
    * ================================== */

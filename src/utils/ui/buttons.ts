@@ -1,3 +1,4 @@
+import { keyboardAction } from './keyboard-action';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250056
@@ -47,6 +48,7 @@ export const createTextButton = (
   });
 
   registerButton(scene, options.layoutId ?? `${scene.sys.settings.key}.${label}`, [button]);
+  keyboardAction(scene, button, label, onClick);
   return button;
 };
 
@@ -100,5 +102,6 @@ export const createTextImageButton = (
   container.on('pointerdown', onClick);
 
   registerButton(scene, layoutId ?? `${scene.sys.settings.key}.${label}`, [container]);
+  keyboardAction(scene, container, label, onClick);
   return container;
 };

@@ -66,22 +66,27 @@ async function postSkillRequest(
   endpoint: 'begin',
   body: Record<string, unknown> = {}
 ): Promise<unknown> {
-  const response = await fetch(`${getPhpBaseUrl()}/skill/${endpoint}.php`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    cache: 'no-store'
-  });
-  const result: unknown = await response.json();
-  if (!response.ok || typeof result !== 'object' || result === null || !('ok' in result) || result.ok !== true) {
-    const error = typeof result === 'object' && result !== null && 'error' in result &&
-      typeof result.error === 'string'
-      ? result.error
-      : 'スキルサーバーに接続できません。';
-    throw new Error(error);
-  }
-  return result;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`${getPhpBaseUrl()}/skill/${endpoint}.php`, {
+      signal: controller.signal,
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store'
+    });
+    const result: unknown = await response.json();
+    if (!response.ok || typeof result !== 'object' || result === null || !('ok' in result) || result.ok !== true) {
+      const error = typeof result === 'object' && result !== null && 'error' in result &&
+        typeof result.error === 'string'
+        ? result.error
+        : 'スキルサーバーに接続できません。';
+      throw new Error(error);
+    }
+    return result;
+  } finally { window.clearTimeout(timer); }
 }
 
 function parseSkill(value: unknown): ServerFlowerSkill {
