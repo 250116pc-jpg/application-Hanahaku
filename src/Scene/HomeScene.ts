@@ -1,3 +1,4 @@
+import { homeAdventureObjective } from '../utils/ui/adventure-guide'
 import { VirtualPad } from './stage/VirtualPad'
 import { registerGui } from '../utils/ui/layout'
 import { TOWN_ZOOM } from './HomeScene/townScale'
@@ -112,15 +113,21 @@ export class HomeScene extends Phaser.Scene {
     const ui = this.add.container(0, 0).setScrollFactor(0).setDepth(40)
 
     // 町での次の行き先を常に示す。街マップを開いている間は隠す。
-    const goalPanel = this.add.container(24 * scaleX, 20 * scaleY).setScrollFactor(0).setDepth(45)
-    const goalBg = this.add.rectangle(0, 0, 400, 72, 0x14253a, .92).setOrigin(0).setStrokeStyle(2, 0xd8b878)
+    const goalPanel = this.add.container(24 * scaleX, 20 * scaleY).setName('home-objective').setScrollFactor(0).setDepth(45)
+    const goalBg = this.add.rectangle(0, 0, 400, 110, 0x14253a, .98).setOrigin(0).setStrokeStyle(2, 0xd8b878)
     const goalTitle = this.add.text(16, 8, '次の目標', { fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '16px', color: '#f4d595', fontStyle: 'bold' })
-    const goalText = this.add.text(16, 33, area.id === 'gate' ? '右の門から冒険へ進もう' : '街マップから「旅立ちの城門」へ行こう', {
+    const goalText = this.add.text(16, 33, homeAdventureObjective(area.id), {
       fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '18px', color: '#fff8e8', fontStyle: 'bold', wordWrap: { width: 368 },
     })
     goalPanel.add([goalBg, goalTitle, goalText])
     goalPanel.setScale(Math.min(scaleX, scaleY))
     registerGui(this, goalPanel)
+    const updateGoal = (): void => {
+      const text = homeAdventureObjective(area.id)
+      if (goalText.text !== text) goalText.setText(text)
+    }
+    this.events.on(Phaser.Scenes.Events.UPDATE, updateGoal)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, updateGoal))
 
     // 2. 左側の主人公。速度と繰り返し回数はhomeAnimationData.tsで設定する。
     /* === [ 担当 : 250082 武田優人 ] ===
