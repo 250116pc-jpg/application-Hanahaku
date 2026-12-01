@@ -113,9 +113,9 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   registerGui(scene, hud)
   hud.add(scene.add.text(32, 28, area.name, { ...textStyle, fontSize: '26px' }))
   hud.add(scene.add.text(34, 66, area.description, { fontFamily: 'sans-serif', fontSize: '17px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }))
-  const status = scene.add.text(640, 668, '左右にスワイプで村を見渡す · 建物をタッチして移動', {
+  const status = scene.add.text(640, 668, '', {
     fontFamily: 'sans-serif', fontSize: '17px', color: '#f6e8c6',
-  }).setOrigin(.5)
+  }).setOrigin(.5).setVisible(false)
   hud.add(status)
   return status
 }

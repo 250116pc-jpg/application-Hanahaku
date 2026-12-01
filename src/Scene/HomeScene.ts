@@ -239,7 +239,6 @@ export class HomeScene extends Phaser.Scene {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 移動先と到着先の施設を保持し、目的地の表示を解除できるようにする
      * ================================== */
-    const help = '左下のパッド / ← →・A Dで移動 · 施設や道をタップ · Mで街マップ'
     let padAxis = 0
     let targetX: number | null = null
     let destination: VillageStop | null = null
@@ -262,7 +261,7 @@ export class HomeScene extends Phaser.Scene {
       destination = stop
       travelling = true
       resetIdleTime()
-      status.setText(stop ? stop.label + 'へ移動中…（パッド・方向キーで中断）' : help)
+      status.setText(stop ? stop.label + 'へ移動中…（パッド・方向キーで中断）' : '')
       marker = this.add.ellipse(targetX, 572 * scaleY, 28 * scaleX, 8 * scaleY, 0xffdf81, .65).setDepth(9)
     }
     const status = createVillage(this, area, (stop: VillageStop) => {
@@ -272,13 +271,13 @@ export class HomeScene extends Phaser.Scene {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 方向キー・地面タッチによる自由移動を受け付ける
      * ================================== */
-    status.setText(help).setFontSize(18)
+    status.setText('').setVisible(false)
     this.townPad = new VirtualPad(this, {
       setMoveDirection: (direction: number): void => {
         padAxis = direction
         if (direction) {
           clearTarget()
-          status.setText(help)
+          status.setText('')
           resetIdleTime()
         }
       },
@@ -309,7 +308,7 @@ export class HomeScene extends Phaser.Scene {
       const oldX = player.x
       if (direction) {
         clearTarget()
-        status.setText(help)
+        status.setText('')
         player.x = clampX(player.x + direction * step)
       } else if (targetX !== null) {
         const distance = targetX - player.x
@@ -454,7 +453,7 @@ export class HomeScene extends Phaser.Scene {
         closeMap = undefined
         Object.values(keys ?? {}).forEach(key => key.reset())
         resetIdleTime()
-        status.setText(help)
+        status.setText('')
       })
     }
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
