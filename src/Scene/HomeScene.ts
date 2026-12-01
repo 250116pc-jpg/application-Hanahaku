@@ -114,7 +114,7 @@ export class HomeScene extends Phaser.Scene {
 
     // 町での次の行き先を常に示す。街マップを開いている間は隠す。
     const goalPanel = this.add.container(24 * scaleX, 20 * scaleY).setName('home-objective').setScrollFactor(0).setDepth(45)
-    const goalBg = this.add.rectangle(0, 0, 400, 110, 0x14253a, .98).setOrigin(0).setStrokeStyle(2, 0xd8b878)
+    const goalBg = this.add.rectangle(0, 0, 400, 72, 0x14253a, .98).setOrigin(0).setStrokeStyle(2, 0xd8b878)
     const goalTitle = this.add.text(16, 8, '次の目標', { fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '16px', color: '#f4d595', fontStyle: 'bold' })
     const goalText = this.add.text(16, 33, homeAdventureObjective(area.id), {
       fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '18px', color: '#fff8e8', fontStyle: 'bold', wordWrap: { width: 368 },
@@ -125,7 +125,9 @@ export class HomeScene extends Phaser.Scene {
     const updateGoal = (): void => {
       const text = homeAdventureObjective(area.id)
       if (goalText.text !== text) goalText.setText(text)
+      goalBg.setSize(400, Math.ceil(goalText.y + goalText.height + 12))
     }
+    updateGoal()
     this.events.on(Phaser.Scenes.Events.UPDATE, updateGoal)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, updateGoal))
 
