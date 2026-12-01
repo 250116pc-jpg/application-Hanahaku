@@ -3,7 +3,7 @@
  * 学籍番号：250056、250116
  * 氏名：斎藤永聖、中村伊安
  * ================================== */
-import { getPhpBaseUrl } from '../../auth/PhpBaseUrl';
+import { requestPhpJson } from '../../auth/PhpApi';
 import rawCatalog from '../../../php/shop/items.json?raw'
 import type { ShopItem } from './types'
 import type { ItemCategory } from '../inventory/InventoryData'
@@ -49,9 +49,8 @@ export async function requestShop(action: 'state' | 'buy' | 'consume' | 'contrac
  /* === [ 担当 : 250056 斎藤永聖 ] ===
   * 処理内容 : 所持品取得・購入・消費のAPIを呼ぶ
   * ================================== */
- const base=getPhpBaseUrl()
- const response=await fetch(`${base}/shop/state.php`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,itemId,quantity,flowerId})})
- const result=await response.json()
- if(!response.ok || !result.ok) throw new Error(result.error ?? '所持品を読み込めませんでした。')
- return result as ShopState
+ return requestPhpJson<ShopState & { ok: true }>('shop/state.php', {
+  body: { action, itemId, quantity, flowerId },
+  defaultError: '所持品を読み込めませんでした。',
+ })
 }

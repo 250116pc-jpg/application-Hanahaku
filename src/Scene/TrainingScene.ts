@@ -22,7 +22,8 @@ import skillDefinitions from '../../php/skill/skills.json';
 import { getMenuButtonDimensions } from '../display/MenuButtonLayout';
 import { requestShop, shopCatalog } from './shop/ShopApi';
 import { getShopItemImageUrl } from './shop/assets';
-import { getPhpBaseUrl } from '../auth/PhpBaseUrl';
+import { requestOwnedFlowers } from '../flower/OwnedFlowersApi';
+import { requestPhpJson } from '../auth/PhpApi';
 import { playSe } from '../audio/BgmManager';
 import trainingScrollPreview from '../assets/audio/training-scroll-preview.mp3';
 import trainingLevelPreview from '../assets/audio/training-level-preview.mp3';
@@ -874,49 +875,17 @@ export class TrainingScene extends Phaser.Scene {
 
     // 8秒経過、または画面終了時に通信を中止
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 8000);
     const abort = (): void => controller.abort();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, abort);
     try {
-      // ログインCookieを使ってPHPから所持花を取得
-      const response = await fetch(`${getPhpBaseUrl()}/flower/owned.php`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-        cache: 'no-store',
-        signal: controller.signal
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true)
-        throw new Error(result?.error ?? '契約済みの花を読み込めませんでした。');
-      if (!Array.isArray(result.flowers)) {
-        throw new Error('契約済みの花のデータが正しくありません。');
-      }
+      const result = await requestOwnedFlowers(controller.signal);
 
       // 花IDごとに育成情報を管理
       const progress = new Map<
         number,
         { level: number; exp: string; skillLevel: number; skillExp: string }
       >();
-      // 取得した花の育成データが正しいか確認
       for (const row of result.flowers) {
-        if (
-          !row ||
-          !Number.isSafeInteger(row.flowerId) ||
-          row.flowerId < 1 ||
-          progress.has(row.flowerId) ||
-          !Number.isSafeInteger(row.level) ||
-          row.level < 1 ||
-          !Number.isSafeInteger(row.skillLevel) ||
-          row.skillLevel < 1 ||
-          typeof row.skillExp !== 'string' ||
-          !/^[0-9]+$/.test(row.skillExp) ||
-          typeof row.exp !== 'string' ||
-          !/^[0-9]+$/.test(row.exp)
-        ) {
-          throw new Error('花の育成データが正しくありません。');
-        }
         progress.set(row.flowerId, {
           level: row.level,
           exp: row.exp,
@@ -967,8 +936,6 @@ export class TrainingScene extends Phaser.Scene {
           ? error.message
           : '通信に時間がかかっています。再度お試しください。';
     } finally {
-      // 通信終了後にタイマーとイベントを解除
-      window.clearTimeout(timer);
       this.events.off(Phaser.Scenes.Events.SHUTDOWN, abort);
     }
     if (!silent && requestId === this.flowersRequestId && this.sys.isActive()) this.render();
@@ -1000,19 +967,20 @@ export class TrainingScene extends Phaser.Scene {
     this.upgradeStatusText?.setText('強化しています…');
 
     // PHPに強化内容を送信し、10秒でタイムアウトするよう設定
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetch(`${getPhpBaseUrl()}/flower/upgrade.php`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal
+      const result = await requestPhpJson<{
+        ok: true;
+        flowerId: number;
+        level: number;
+        exp: string;
+        skillLevel: number;
+        skillExp: string;
+        items: Record<string, number>;
+      }>('flower/upgrade.php', {
+        body,
+        timeoutMs: 10000,
+        defaultError: '強化を完了できませんでした。',
       });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true)
-        throw new Error(result?.error ?? '強化を完了できませんでした。');
       if (startedSceneVersion !== this.sceneVersion || !this.sys.isActive()) return;
 
       // PHPから返ってきた強化結果が正しいか確認
@@ -1087,8 +1055,7 @@ export class TrainingScene extends Phaser.Scene {
       // 保存結果が不明な場合もあるため、花と素材の最新情報を読み直す
       await Promise.all([this.loadOwnedFlowers(true), this.loadInventory(true)]);
     } finally {
-      // 通信終了後にタイマーを解除し、操作と画面表示を元に戻す
-      window.clearTimeout(timer);
+      // 操作と画面表示を元に戻す
       if (startedSceneVersion === this.sceneVersion && this.sys.isActive()) {
         this.selectedMaterials = {};
         this.chooseTarget(this.targetLevel, false);

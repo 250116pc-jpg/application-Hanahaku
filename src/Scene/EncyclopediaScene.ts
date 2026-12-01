@@ -7,7 +7,7 @@ import { deferSceneLoading, waitForSceneReveal, returnWithLoading } from '../uti
 import trainingButton from '../assets/ui/training_button_wood.png'
 import pageTurnSound from '../assets/audio/encyclopedia/page-turn-firefly.wav'
 import { playSe } from '../audio/BgmManager'
-import { getPhpBaseUrl } from '../auth/PhpBaseUrl'
+import { requestOwnedFlowers } from '../flower/OwnedFlowersApi'
 import { mountEncyclopediaBook } from '../display/EncyclopediaBook'
 import questionSpring from '../assets/images/encyclopedia/unknown-spring.png'
 import questionSummer from '../assets/images/encyclopedia/unknown-summer.png'
@@ -123,12 +123,7 @@ export class EncyclopediaScene extends Phaser.Scene {
   if (this.testMode) { this.list(); return }
   this.frame('花契情報を読み込み中…')
   try {
-   const response = await fetch(`${getPhpBaseUrl()}/flower/owned.php`, {
-    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}',
-   })
-   const result = await response.json()
-   if (!response.ok || !result.ok || !Array.isArray(result.flowerIds) ||
-       !result.flowerIds.every((id: unknown) => Number.isInteger(id) && Number(id) > 0)) throw new Error()
+   const result = await requestOwnedFlowers()
    if (token !== this.loadToken || !this.sys.isActive()) return
    this.owned = new Set<number>(result.flowerIds)
    const flower = prototypeFlowers.find(item => item.id === this.trainingFlowerId && this.owned.has(item.id))

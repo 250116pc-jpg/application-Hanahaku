@@ -15,7 +15,7 @@ import { loadFormation, saveFormation } from './formationStorage'
 import { parseOwnedProgress, visibleFormationFlowers, type OwnedFormationFlower, type FormationSort } from './FormationData'
 import { SCENE_KEYS } from '../Scene/sceneKeys'
 import { navigateToTownMap } from '../Scene/HomeScene/townMapNavigation'
-import { getPhpBaseUrl } from '../auth/PhpBaseUrl'
+import { requestOwnedFlowers } from '../flower/OwnedFlowersApi'
 import { flowerStats, MAX_FLOWER_LEVEL } from '../Scene/training/trainingRules'
 import { applySmoothDisplay, smoothText, BACK_BUTTON_POSITION } from '../utils/ui'
 import background from '../assets/ui/training_background.png'
@@ -223,14 +223,9 @@ export class FormScene extends Phaser.Scene {
     this.loading = true; this.loadError = ''; this.menu = null; this.refresh()
     const controller = new AbortController()
     const abort = () => controller.abort()
-    const timer = window.setTimeout(abort, 8000)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, abort)
     try {
-      const response = await fetch(`${getPhpBaseUrl()}/flower/owned.php`, {
-        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store', signal: controller.signal,
-      })
-      const result = await response.json()
-      if (!response.ok || result?.ok !== true) throw new Error(result?.error ?? '契約済みの花を読み込めません。')
+      const result = await requestOwnedFlowers(controller.signal)
       const progress = parseOwnedProgress(result.flowers)
       if (request !== this.request || !this.sys.isActive()) return
       this.flowers = progress.flatMap(saved => {
@@ -252,7 +247,7 @@ export class FormScene extends Phaser.Scene {
       this.loadError = error instanceof Error ? error.message : '所持花を読み込めません。'
       this.status = '接続・ログイン状態を確認して再読み込みしてください。'
     } finally {
-      clearTimeout(timer); this.events.off(Phaser.Scenes.Events.SHUTDOWN, abort)
+      this.events.off(Phaser.Scenes.Events.SHUTDOWN, abort)
       if (request === this.request && this.sys.isActive()) { this.loading = false; this.refresh() }
     }
   }

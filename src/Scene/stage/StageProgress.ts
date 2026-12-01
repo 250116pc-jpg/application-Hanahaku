@@ -1,4 +1,4 @@
-import { getPhpBaseUrl } from '../../auth/PhpBaseUrl';
+import { requestPhpJson } from '../../auth/PhpApi';
 import progression from '../../../php/stage/progression.json';
 export interface StageProgress { completedStageIds: number[]; completedStorySceneIds: string[]; coins: number }
 export interface StoryCompletion extends StageProgress { persisted: 'server' | 'device' | 'memory'; saveError?: string }
@@ -65,14 +65,12 @@ function serial<T>(k: string, task: () => Promise<T>): Promise<T> {
 }
 async function request(k: string, endpoint: string, body: Record<string, number> = {}): Promise<{ progress: StageProgress; reward: number }> {
   if (key() !== k) throw new Error('アカウントが切り替わりました。');
-  const controller = new AbortController(), timer = window.setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(getPhpBaseUrl() + '/stage/' + endpoint + '.php', { method: 'POST', credentials: 'include', cache: 'no-store', signal: controller.signal, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
-    const result = await response.json();
-    if (key() !== k) throw new Error('アカウントが切り替わりました。');
-    if (!response.ok || result?.ok !== true) throw new Error(result?.error ?? '通信に失敗しました。再同期できます。');
-    return { progress: parse(result.progress), reward: Number.isFinite(result.reward) ? result.reward : 0 };
-  } finally { window.clearTimeout(timer); }
+  const result = await requestPhpJson<{ ok: true; progress: unknown; reward: unknown }>(
+    `stage/${endpoint}.php`,
+    { body, defaultError: '通信に失敗しました。再同期できます。' }
+  );
+  if (key() !== k) throw new Error('アカウントが切り替わりました。');
+  return { progress: parse(result.progress), reward: Number.isFinite(result.reward) ? Number(result.reward) : 0 };
 }
 async function sync(k: string): Promise<Map<string, number>> {
   const rewards = new Map<string, number>();

@@ -4,7 +4,7 @@
  * 氏名：武田優人、中村伊安
  * ================================== */
 import { isBattlePreview, isTutorialPreview } from '../../debug';
-import { getPhpBaseUrl } from '../../auth/PhpBaseUrl';
+import { requestPhpJson } from '../../auth/PhpApi';
 import type { FlowerSkillType } from '../test_data.ts';
 
 /* === [ 担当 : 250116 中村伊安 ] ===
@@ -66,27 +66,10 @@ async function postSkillRequest(
   endpoint: 'begin',
   body: Record<string, unknown> = {}
 ): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(`${getPhpBaseUrl()}/skill/${endpoint}.php`, {
-      signal: controller.signal,
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      cache: 'no-store'
-    });
-    const result: unknown = await response.json();
-    if (!response.ok || typeof result !== 'object' || result === null || !('ok' in result) || result.ok !== true) {
-      const error = typeof result === 'object' && result !== null && 'error' in result &&
-        typeof result.error === 'string'
-        ? result.error
-        : 'スキルサーバーに接続できません。';
-      throw new Error(error);
-    }
-    return result;
-  } finally { window.clearTimeout(timer); }
+  return requestPhpJson<{ ok: true } & Record<string, unknown>>(`skill/${endpoint}.php`, {
+    body,
+    defaultError: 'スキルサーバーに接続できません。',
+  });
 }
 
 function parseSkill(value: unknown): ServerFlowerSkill {

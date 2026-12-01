@@ -12,7 +12,7 @@ import Phaser from 'phaser';
 
 import testData from './test_data';
 import { loadFormation } from '../form/formationStorage';
-import { getPhpBaseUrl } from '../auth/PhpBaseUrl';
+import { requestOwnedFlowers } from '../flower/OwnedFlowersApi';
 import { AREA_STAGE_LAYOUTS, type StagePosition } from './stageSelectData';
 import { STAGE_PROGRESSION, getCachedStageProgress, loadStageProgress, type StageProgress } from './stage/StageProgress';
 /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
@@ -401,25 +401,16 @@ export class SelectStageScene extends Phaser.Scene {
 
     const request = new AbortController();
     const abort = () => request.abort();
-    const timeout = window.setTimeout(abort, 8000);
     preview.once(Phaser.GameObjects.Events.DESTROY, abort);
     void (async () => {
       try {
-        const response = await fetch(`${getPhpBaseUrl()}/flower/owned.php`, {
-          method: 'POST', credentials: 'include', cache: 'no-store',
-          headers: { 'Content-Type': 'application/json' }, body: '{}', signal: request.signal,
-        });
-        const result = await response.json();
-        if (!response.ok || result?.ok !== true || !Array.isArray(result.flowerIds)) {
-          throw new Error('Could not load owned flowers');
-        }
+        const result = await requestOwnedFlowers(request.signal);
         if (!preview.scene) return;
         status.destroy();
         renderSlots(new Set<number>(result.flowerIds));
       } catch {
         if (status.scene) status.setText('所持花を確認できませんでした。開き直してください。');
       } finally {
-        window.clearTimeout(timeout);
         preview.off(Phaser.GameObjects.Events.DESTROY, abort);
       }
     })();

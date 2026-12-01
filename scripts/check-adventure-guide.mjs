@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from 'vite';
@@ -80,8 +80,6 @@ try {
   await check('document.querySelector(".adventure-dialog").open','objective opens details');
   await call('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true});await delay(250);
   await check('(()=>{const d=document.querySelector(".adventure-dialog"),r=d.getBoundingClientRect();return r.width<=innerWidth && r.height<=innerHeight && d.scrollWidth<=d.clientWidth+2})()','mobile guide stays inside viewport');
-  mkdirSync(new URL('../review-assets/',import.meta.url),{recursive:true});
-  const shot=await call('Page.captureScreenshot',{format:'png'});writeFileSync(new URL('../review-assets/adventure-guide-mobile.png',import.meta.url),Buffer.from(shot.data,'base64'));
   await press('Escape','Escape',27);
   await call('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});await delay(200);
   await check('[...document.querySelectorAll(".keyboard-game-button")].some(b=>!b.hidden && b.textContent==="街マップ")','town map has keyboard action');
@@ -96,7 +94,6 @@ try {
   await evaluate('window.select=window.__battlePreviewGame.scene.getScene("SelectStageScene");select.stageProgress={completedStageIds:[2,4,6,8,10],completedStorySceneIds:["1:1","1:3","1:5","1:7","1:9","1:11"],coins:1170};select.openStageInfo(select,select.stages.find(s=>s.id===10));true');
   await delay(250);
   await check('[...document.querySelectorAll(".keyboard-game-button")].some(b=>!b.hidden && b.textContent==="ステージ詳細を閉じる")','stage detail can close by keyboard');
-  const detail=await call('Page.captureScreenshot',{format:'png'});writeFileSync(new URL('../review-assets/stage-progression.png',import.meta.url),Buffer.from(detail.data,'base64'));
   if(errors.length)throw new Error(errors.join('\n'));
   console.log('PASS adventure guide browser checks');
 } catch (error) {
