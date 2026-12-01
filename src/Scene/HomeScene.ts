@@ -485,7 +485,12 @@ export class HomeScene extends Phaser.Scene {
     ui.add(createButton(this, 990 * scaleX, 65 * scaleY, 175, '街マップ', toggleMap,
       { key: 'button1', width: 175, height: 64 }))
     ui.add(createButton(this, 1180 * scaleX, 65 * scaleY, 140, '設定', () => {
-      if (!mapOpen && !entering) this.navigate('SettingsScene')
+      if (mapOpen || entering || this.scene.isActive('SettingsScene')) return
+      blur()
+      this.input.keyboard?.resetKeys()
+      this.scene.launch('SettingsScene', { returnScene: 'HomeScene', resumeOnClose: true })
+      this.scene.bringToTop('SettingsScene')
+      this.scene.pause()
     }, { key: 'button1', width: 140, height: 64 }))
     ui.list.forEach(child => (child as Phaser.GameObjects.Container).setScrollFactor(0))
     if (this.registry.get('home-open-town-map') === true) {
