@@ -7,7 +7,6 @@ import { registerGui, registerButton } from '../utils/ui/layout';
 import { transitionWithLoading, openSceneWithLoading } from '../utils/ui/scene-loading';
 import Phaser from 'phaser';
 import { restoreSession } from '../auth/Session';
-import { loadDisplaySettings } from '../display/DisplaySettings';
 import { shouldSkipLogin } from '../debug';
 import titleBackground from '../assets/images/background/title_background.png';
 import titleLogo from '../assets/images/background/title_logo.png';
@@ -52,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
     const height = this.scale.height;
 
     const bg = this.add.image(width / 2, height / 2, 'title_bg');
-    bg.setDisplaySize(width, height);
+    bg.setScale(Math.max(width / bg.width, height / bg.height));
 
     // 背景の上、ロゴとボタンの後ろに花びらを描画する。
     /* === [ 担当 : 250056 斎藤永聖 ] ===
@@ -124,11 +123,10 @@ export class TitleScene extends Phaser.Scene {
     const start = async (): Promise<void> => {
       if (starting || !this.input.enabled) return;
       starting = true;
-      // 保存済みのボーダーレス設定は開始操作でだけ復元する。
-      // ユーザー操作が有効な間に要求するため、セッション確認のawaitより先に実行する。
-      if (loadDisplaySettings().borderless && !this.scale.isFullscreen && this.scale.fullscreen.available) {
-        this.scale.startFullscreen();
-      }
+      // Browsers only grant fullscreen in response to the start gesture.
+      const fullscreen = document.fullscreenEnabled && !document.fullscreenElement
+        ? document.documentElement.requestFullscreen().catch(() => undefined)
+        : Promise.resolve();
       prompt.disableInteractive();
       this.input.enabled = false;
       breathing.stop();
@@ -138,7 +136,15 @@ export class TitleScene extends Phaser.Scene {
         try { loggedIn = await restoreSession(); }
         catch { /* 接続できない場合も手動のログイン画面へ進める。 */ }
       }
+      await fullscreen;
       if (!active) return;
+      if (document.fullscreenElement) {
+        const viewport = this.game.canvas.parentElement!.getBoundingClientRect();
+        const factor = Math.min(viewport.width / 1280, viewport.height / 720);
+        if (factor > 0) {
+          this.scale.setGameSize(Math.round(viewport.width / factor), Math.round(viewport.height / factor));
+        }
+      }
 
       label.setAlpha(1).clearTint();
       startBgm(this);

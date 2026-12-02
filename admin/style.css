@@ -26,7 +26,7 @@ select {
 }
 
 .admin-page {
-  width: min(1320px, calc(100% - 40px));
+  width: 100%;
   margin: 0 auto;
   padding: 32px 0 48px;
 }
@@ -566,3 +566,79 @@ tbody tr:last-child td {
     width: 100%;
   }
 }
+
+.town-editor-fields { border: 0; padding: 0; margin: 16px 0; min-width: 0; }
+.town-editor-fields details { border: 1px solid #d8e0dc; border-radius: 8px; padding: 14px; margin: 10px 0; }
+.town-editor-fields summary { cursor: pointer; font-weight: bold; margin-bottom: 10px; }
+.town-editor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 16px; }
+.town-editor-fields textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 12px; border: 1px solid #b6c3bb; border-radius: 6px; resize: vertical; }
+.town-sprite-preview { max-width: 100%; border-radius: 6px; }
+.town-portrait-preview { max-height: 170px; max-width: 100%; object-fit: contain; }
+#town-editor form > button { margin: 8px 10px 0 0; }
+/* Group tasks instead of making every editor a single long page. */
+[hidden] { display: none !important; }
+.admin-navigation,.town-tabs,.town-record-list { display:flex;gap:8px;flex-wrap:wrap; }
+.admin-navigation { margin: 0 0 20px; padding: 7px; border: 1px solid #d1ddd5; border-radius: 12px; background:#f7faf8; }
+.admin-navigation button,.town-tabs button,.town-record-list button,.town-message-list button { border:0; border-radius:8px; padding:12px 20px; background:transparent; color:#51645c; font:inherit; font-weight:700; cursor:pointer; text-align:left; }
+.admin-navigation button[aria-pressed=true],.town-tabs button[aria-pressed=true] { background:#2d5344; color:white; }
+.admin-navigation button:hover,.town-record-list button:hover,.town-message-list button:hover { background:#e5eee7; color:#234435; }
+.town-tabs { padding-bottom:16px; margin-bottom:20px; border-bottom:1px solid #dbe4dd; }
+.town-tabs button { padding:10px 20px; }
+.town-record-list { margin-bottom:12px; }
+.town-record-list button { border:1px solid #d3dfd5; background:#f6f8f4; }
+.town-record-list button[aria-pressed=true],.town-message-list button[aria-pressed=true] { background:#e5eee7; color:#234435; box-shadow:inset 3px 0 #387256; }
+.town-npc-card { display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:32px;align-items:start; }
+.town-npc-card .town-editor-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.town-previews { border-radius:12px; background:#f0f4ef; padding:16px; text-align:center; }
+.town-previews h3 { font-size:13px;color:#617269;margin:0 0 10px; }
+.town-previews h3:not(:first-child) { margin-top:16px; }
+.town-portrait-preview { max-height:140px; }
+.town-message-layout { display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px; }
+.town-message-list { display:flex;flex-direction:column;gap:4px;max-height:500px;overflow:auto;padding-right:8px; }
+.town-message-list button { padding:11px 12px;font-size:14px; }
+.town-message-layout textarea { line-height:1.9; background:#fff; }
+.town-message-layout h3 { margin:16px 0; }
+.town-help { font-size:13px;color:#566a60; }
+.town-help p { line-height:1.9; }
+.town-savebar { position:sticky;bottom:12px;z-index:10;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid #cad8cd;border-radius:12px;background:#fffef9;box-shadow:0 4px 20px #173c251a; }
+.town-savebar .status { flex:1;margin:0;font-size:13px; }
+.town-savebar button { white-space:nowrap; }
+.town-editor-fields > div > p { color:#617269;font-size:13px; }
+.admin-view > .panel { margin-bottom:20px; }
+@media(max-width:850px) {
+ .town-npc-card { grid-template-columns:minmax(0,1fr) 200px;gap:16px; }
+ .town-npc-card .town-editor-grid { grid-template-columns:1fr; }
+ .town-message-layout { grid-template-columns:180px minmax(0,1fr);gap:16px; }
+ .town-savebar { flex-wrap:wrap;bottom:0; }
+ .town-savebar .status { flex-basis:100%; }
+}
+@media(max-width:560px) {
+ .admin-navigation button { flex:1 1 40%;padding:10px; }
+ .town-tabs button { flex:1;padding:10px 8px;text-align:center;font-size:14px; }
+ .town-npc-card,.town-message-layout { grid-template-columns:1fr; }
+ .town-previews { display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap;gap:10px; }
+ .town-previews h3 { width:100%; }
+ .town-message-list { display:grid;grid-template-columns:1fr 1fr;max-height:175px;border-bottom:1px solid #d3dfd5;padding-bottom:10px; }
+ .town-savebar button { font-size:13px;flex:1;padding:10px;white-space:normal; }
+}
+.admin-page { padding-top:20px; }
+.admin-header { margin-bottom:14px; }
+.admin-header h1 { font-size:26px; }
+.admin-description { font-size:14px; }
+.admin-navigation { margin-bottom:14px;padding:5px; }
+.admin-navigation button { padding:10px 18px; }
+.town-editor-fields { margin-top:10px; }
+.town-tabs { padding-bottom:10px;margin-bottom:14px; }
+.town-record-list button { padding:9px 16px; }
+.town-record-list { margin-bottom:6px; }
+.town-mobile-select { display:none; }
+@media(max-width:560px) {
+ .town-mobile-select { display:block; }
+ .town-message-list { display:none; }
+ .town-savebar .button-secondary { font-size:12px; }
+}
+
+.town-progress-panel { margin-bottom: 16px; }
+#town-progress-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+#town-progress-fields fieldset { border: 1px solid #c8d1c5; border-radius: 8px; }
+#town-progress-fields fieldset label { display: inline-flex; gap: 4px; margin-right: 10px; }

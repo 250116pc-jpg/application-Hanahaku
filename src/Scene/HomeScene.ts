@@ -1,3 +1,4 @@
+import { createTownEvents, preloadTownEvents } from './HomeScene/townEvents'
 import { homeAdventureObjective } from '../utils/ui/adventure-guide'
 import { VirtualPad } from './stage/VirtualPad'
 import { registerGui } from '../utils/ui/layout'
@@ -52,6 +53,7 @@ export class HomeScene extends Phaser.Scene {
   preload(): void {
     preloadTitlePetals(this)
     preloadTownMap(this)
+    preloadTownEvents(this)
     Object.entries(villageAssets).forEach(([key, url]) => this.load.image(key, url))
     // 背景画像（表示順に4種類）
     this.load.image('bg1', bg1Img)
@@ -81,6 +83,7 @@ export class HomeScene extends Phaser.Scene {
     this.registry.set('home-town-map-open', false)
     const positionKey = 'home-town-x-' + area.id
     let mapOpen = false
+    let eventOpen = false
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 / 250116 中村伊安 ] ===
      * 処理内容 : 画面サイズから配置の拡大率を計算する
      * ================================== */
@@ -98,7 +101,7 @@ export class HomeScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 背景を画面に合わせ、次回の背景切り替えを記録する
      * ================================== */
-    bg.setDisplaySize(width, height).setScrollFactor(0)
+    bg.setScale(Math.max(width / bg.width, height / bg.height)).setScrollFactor(0)
 
     // タイトルと同じ花びらを、背景の上・主人公とボタンの後ろに表示する。
     const beforePetals = new Set(this.children.list)
@@ -156,7 +159,7 @@ export class HomeScene extends Phaser.Scene {
     const savedX = Phaser.Math.Clamp(this.registry.get(positionKey) ?? area.spawn, area.walkBounds?.min ?? 32, area.walkBounds?.max ?? area.width - 32)
     const player = createCharacterSprite(this, savedX * townScaleX, 568 * scaleY, 'home-player-idle', 'home-player-idle')
     player.setName('town-player')
-    player.setOrigin(.5, 1).setScale(1.3 * townScaleX, 1.3 * scaleY * TOWN_ZOOM).setDepth(10)
+    player.setOrigin(.5, 1).setScale(1.3 * Math.min(scaleX, scaleY) * TOWN_ZOOM).setDepth(10)
     // 主人公は建物と道より手前に描画する。
     // スプライトシートの余白が、建物や看板のタッチを遮らないようにする。
     player.setInteractive({
@@ -181,7 +184,7 @@ export class HomeScene extends Phaser.Scene {
       delay: 1000,
       loop: true,
       callback: () => {
-        if (mapOpen || travelling || isActing || document.hidden || this.time.now < nextPeaceAt) return
+        if (eventOpen || mapOpen || travelling || isActing || document.hidden || this.time.now < nextPeaceAt) return
         if (player.anims.currentAnim?.key !== 'home-player-idle') return
         isActing = true
         const originalFlipX = player.flipX
@@ -203,7 +206,7 @@ export class HomeScene extends Phaser.Scene {
       this.input.off('pointerdown', resetIdleTime)
     })
     player.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (mapOpen || travelling || isActing || pointer.getDistance() >= 10) return
+      if (eventOpen || mapOpen || travelling || isActing || pointer.getDistance() >= 10) return
       isActing = true
       const action = Phaser.Utils.Array.GetRandom([...homeClickActions])
       const startX = player.x
@@ -275,7 +278,7 @@ export class HomeScene extends Phaser.Scene {
      * 処理内容 : 移動先を設定して施設への移動開始と案内を更新する
      * ================================== */
     const moveTo = (x: number, stop: VillageStop | null = null): void => {
-      if (mapOpen || entering || isActing) return
+      if (eventOpen || mapOpen || entering || isActing) return
       clearTarget()
       targetX = clampX(x)
       destination = stop
@@ -285,7 +288,7 @@ export class HomeScene extends Phaser.Scene {
       marker = this.add.ellipse(targetX, 572 * scaleY, 28 * scaleX, 8 * scaleY, 0xffdf81, .65).setDepth(9)
     }
     const status = createVillage(this, area, (stop: VillageStop) => {
-      if (mapOpen || entering || isActing) return
+      if (eventOpen || mapOpen || entering || isActing) return
       moveTo(stop.door * townScaleX, stop)
     })
     /* === [ 担当 : 250116 中村伊安 ] ===
@@ -302,7 +305,7 @@ export class HomeScene extends Phaser.Scene {
         }
       },
     }, { y: height * .80, depth: 80,
-      canUse: () => !mapOpen && !entering && !isActing && this.input.enabled && !document.hidden,
+      canUse: () => !eventOpen && !mapOpen && !entering && !isActing && this.input.enabled && !document.hidden,
     })
     this.townPad.container.setName('town-virtual-pad')
     registerGui(this, this.townPad.container)
@@ -312,14 +315,14 @@ export class HomeScene extends Phaser.Scene {
       a: Phaser.Input.Keyboard.KeyCodes.A, d: Phaser.Input.Keyboard.KeyCodes.D,
     }) as Record<'left' | 'right' | 'a' | 'd', Phaser.Input.Keyboard.Key> | undefined
     const groundTap = (pointer: Phaser.Input.Pointer, objects: Phaser.GameObjects.GameObject[]): void => {
-      if (this.townPad?.isPadGesture(pointer) || mapOpen || objects.length || pointer.getDistance() >= 10 || pointer.y < 558 * scaleY || pointer.y > 640 * scaleY) return
+      if (this.townPad?.isPadGesture(pointer) || eventOpen || mapOpen || objects.length || pointer.getDistance() >= 10 || pointer.y < 558 * scaleY || pointer.y > 640 * scaleY) return
       moveTo(this.cameras.main.getWorldPoint(pointer.x, pointer.y).x)
     }
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 主人公を目的地へ移動し、到着・向き・歩行表示と位置保存を更新する
      * ================================== */
     const movePlayer = (_time: number, delta: number): void => {
-      const showPad = !mapOpen && !entering && this.input.enabled && !document.hidden
+      const showPad = !eventOpen && !mapOpen && !entering && this.input.enabled && !document.hidden
       this.townPad?.setEnabled(showPad)
       if (!showPad || isActing) return
       const keyboardDirection = Number(!!(keys?.right.isDown || keys?.d.isDown)) - Number(!!(keys?.left.isDown || keys?.a.isDown))
@@ -336,7 +339,9 @@ export class HomeScene extends Phaser.Scene {
         if (Math.abs(targetX - player.x) < .01) {
           const arrived = destination
           clearTarget()
-          if (arrived?.notice) {
+          if (arrived?.label === 'クエスト掲示板') {
+            townEvents.openJournal()
+          } else if (arrived?.notice) {
             status.setText(arrived.notice)
           } else if (arrived) {
             entering = true
@@ -432,7 +437,7 @@ export class HomeScene extends Phaser.Scene {
     const updateExit = (): void => {
       const side = player.x <= 110 * townScaleX ? 'left' : player.x >= (area.walkBounds ? area.walkBounds.max - 55 : area.width - 110) * townScaleX ? 'right' : area.exits.branch && Math.abs(player.x - area.width / 2 * townScaleX) <= 85 * townScaleX ? 'branch' : undefined
       edgeExit = side ? area.exits[side] : undefined
-      const visible = !!edgeExit && !mapOpen && !entering && !isActing && this.input.enabled
+      const visible = !!edgeExit && !eventOpen && !mapOpen && !entering && !isActing && this.input.enabled
       edgePanel.setVisible(visible)
       edgeButton.input!.enabled = visible
       if (visible) {
@@ -450,7 +455,7 @@ export class HomeScene extends Phaser.Scene {
      * ================================== */
     const toggleMap = (): void => {
       if (mapOpen) { closeMap?.(); return }
-      if (entering || !this.input.enabled) return
+      if (eventOpen || entering || !this.input.enabled) return
       clearTarget()
       travelling = false
       // アクション途中でもマップを開けるように元の足元へ戻す。
@@ -490,14 +495,30 @@ export class HomeScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-ESC', escapeMap)
       this.registry.set('home-town-map-open', false)
     })
-    setupVillageScroll(this, player, () => travelling, area.width, () => mapOpen || entering || this.townPad?.isHeld === true)
+    const townEvents = createTownEvents(this, area.id, () => !eventOpen && !mapOpen && !entering && !isActing && this.input.enabled, open => {
+      eventOpen = open
+      ui.setVisible(!open)
+      status.parentContainer?.setVisible(!open)
+      goalPanel.setVisible(!open)
+      edgePanel.setVisible(false)
+      clearTarget()
+      travelling = false
+      padAxis = 0
+      Object.values(keys ?? {}).forEach(key => key.reset())
+      player.play('home-player-idle', true)
+      this.townPad?.setEnabled(!open)
+      resetIdleTime()
+    })
+    ui.add(createButton(this, 790 * scaleX, 65 * scaleY, 175, '街の手帳', townEvents.openJournal,
+      { key: 'button1', width: 175, height: 64 }))
+    setupVillageScroll(this, player, () => travelling, area.width, () => eventOpen || mapOpen || entering || this.townPad?.isHeld === true)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 街マップ・設定のボタンを配置し、指定時に街マップを開く
      * ================================== */
     ui.add(createButton(this, 990 * scaleX, 65 * scaleY, 175, '街マップ', toggleMap,
       { key: 'button1', width: 175, height: 64 }))
     ui.add(createButton(this, 1180 * scaleX, 65 * scaleY, 140, '設定', () => {
-      if (mapOpen || entering || this.scene.isActive('SettingsScene')) return
+      if (eventOpen || mapOpen || entering || this.scene.isActive('SettingsScene')) return
       blur()
       this.input.keyboard?.resetKeys()
       this.scene.launch('SettingsScene', { returnScene: 'HomeScene', resumeOnClose: true })

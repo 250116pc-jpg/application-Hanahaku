@@ -1,3 +1,4 @@
+import { loadTownContent } from './Scene/HomeScene/townContent';
 import { installAdventureStatus } from './utils/ui/adventure-guide';
 import { installLandscapeGuide } from './display/LandscapeGuide';
 /* ==================================
@@ -34,19 +35,25 @@ const displaySettings = loadDisplaySettings();
 
 
 
+// Scenes lay out their controls when created. Keep their coordinate space stable
+// when fullscreen or window resizing changes the display aspect ratio.
+const app = document.getElementById('app')!;
+const initialScale = Math.min(app.clientWidth / 1280, app.clientHeight / 720) || 1;
+const touch = window.matchMedia('(pointer: coarse)').matches;
+const gameWidth = touch ? 1280 : Math.max(1280, Math.round(app.clientWidth / initialScale));
+const gameHeight = touch ? 720 : Math.max(720, Math.round(app.clientHeight / initialScale));
+
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
 
-  width: 1280,
-  height: 720,
+  width: gameWidth,
+  height: gameHeight,
 
   scale: {
-    // FITはキャンバスの縦横比を1280×720のまま維持し、画面に収まる最大サイズへ拡大する。
-    // 画面比率と異なる端末では、上下または左右に水色の余白を残してもよい。
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: 1280,
-    height: 720,
+    width: gameWidth,
+    height: gameHeight,
     // 図鑑などはdocument.body直下のDOMで描画するため、キャンバスだけでなくページ全体をフルスクリーンに含める。
     fullscreenTarget: document.documentElement
   },
@@ -91,7 +98,7 @@ const config: Phaser.Types.Core.GameConfig = {
 }
 
 async function startGame(): Promise<void> {
-  await loadGlobalPlayerCharacter();
+  await Promise.all([loadGlobalPlayerCharacter(), loadTownContent()]);
   document.documentElement.dataset.menuButtonSize = loadDisplaySettings().menuButtonSize;
   const game = new Phaser.Game(config);
   installLandscapeGuide(game);

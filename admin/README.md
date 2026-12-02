@@ -30,3 +30,19 @@ ApacheはPHP API、MySQLはDB、Viteは管理画面の表示を担当します�
 画面はこのフォルダー、管理APIは `php/admin/manage.php` にあります。主人公の選択は `php/admin/player-character.json` にゲーム全体の設定としてローカル保存され、Gitには含まれません。ゲーム側は読み取り専用の `php/player-character.php` から設定を取得します。主人公の切り替えにDBの追加テーブルは不要です。花の育成データには `player_flowers` と育成カラムが必要です。
 
 初回は `sql/admin_audit_log.sql` をDBに適用してください。未適用の場合は履歴が読めず、変更操作も履歴記録と一緒にロールバックされます。
+
+## 街のNPC・会話・依頼
+
+「街のNPC・会話・依頼（全ユーザー共通）」で次を編集し、「街の設定を保存」を押します。ゲームを再読み込みすると反映されます。
+
+- NPCの名前、配置エリア、横位置、街での身長（初期112px）、歩行絵と立ち絵の組、会話時の立ち絵の大きさ。
+- 収集／配達クエストのタイトル、記念品名、各エリアの花びらの位置。
+- 依頼前・進行中・達成後・アイテム獲得など15種類の文章、話者、選択肢。
+
+歩行絵は透明な余白を除いた身長で統一し、管理画面のプレビューにも同じ切り出しを使います。会話は実際のStorySceneを使用し、３行単位で送れます。SKIPやAUTOで依頼を勝手に受注・達成することはありません。
+
+この編集画面は既存２種類のクエストを対象とし、新しい達成条件を作る機能ではありません。NPCを移動する場合、会話中の場所の案内文も合わせて編集してください。既存のプレイヤーの達成記録は変更しません。
+
+初期設定は `php/town/defaults.json`、保存した設定は `php/admin/town-content.json`（Git対象外）です。読み取り専用APIは `php/town-content.php`、保存は既存のローカル限定管理APIを使用します。保存時に範囲・素材・文章を検証し、別画面による更新との競合を検出します。設定ファイルは一時ファイルから置き換えます。
+
+検証：`node scripts/check-town-quests.mjs`、`php scripts/check-town-content.php`、`node scripts/check-town-events-ui.mjs`。管理画面の保存からゲームへの反映は `node scripts/check-town-admin-ui.mjs` で確認できます（Apache・MySQL起動必須。テストで変更した身長は終了時に元に戻します）。

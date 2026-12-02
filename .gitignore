@@ -27,3 +27,6 @@ dist-ssr
 # Local development notes korehakinisinaidene
 /AGENTS.md
 /PROJECT_STATUS.md
+
+/php/admin/town-content.json
+/php/admin/town-content.lock

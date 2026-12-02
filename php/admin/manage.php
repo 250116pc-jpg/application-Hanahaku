@@ -28,6 +28,7 @@ requireLocalAdmin();
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../flower/training.php';
 require_once __DIR__ . '/player-character-config.php';
+require_once __DIR__ . '/../town/progress-common.php';
 
 function adminUserState(PDO $pdo, int $userId): array
 {
@@ -76,6 +77,7 @@ function adminUserState(PDO $pdo, int $userId): array
         'items' => $items,
         'flowers' => $flowers,
         'completedStageIds' => $completedStageIds,
+        'townProgress' => normalizeTownProgress($stageData['townProgress'] ?? []),
     ];
 }
 
@@ -114,6 +116,19 @@ if ($action === 'setPlayerCharacter') {
     } catch (Throwable $error) {
         error_log('Could not save global player character: ' . $error->getMessage());
         respond(['ok' => false, 'error' => '主人公の設定を保存できませんでした。'], 500);
+    }
+}
+
+if ($action === 'townContent' || $action === 'setTownContent') {
+    require_once __DIR__ . '/town-content-config.php';
+    try {
+        $content = $action === 'townContent' ? readTownContent() : writeTownContent($body['content'] ?? null, (string)($body['revision'] ?? ''));
+        respond(['ok'=>true, 'content'=>$content, 'revision'=>townContentRevision($content)]);
+    } catch (InvalidArgumentException $error) {
+        respond(['ok'=>false, 'error'=>$error->getMessage()], 422);
+    } catch (Throwable $error) {
+        error_log('Town content: ' . $error->getMessage());
+        respond(['ok'=>false, 'error'=>'街の設定を読み込み・保存できませんでした。'], 500);
     }
 }
 
@@ -240,11 +255,15 @@ if ($action === 'setFlowerProgress') {
 if ($action === 'saveChanges') {
     $changes = $body['changes'] ?? null;
     if (!is_array($changes)) respond(['ok' => false, 'error' => '変更内容を確認してください。'], 422);
-    if (array_diff(array_keys($changes), ['coin', 'items', 'flowers'])) {
+    if (array_diff(array_keys($changes), ['coin', 'items', 'flowers', 'townProgress'])) {
         respond(['ok' => false, 'error' => '変更内容に不正な項目があります。'], 422);
     }
 
-    $hasChanges = false;
+    $townChange = $changes['townProgress'] ?? null;
+    if (array_key_exists('townProgress', $changes) && !is_array($townChange)) {
+        respond(['ok'=>false,'error'=>'街イベントの進行状況を確認してください。'],422);
+    }
+    $hasChanges = is_array($townChange);
     if (array_key_exists('coin', $changes)) {
         $hasChanges = true;
         if (!is_int($changes['coin']) || $changes['coin'] < 0 || $changes['coin'] > 2147483647) {
@@ -262,7 +281,7 @@ if ($action === 'saveChanges') {
             if (!is_array($itemChange)) respond(['ok' => false, 'error' => 'アイテムの変更内容を確認してください。'], 422);
             $changeItemId = $itemChange['itemId'] ?? null;
             $changeQuantity = $itemChange['quantity'] ?? null;
-            if (!is_int($changeItemId) || !in_array($changeItemId, $validItemIds, true)
+            if (!is_int($changeItemId) || ($changeItemId < 1 || $changeItemId > 2147483647)
                 || in_array($changeItemId, $seenItemIds, true)
                 || !is_int($changeQuantity) || $changeQuantity < 0 || $changeQuantity > 2147483647) {
                 respond(['ok' => false, 'error' => 'アイテムの変更内容を確認してください。'], 422);
@@ -308,6 +327,15 @@ try {
 
     if ($action === 'saveChanges') {
         $auditDetails = [];
+        if (is_array($townChange)) {
+            $stageData = json_decode($target['stage_data'] ?? '{}', true, 512, JSON_THROW_ON_ERROR) ?? [];
+            $before = normalizeTownProgress($stageData['townProgress'] ?? []);
+            $stageData['townProgress'] = normalizeTownProgress($townChange);
+            $stageData['townRevision'] = (int)($stageData['townRevision'] ?? 0) + 1;
+            $query = $pdo->prepare('UPDATE users SET stage_data = ? WHERE id = ?');
+            $query->execute([json_encode($stageData, JSON_THROW_ON_ERROR), $userId]);
+            $auditDetails['townProgress'] = ['before'=>$before,'after'=>$stageData['townProgress']];
+        }
         if (array_key_exists('coin', $changes)) {
             $before = (int)$target['coin'];
             $after = $changes['coin'];
@@ -330,6 +358,9 @@ try {
             $changedItems = [];
             foreach ($itemChanges as $itemChange) {
                 $key = (string)$itemChange['itemId'];
+                if (!in_array($itemChange['itemId'], $validItemIds, true) && !property_exists($items, $key)) {
+                    throw new RuntimeException('登録されていないアイテムです。', 422);
+                }
                 $before = $items->$key ?? 0;
                 $after = $itemChange['quantity'];
                 if ($before === $after) continue;

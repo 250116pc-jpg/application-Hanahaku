@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "npcs": {
+    "priest": {
+      "name": "司祭少女",
+      "area": "plaza",
+      "x": 820,
+      "height": 112,
+      "asset": "priest",
+      "portraitHeight": 0.79
+    },
+    "marietta": {
+      "name": "マリエッタ",
+      "area": "market",
+      "x": 900,
+      "height": 112,
+      "asset": "marietta",
+      "portraitHeight": 0.79
+    },
+    "mio": {
+      "name": "みお",
+      "area": "gate",
+      "x": 800,
+      "height": 112,
+      "asset": "mio",
+      "portraitHeight": 0.79
+    }
+  },
+  "quests": {
+    "petals": {
+      "title": "花時計の落とし物",
+      "reward": "花時計のしおり"
+    },
+    "delivery": {
+      "title": "香り袋のお届け",
+      "reward": "旅人のお守り"
+    }
+  },
+  "pickups": {
+    "plaza": 530,
+    "market": 1390,
+    "avenue": 410
+  },
+  "messages": {
+    "petals-offer": {
+      "speaker": "priest",
+      "text": "花時計の飾りが風で飛ばされてしまいました。\n広場・商店街・大通りにある、光る花びらを３つ集めてくれませんか？\n\nお礼：{petalsReward}（記念品）",
+      "choice": "依頼を受ける"
+    },
+    "petals-accepted": {
+      "speaker": "priest",
+      "text": "光る花びらを３つ集めてください。\n揃ったら、私に話しかけてください。"
+    },
+    "petals-progress": {
+      "speaker": "priest",
+      "text": "見つかった花びらは {count}/3 個です。\nまだ探していない場所：{remaining}"
+    },
+    "petals-return": {
+      "speaker": "priest",
+      "text": "全部見つけてくれたのですね！\n花時計に飾りを戻しましょう。",
+      "choice": "花びらを渡す"
+    },
+    "petals-reward": {
+      "speaker": "",
+      "text": "花時計に光が戻った！\n「{petalsReward}」を手に入れた。"
+    },
+    "petals-done": {
+      "speaker": "priest",
+      "text": "花時計がまた時を刻み始めました。ありがとう！\n「{petalsReward}」は、あなたと街の大切な思い出です。"
+    },
+    "petal-found": {
+      "speaker": "",
+      "text": "光る花びらを拾った！ ({count}/3)\n３つ集めたら、{priest}へ届けよう。"
+    },
+    "delivery-offer": {
+      "speaker": "marietta",
+      "text": "城門で旅人を案内している{mio}に、\n花の香り袋を届けてくれる？\n\nお礼：{deliveryReward}（記念品）",
+      "choice": "香り袋を預かる"
+    },
+    "delivery-accepted": {
+      "speaker": "",
+      "text": "「花の香り袋」を預かった！\n{mio}に話しかけよう。"
+    },
+    "delivery-progress": {
+      "speaker": "marietta",
+      "text": "{mio}へ香り袋をお願いね。\n商店街から大通りを抜けると城門よ。"
+    },
+    "delivery-return": {
+      "speaker": "mio",
+      "text": "{marietta}からの香り袋？\n届けてくれてありがとう。",
+      "choice": "香り袋を渡す"
+    },
+    "delivery-reward": {
+      "speaker": "",
+      "text": "香り袋を届けた！\n「{deliveryReward}」を手に入れた。"
+    },
+    "delivery-done": {
+      "speaker": "marietta",
+      "text": "{mio}に届いたのね。ありがとう！\nまた街を散歩しに来てね。"
+    },
+    "gate-welcome": {
+      "speaker": "mio",
+      "text": "ここは旅立ちの城門。\n{marietta}が、誰かを探していたよ。"
+    },
+    "gate-done": {
+      "speaker": "mio",
+      "text": "お守りは受け取ってくれたね。\n準備ができたら、右の城門から冒険へ。"
+    }
+  }
+}

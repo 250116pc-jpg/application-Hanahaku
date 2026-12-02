@@ -163,8 +163,10 @@ export class SettingsScene extends Phaser.Scene {
     this.input.on('pointermove', move);
     this.input.on('pointerup', release);
     this.input.on('gameout', release);
-    this.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, this.onFullscreenChanged, this);
-    this.scale.on(Phaser.Scale.Events.LEAVE_FULLSCREEN, this.onFullscreenChanged, this);
+    const refreshFullscreen = (): void => {
+      if (this.currentTab === 'display') this.renderTab('display');
+    };
+    document.addEventListener('fullscreenchange', refreshFullscreen);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.active = false;
       this.drag = undefined;
@@ -172,8 +174,7 @@ export class SettingsScene extends Phaser.Scene {
       this.input.off('pointermove', move);
       this.input.off('pointerup', release);
       this.input.off('gameout', release);
-      this.scale.off(Phaser.Scale.Events.ENTER_FULLSCREEN, this.onFullscreenChanged, this);
-      this.scale.off(Phaser.Scale.Events.LEAVE_FULLSCREEN, this.onFullscreenChanged, this);
+      document.removeEventListener('fullscreenchange', refreshFullscreen);
       this.voice.stop();
     });
     if (battlePopup && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -212,7 +213,10 @@ export class SettingsScene extends Phaser.Scene {
       onClick: () => { resumeAudioFromGesture(this); onClick(); },
     }).image;
   }
+  private currentTab: Tab = 'sound';
+
   private renderTab(tab: Tab): void {
+    this.currentTab = tab;
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
      * 処理内容 : 選択した設定タブを表示する
      * ================================== */
@@ -340,16 +344,17 @@ export class SettingsScene extends Phaser.Scene {
         this.updateDisplay({ ...this.display, quality });
       });
     });
-    this.text(this.body, 410, 350, 'ボーダーレス表示', 23);
-    // 担当：250056 斎藤永聖。全画面非対応端末にはホーム画面からの起動方法を表示する。
-    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
-      || window.matchMedia('(display-mode: standalone)').matches;
-    if (standalone) {
-      this.text(this.body, 650, 363, 'ホーム画面から表示中', 20);
-    } else if (!this.scale.fullscreen.available) {
-      this.text(this.body, 650, 350, 'Safariの共有 → ホーム画面に追加\n追加したアイコンから開いてください。', 16).setLineSpacing(6);
+    this.text(this.body, 410, 350, 'フルスクリーン', 23);
+    if (document.fullscreenEnabled) {
+      const fullscreen = Boolean(document.fullscreenElement);
+      this.displayOption(770, 367, 272, fullscreen ? '全画面を解除' : '全画面にする', fullscreen, () => {
+        const change = document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen();
+        void change.catch(() => this.message.setText('全画面表示を切り替えられませんでした。'));
+      });
     } else {
-      this.displayOption(743, 367, 218, this.display.borderless ? 'ON' : 'OFF', this.display.borderless, () => this.toggleBorderless());
+      this.text(this.body, 650, 350, 'このブラウザーでは利用できません', 18);
     }
     this.displayOption(850, 419, 440, '戦闘ボタン調整', false, () => openBattleButtonEditor(this));
     this.text(this.body, 410, 454, 'メニューボタン', 23);
@@ -458,24 +463,6 @@ export class SettingsScene extends Phaser.Scene {
    * 処理内容 : 案内文と音声を再生する
    * ================================== */
   private speak(message: string): void { this.message.setText(message); this.voice.speak(message); }
-  /* === [ 担当 : 250056 斎藤永聖 ] ===
-   * 処理内容 : ボーダーレス表示を切り替えてブラウザのフルスクリーン状態へ保存する
-   * ================================== */
-  private toggleBorderless(): void {
-    if (this.scale.isFullscreen) {
-      this.scale.stopFullscreen();
-      return;
-    }
-    this.scale.startFullscreen();
-  }
-  /* === [ 担当 : 250056 斎藤永聖 ] ===
-   * 処理内容 : フルスクリーンの状態変化を画面設定へ反映する
-   * ================================== */
-  private onFullscreenChanged(): void {
-    const borderless = this.scale.isFullscreen;
-    if (this.display.borderless === borderless) return;
-    this.updateDisplay({ ...this.display, borderless });
-  }
   /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
    * 処理内容 : 設定を反映して元の画面へ戻る
    * ================================== */

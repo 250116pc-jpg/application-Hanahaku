@@ -1,3 +1,7 @@
+import type { TownQuestState } from '../src/Scene/HomeScene/townQuests';
+import { initializeAdminNavigation } from './navigation';
+import { initializeTownEditor } from './town-editor';
+import type { TownContent } from '../src/Scene/HomeScene/townContent';
 import './style.css';
 import { getPhpBaseUrl } from '../src/auth/PhpBaseUrl';
 import formation from '../php/flower/formation.json';
@@ -24,6 +28,7 @@ interface AdminState {
   items: Record<string, number>;
   flowers: OwnedFlower[];
   completedStageIds: number[];
+  townProgress: TownQuestState;
 }
 
 interface AdminHistory {
@@ -38,6 +43,8 @@ interface AdminHistory {
 }
 
 interface AdminResponse {
+  content?: TownContent;
+  revision?: string;
   ok: boolean;
   error?: string;
   character?: 'male' | 'female';
@@ -55,6 +62,7 @@ interface FlowerChange {
 }
 
 interface PendingChanges {
+  townProgress?: Pick<TownQuestState, 'petals' | 'found' | 'restored' | 'delivery' | 'delivered'>;
   coin?: number;
   items: Array<{ itemId: number; quantity: number }>;
   flowers: FlowerChange[];
@@ -152,6 +160,9 @@ async function request(body: Record<string, unknown>): Promise<AdminResponse> {
 function setStatus(message: string, isError = false): void {
   statusElement.textContent = message;
   statusElement.classList.toggle('is-error', isError);
+  const feedback = requiredElement<HTMLElement>('#account-save-status');
+  feedback.textContent = message;
+  feedback.classList.toggle('is-error', isError);
 }
 
 function setHistoryStatus(message: string, isError = false): void {
@@ -215,6 +226,8 @@ function showAdminView(): void {
   void loadUsers();
   void loadHistory();
   void loadPlayerCharacter();
+  initializeAdminNavigation();
+  initializeTownEditor(request);
 }
 
 function formatNumber(value: number): string {
@@ -235,7 +248,7 @@ function currentValueFor(input: HTMLInputElement): number | undefined {
 }
 
 function hasPendingChanges(): boolean {
-  return Array.from(dashboard.querySelectorAll<HTMLInputElement>('input[data-change-key]'))
+  return townDraft !== undefined || Array.from(dashboard.querySelectorAll<HTMLInputElement>('input[data-change-key]'))
     .some(input => input.value !== String(currentValueFor(input)));
 }
 
@@ -243,6 +256,7 @@ function updateSaveButton(): void {
   const disabled = busy || !selectedState || !hasPendingChanges();
   saveButton.disabled = disabled;
   flowerSaveButton.disabled = disabled;
+  requiredElement<HTMLButtonElement>('#save-town-progress').disabled = disabled;
 }
 
 function createStepper(
@@ -302,7 +316,10 @@ function renderInventory(state: AdminState): void {
   coinRow.append(coinInput);
   inventoryRows.append(coinRow);
 
-  catalog.forEach(item => {
+  const listed = new Set(catalog.map(item => String(item.id)));
+  const additional = Object.keys(state.items).filter(id => !listed.has(id) && /^[1-9]\d*$/.test(id));
+  const items = [...catalog, ...additional.map(id => ({ id: Number(id), name: 'アイテム ' + id }))];
+  items.forEach(item => {
     const count = state.items[String(item.id)] ?? 0;
     const row = element('tr');
     row.append(
@@ -368,6 +385,56 @@ function renderStages(state: AdminState): void {
   });
 }
 
+let townDraft: PendingChanges['townProgress'];
+function renderTownProgress(progress: TownQuestState): void {
+  townDraft = undefined;
+  const panel = requiredElement<HTMLElement>('#town-progress-fields');
+  panel.replaceChildren();
+  const select = (label: string, value: number): HTMLSelectElement => {
+    const field = element('label', label, 'field');
+    const control = element('select');
+    ['未受注', '進行中', '達成'].forEach((name, index) => {
+      const option = element('option', name);
+      option.value = String(index);
+      control.append(option);
+    });
+    control.value = String(value);
+    field.append(control);
+    panel.append(field);
+    return control;
+  };
+  const petals = select('花時計の落とし物', progress.restored ? 2 : Number(progress.petals));
+  const delivery = select('香り袋のお届け', progress.delivered ? 2 : Number(progress.delivery));
+  const pickups = element('fieldset');
+  pickups.append(element('legend', '拾った花びら'));
+  const places = { plaza: '広場', market: '商店街', avenue: '大通り' };
+  const boxes = Object.entries(places).map(([id, name]) => {
+    const label = element('label');
+    const box = element('input');
+    box.type = 'checkbox';
+    box.checked = progress.found.includes(id);
+    label.append(box, document.createTextNode(name));
+    pickups.append(label);
+    return { id, box };
+  });
+  panel.append(pickups);
+  const update = (): void => {
+    pickups.disabled = petals.value !== '1';
+    const next = {
+      petals: petals.value !== '0',
+      restored: petals.value === '2',
+      found: boxes.filter(({box}) => box.checked).map(({id}) => id),
+      delivery: delivery.value !== '0',
+      delivered: delivery.value === '2',
+    };
+    if (next.restored) next.found = Object.keys(places);
+    if (!next.petals) next.found = [];
+    townDraft = Object.entries(next).every(([key,value]) => JSON.stringify(value) === JSON.stringify(progress[key as keyof TownQuestState])) ? undefined : next;
+    updateSaveButton();
+  };
+  panel.onchange = update;
+  pickups.disabled = petals.value !== '1';
+}
 function renderState(state: AdminState): void {
   selectedState = state;
   dashboard.hidden = false;
@@ -375,6 +442,7 @@ function renderState(state: AdminState): void {
   userMeta.textContent = state.user.email;
   renderMetrics(state);
   renderInventory(state);
+  renderTownProgress(state.townProgress);
   renderFlowers(state);
   renderStages(state);
   const selectedOption = userSelect.selectedOptions[0];
@@ -495,11 +563,12 @@ async function saveChanges(): Promise<void> {
   let changes: PendingChanges;
   try {
     changes = collectChanges();
+    if (townDraft) changes.townProgress = townDraft;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : '入力内容を確認してください。', true);
     return;
   }
-  if (changes.coin === undefined && changes.items.length === 0 && changes.flowers.length === 0) return;
+  if (changes.coin === undefined && changes.items.length === 0 && changes.flowers.length === 0 && !changes.townProgress) return;
 
   setBusy(true);
   setStatus('変更を保存しています…');
@@ -537,6 +606,7 @@ function historyDescription(entry: AdminHistory): string {
       const flower = formation.characters.find(value => value.id === Number(flowerChange.flowerId));
       descriptions.push(`${flower?.name ?? `花 ID ${String(flowerChange.flowerId)}`}：Lv.${String(flowerChange.levelBefore)} → Lv.${String(flowerChange.levelAfter)}／スキル Lv.${String(flowerChange.skillLevelBefore)} → Lv.${String(flowerChange.skillLevelAfter)}`);
     });
+    if (detail.townProgress) descriptions.push('街イベントの進行状況を更新');
     return descriptions.join('、') || '変更なし';
   }
   if (entry.action === 'addCoin') {
@@ -698,6 +768,7 @@ requiredElement<HTMLButtonElement>('#refresh-users').addEventListener('click', (
 });
 requiredElement<HTMLButtonElement>('#refresh-history').addEventListener('click', () => { void loadHistory(); });
 saveButton.addEventListener('click', () => { void saveChanges(); });
+requiredElement<HTMLButtonElement>('#save-town-progress').addEventListener('click', () => { void saveChanges(); });
 flowerSaveButton.addEventListener('click', () => { void saveChanges(); });
 maleCharacterButton.addEventListener('click', () => { void selectPlayerCharacter('male'); });
 femaleCharacterButton.addEventListener('click', () => { void selectPlayerCharacter('female'); });

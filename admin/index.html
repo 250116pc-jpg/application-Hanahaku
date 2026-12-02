@@ -11,8 +11,8 @@
       <header class="admin-header">
         <div>
           <p class="admin-eyebrow">HANAHaku / ADMIN TOOLS</p>
-          <h1>管理者デバッグ画面</h1>
-          <p class="admin-description">ユーザーを選び、所持データや花の育成状況をテスト用に調整します。</p>
+          <h1>花博 管理画面</h1>
+          <p class="admin-description">街のイベント、ゲーム設定、プレイヤーのデータを管理します。</p>
         </div>
       </header>
 
@@ -34,6 +34,11 @@
           <button id="select-female-character" class="button" type="button" aria-pressed="false">女主人公</button>
         </div>
         <p id="player-character-status" class="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" id="town-editor">
+        <h2>街・イベントの編集</h2>
+        <p class="hint">NPCの配置や会話、２種類の依頼を編集します。設定は全ユーザー共通です。</p>
       </section>
 
       <section class="panel user-panel">
@@ -63,6 +68,14 @@
           <div id="account-metrics" class="account-metrics"></div>
         </div>
 
+        <p id="account-save-status" class="status" aria-live="polite"></p>
+        <section class="panel town-progress-panel">
+          <div class="section-heading">
+            <h2>街イベントの進行状況</h2>
+            <button id="save-town-progress" class="button" type="button" disabled>変更を保存</button>
+          </div>
+          <div id="town-progress-fields"></div>
+        </section>
         <div class="dashboard-grid">
           <div class="dashboard-main">
             <section class="panel data-panel">
