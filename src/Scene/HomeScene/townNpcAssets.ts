@@ -5,17 +5,20 @@ import priestWalk from '../../assets/characters/三日月/司祭少女/a9590582b
 import mariettaWalk from '../../assets/characters/三日月/マリエッタ/ddebcce954e9f288eef1122255d1d4dfe061260c.png'
 import mioWalk from '../../assets/characters/三日月/みお/54e32dee63152f2bbccaebdceb0ece97d20d1975.png'
 export const portraits = { priest, marietta, mio }
-export const walkers = { priest: { url: priestWalk, height: 48 }, marietta: { url: mariettaWalk, height: 32 }, mio: { url: mioWalk, height: 48 } }
+export const TOWN_NPC_FRAME_WIDTH = 64
+const TOWN_NPC_FRAME_HEIGHT = 80
+export const walkers = { priest: { url: priestWalk, height: TOWN_NPC_FRAME_HEIGHT }, marietta: { url: mariettaWalk, height: TOWN_NPC_FRAME_HEIGHT }, mio: { url: mioWalk, height: TOWN_NPC_FRAME_HEIGHT } }
 /** Measure the visible standing pose so transparent padding does not change NPC size. */
 export function standingBounds(image: CanvasImageSource, frameHeight: number): { x: number; y: number; width: number; height: number } {
-  const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = frameHeight
+  const frameWidth = TOWN_NPC_FRAME_WIDTH
+  const canvas = document.createElement('canvas'); canvas.width = frameWidth; canvas.height = frameHeight
   const context = canvas.getContext('2d')!
-  context.drawImage(image, 32, 0, 32, frameHeight, 0, 0, 32, frameHeight)
-  const pixels = context.getImageData(0, 0, 32, frameHeight).data
-  let left = 32, top = frameHeight, right = -1, bottom = -1
-  for (let y = 0; y < frameHeight; y++) for (let x = 0; x < 32; x++) {
-    if (pixels[(y * 32 + x) * 4 + 3] < 16) continue
+  context.drawImage(image, frameWidth, 0, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight)
+  const pixels = context.getImageData(0, 0, frameWidth, frameHeight).data
+  let left = frameWidth, top = frameHeight, right = -1, bottom = -1
+  for (let y = 0; y < frameHeight; y++) for (let x = 0; x < frameWidth; x++) {
+    if (pixels[(y * frameWidth + x) * 4 + 3] < 16) continue
     left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
   }
-  return right < 0 ? { x: 32, y: 0, width: 32, height: frameHeight } : { x: 32 + left, y: top, width: right - left + 1, height: bottom - top + 1 }
+  return right < 0 ? { x: frameWidth, y: 0, width: frameWidth, height: frameHeight } : { x: frameWidth + left, y: top, width: right - left + 1, height: bottom - top + 1 }
 }

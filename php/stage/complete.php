@@ -17,6 +17,11 @@ $body = requestBody();
 $stageId = filter_var($body['stageId'] ?? null, FILTER_VALIDATE_INT);
 if (!in_array($stageId, [2, 4, 6, 8, 10], true)) respond(['ok' => false, 'error' => 'このステージのクリア結果は保存できません。'], 422);
 
+$runId = $body['runId'] ?? null;
+if ($runId !== null && (!is_string($runId) || !preg_match('/^[a-f0-9]{32}$/D', $runId))) {
+    respond(['ok' => false, 'error' => 'クリア記録IDが不正です。'], 422);
+}
+
 try {
     $progression = json_decode(file_get_contents(__DIR__ . '/progression.json'), true, 512, JSON_THROW_ON_ERROR);
     $rewards = array_column($progression['stages'], 'reward', 'id');
@@ -33,20 +38,47 @@ try {
     if (!is_array($stageData)) $stageData = [];
     $completed = isset($stageData['completed']) && is_array($stageData['completed'])
         ? array_values(array_unique(array_map('intval', $stageData['completed']))) : [];
+    $receipts = is_array($stageData['heroClearReceipts'] ?? null) ? $stageData['heroClearReceipts'] : [];
+    $receipt = $runId !== null ? ($receipts['run:' . $runId] ?? null) : null;
+    if ($receipt !== null && $receipt['stageId'] !== $stageId) {
+        $pdo->rollBack();
+        respond(['ok' => false, 'error' => 'クリア記録IDが別のステージで使用されています。'], 422);
+    }
     $alreadyCleared = in_array($stageId, $completed, true);
-    if (!$alreadyCleared) $completed[] = $stageId;
+    if ($receipt === null && !$alreadyCleared) $completed[] = $stageId;
+    $previousExperience = heroExperienceStages($stageData);
     $stageData['completed'] = $completed;
+    $stageData['heroExperienceStages'] = heroExperienceStages($stageData);
+    $baseExperience = heroStageExperienceRewards()[$stageId];
+    $previouslyCredited = in_array($stageId, $previousExperience, true);
+    $experienceAward = $previouslyCredited ? ($runId === null ? 0 : max(1, intdiv($baseExperience, 2))) : $baseExperience;
     $completedStories = isset($stageData['completedStories']) && is_array($stageData['completedStories'])
         ? array_values(array_unique(array_filter($stageData['completedStories'], static fn($id) => is_string($id) && preg_match('/^\d+:\d+$/', $id) === 1)))
         : [];
     $reward = $alreadyCleared ? 0 : $rewards[$stageId];
-    $coins = (int)$row['coin'] + $reward;
+    if ($receipt !== null) {
+        $coins = (int)$row['coin'];
+        $reward = $receipt['reward'];
+        $experienceAward = $receipt['experienceAward'];
+    } else {
+        $coins = (int)$row['coin'] + $reward;
+        if ($runId !== null) {
+            $receipts['run:' . $runId] = ['stageId' => $stageId, 'reward' => $reward, 'experienceAward' => $experienceAward];
+            $stageData['heroClearReceipts'] = $receipts;
+            if ($previouslyCredited) {
+                $stageData['heroReplayExperience'] = (int)($stageData['heroReplayExperience'] ?? 0) + $experienceAward;
+            }
+        }
+    }
 
-    $update = $pdo->prepare('UPDATE users SET coin = ?, stage_data = ? WHERE id = ?');
-    $update->execute([$coins, json_encode($stageData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $userId]);
+    if ($receipt === null) {
+        $update = $pdo->prepare('UPDATE users SET coin = ?, stage_data = ? WHERE id = ?');
+        $update->execute([$coins, json_encode($stageData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $userId]);
+    }
     $pdo->commit();
-    respond(['ok' => true, 'reward' => $reward, 'progress' => [
+    respond(['ok' => true, 'reward' => $reward, 'experienceAward' => $experienceAward, 'progress' => [
         'completedStageIds' => $completed,
+        ...heroExperienceSummary(is_array($stageData) ? $stageData : []),
         'completedStorySceneIds' => $completedStories,
         'coins' => $coins,
     ]]);

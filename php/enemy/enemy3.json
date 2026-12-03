@@ -1,6 +1,7 @@
 {
   "id": 3,
   "name": "ツキノコ",
+  "baseExperience": 25,
   "hp": 76,
   "mp": 0,
   "physicalAttack": 29,

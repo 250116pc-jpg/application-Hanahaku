@@ -29,6 +29,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../flower/training.php';
 require_once __DIR__ . '/player-character-config.php';
 require_once __DIR__ . '/../town/progress-common.php';
+require_once __DIR__ . '/../stage/common.php';
 
 function adminUserState(PDO $pdo, int $userId): array
 {
@@ -481,6 +482,7 @@ try {
         $shouldAudit = $reset;
         if ($reset) {
             $remaining = array_values(array_filter($completed, static fn(int $id): bool => $id !== $stageId));
+            $stageData['heroExperienceStages'] = heroExperienceStages($stageData);
             $stageData['completed'] = $remaining;
             $query = $pdo->prepare('UPDATE users SET stage_data = ? WHERE id = ?');
             $query->execute([json_encode($stageData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), $userId]);

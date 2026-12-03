@@ -49,7 +49,6 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   prepareTownProps(scene)
   drawTownFeature(scene, world, area)
   drawTownGround(scene, world, area)
-  const textStyle = { fontFamily: 'sans-serif', fontSize: '22px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }
   const exitStops: VillageStop[] = Object.entries(area.exits).map(([side, exit]) => ({
     x: side === 'branch' ? area.width / 2 : side === 'left' ? 92 : area.walkBounds ? area.walkBounds.max - 20 : area.width - 92,
     door: side === 'branch' ? area.width / 2 : side === 'left' ? 60 : area.width - 60,
@@ -111,8 +110,6 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   }
   const hud = scene.add.container(0, 0).setScale(sx, sy).setScrollFactor(0).setDepth(30)
   registerGui(scene, hud)
-  hud.add(scene.add.text(32, 28, area.name, { ...textStyle, fontSize: '26px' }))
-  hud.add(scene.add.text(34, 66, area.description, { fontFamily: 'sans-serif', fontSize: '17px', color: '#fff4d5', stroke: '#382a23', strokeThickness: 3 }))
   const status = scene.add.text(640, 668, '', {
     fontFamily: 'sans-serif', fontSize: '17px', color: '#f6e8c6',
   }).setOrigin(.5).setVisible(false)

@@ -1,5 +1,5 @@
 import { requestPhpJson } from '../../auth/PhpApi'
-import { portraits, walkers, standingBounds } from './townNpcAssets'
+import { portraits, walkers, standingBounds, TOWN_NPC_FRAME_WIDTH } from './townNpcAssets'
 import { getTownContent, type TownNpcId } from './townContent'
 import Phaser from 'phaser'
 import type { StoryScene, TownStoryEvent } from '../story/StoryScene'
@@ -8,7 +8,7 @@ import { TOWN_ZOOM } from './townScale'
 import { advanceTownQuest, readTownQuests, townQuestKey, type TownQuestState } from './townQuests'
 export function preloadTownEvents(scene: Phaser.Scene): void {
   Object.entries(portraits).forEach(([id, url]) => scene.load.image('town-portrait-' + id, url))
-  Object.entries(walkers).forEach(([id, data]) => scene.load.spritesheet('town-walker-' + id, data.url, { frameWidth: 32, frameHeight: data.height }))
+  Object.entries(walkers).forEach(([id, data]) => scene.load.spritesheet('town-walker-' + id, data.url, { frameWidth: TOWN_NPC_FRAME_WIDTH, frameHeight: data.height }))
 }
 export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, canOpen: () => boolean, lock: (open: boolean) => void): { openJournal: () => void } {
   let state = readTownQuests()

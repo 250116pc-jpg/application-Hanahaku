@@ -27,6 +27,7 @@ try {
         : [];
     respond(['ok' => true, 'progress' => [
         'completedStageIds' => $completed,
+        ...heroExperienceSummary(is_array($stageData) ? $stageData : []),
         'completedStorySceneIds' => $completedStories,
         'coins' => (int)$row['coin'],
     ]]);
