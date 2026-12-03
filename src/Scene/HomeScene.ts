@@ -375,11 +375,18 @@ export class HomeScene extends Phaser.Scene {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 移動更新と入力監視を登録し、終了時に解除する
      * ================================== */
+    const softenRunPose = (): void => {
+      // A slight counter-rotation around the feet softens the running lean.
+      const running = player.anims.currentAnim?.key === 'home-player-run'
+      player.setAngle(running ? (player.flipX ? 4 : -4) : 0)
+    }
     this.events.on(Phaser.Scenes.Events.UPDATE, movePlayer)
+    this.events.on(Phaser.Scenes.Events.UPDATE, softenRunPose)
     this.game.events.on(Phaser.Core.Events.BLUR, blur)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.off('pointerup', groundTap)
       this.events.off(Phaser.Scenes.Events.UPDATE, movePlayer)
+      this.events.off(Phaser.Scenes.Events.UPDATE, softenRunPose)
       this.game.events.off(Phaser.Core.Events.BLUR, blur)
       Object.values(keys ?? {}).forEach(key => this.input.keyboard?.removeKey(key, true))
     })

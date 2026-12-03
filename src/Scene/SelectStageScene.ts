@@ -76,6 +76,10 @@ export class SelectStageScene extends Phaser.Scene {
   private currentChapter = 1;
   private currentStageIndex = 0;
   private isMoving = false;
+  private routeTween?: Phaser.Tweens.Tween;
+  private routeTarget?: number;
+  private nextRouteIndex?: number;
+  private routeFromIndex?: number;
   private isStageInfoOpen = false;
   private currentPage = 0;
   private pageCount = 1;
@@ -157,6 +161,10 @@ export class SelectStageScene extends Phaser.Scene {
       return { ...prototype, name };
     });
     this.isMoving = false;
+    this.routeTween = undefined;
+    this.routeTarget = undefined;
+    this.nextRouteIndex = undefined;
+    this.routeFromIndex = undefined;
     this.isStageInfoOpen = false;
     this.prepareStageTextures();
     /* === [ 担当 : 250116 中村伊安 ] ===
@@ -750,11 +758,11 @@ export class SelectStageScene extends Phaser.Scene {
         .setDepth(1);
       smoothText(text);
     }
-    keyboardAction(this, button, this.stages[targetIndex].name, () => this.movePlayerToStage(targetIndex), () => !this.isMoving && !this.isStageInfoOpen && this.isStageUnlocked(targetIndex));
+    keyboardAction(this, button, this.stages[targetIndex].name, () => this.movePlayerToStage(targetIndex), () => !this.isStageInfoOpen && this.isStageUnlocked(targetIndex));
     button.on('pointerover', () => button.setTint(0xffe4b5));
     button.on('pointerout', () => button.clearTint());
     button.on('pointerup', () => {
-      if (this.isMoving || this.isStageInfoOpen || !this.isStageUnlocked(targetIndex)) return;
+      if (this.isStageInfoOpen || !this.isStageUnlocked(targetIndex)) return;
       this.movePlayerToStage(targetIndex);
     });
   }
@@ -783,47 +791,59 @@ export class SelectStageScene extends Phaser.Scene {
     }
     if (!this.isStageUnlocked(targetIndex)) return;
 
-    if (targetIndex === this.currentStageIndex) {
-      this.openStageInfo(this, this.stages[targetIndex]);
+    if (targetIndex === this.routeTarget) return;
+    this.routeTarget = targetIndex;
+    if (this.routeTween && this.nextRouteIndex !== undefined) {
+      const direction = Math.sign(this.nextRouteIndex - this.currentStageIndex);
+      const desired = Math.sign(targetIndex - this.currentStageIndex);
+      if (direction === desired && direction !== 0) return;
+      if (direction === 0 && desired !== Math.sign(this.routeFromIndex! - this.currentStageIndex)) return;
+      const interruptedIndex = this.nextRouteIndex;
+      this.routeTween.stop();
+      this.routeTween = undefined;
+      const next = direction === 0 ? this.currentStageIndex + desired : this.currentStageIndex;
+      this.runRouteSegment(next, interruptedIndex);
       return;
     }
-
-    this.isMoving = true;
-    /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-     * 処理内容 : 目的のステージまで台座を順にたどって主人公を移動する
-     * ================================== */
-    const moveAlongRoute = (): void => {
-      const nextIndex = this.currentStageIndex + Math.sign(targetIndex - this.currentStageIndex);
-      const nextPosition = this.stagePositions[nextIndex];
-      if (!nextPosition) {
-        this.isMoving = false;
-        console.error(`無効な経路インデックス: ${nextIndex}`);
-        return;
-      }
-
-      this.player.setFlipX(nextPosition.x < this.player.x).play('select-player-run');
-      this.tweens.add({
-        targets: this.player,
-        x: nextPosition.x,
-        y: nextPosition.y + this.stageRouteOffsetY - 50,
-        duration: 1200,
-        ease: 'Power1',
-        onComplete: () => {
-          this.currentStageIndex = nextIndex;
-          this.saveStageSelectProgress();
-          if (nextIndex !== targetIndex) {
-            moveAlongRoute();
-            return;
-          }
-
-          this.player.play('select-player-idle');
-          this.isMoving = false;
-          this.openStageInfo(this, this.stages[targetIndex]);
-        }
-      });
-    };
-
-    moveAlongRoute();
+    this.continueRoute();
   }
 
+  private continueRoute(): void {
+    const target = this.routeTarget;
+    if (target === undefined) return;
+    if (target !== this.currentStageIndex) {
+      this.runRouteSegment(this.currentStageIndex + Math.sign(target - this.currentStageIndex), this.currentStageIndex);
+      return;
+    }
+    this.isMoving = false;
+    this.routeTarget = undefined;
+    this.player.play('select-player-idle');
+    this.openStageInfo(this, this.stages[target]);
+  }
+
+  private runRouteSegment(nextIndex: number, previousIndex: number): void {
+    const position = this.stagePositions[nextIndex];
+    const previous = this.stagePositions[previousIndex];
+    const y = position.y + this.stageRouteOffsetY - 50;
+    const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, position.x, y);
+    const fullDistance = Phaser.Math.Distance.Between(previous.x, previous.y, position.x, position.y);
+    this.isMoving = true;
+    this.nextRouteIndex = nextIndex;
+    this.routeFromIndex = previousIndex;
+    this.player.setFlipX(position.x < this.player.x).play('select-player-run', true);
+    this.routeTween = this.tweens.add({
+      targets: this.player,
+      x: position.x,
+      y,
+      duration: fullDistance ? Math.max(1, 1200 * distance / fullDistance) : 1200,
+      ease: 'Power1',
+      onComplete: () => {
+        this.routeTween = undefined;
+        this.nextRouteIndex = undefined;
+        this.currentStageIndex = nextIndex;
+        this.saveStageSelectProgress();
+        this.continueRoute();
+      },
+    });
+  }
 }

@@ -52,7 +52,7 @@ type PlayerAnimationSet = Record<PlayerAnimationName, PlayerAnimationData>;
 const maleAnimations: PlayerAnimationSet = {
   airAttack: { image: maleAttack, frameWidth: 384, frameHeight: 128, frameCount: 10, frameRate: 20 },
   idle: { image: maleIdle, frameWidth: 384, frameHeight: 128, frameCount: 6, frameRate: 8 },
-  run: { image: maleRun, frameWidth: 384, frameHeight: 128, frameCount: 8, frameRate: 12 },
+  run: { image: maleRun, frameWidth: 384, frameHeight: 128, frameCount: 8, frameRate: 11 },
   jump: { image: maleJump, frameWidth: 384, frameHeight: 128, frameCount: 4, frameRate: 10 },
   fall: { image: maleFall, frameWidth: 384, frameHeight: 128, frameCount: 2, frameRate: 8 },
   land: { image: maleLand, frameWidth: 384, frameHeight: 128, frameCount: 4, frameRate: 12 },
@@ -73,7 +73,7 @@ const maleAnimations: PlayerAnimationSet = {
 const femaleAnimations: PlayerAnimationSet = {
   airAttack: { image: femaleDownwardAttack, frameWidth: 192, frameHeight: 128, frameCount: 11, frameRate: 16 },
   idle: { image: femaleIdle, frameWidth: 192, frameHeight: 128, frameCount: 5, frameRate: 8 },
-  run: { image: femaleRun, frameWidth: 192, frameHeight: 128, frameCount: 9, frameRate: 12 },
+  run: { image: femaleRun, frameWidth: 192, frameHeight: 128, frameCount: 9, frameRate: 11 },
   jump: { image: femaleJump, frameWidth: 192, frameHeight: 128, frameCount: 4, frameRate: 10 },
   fall: { image: femaleFall, frameWidth: 192, frameHeight: 128, frameCount: 4, frameRate: 8 },
   land: { image: femaleLand, frameWidth: 192, frameHeight: 128, frameCount: 4, frameRate: 12 },
