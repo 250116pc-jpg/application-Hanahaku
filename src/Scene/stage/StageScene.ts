@@ -104,6 +104,7 @@ export class StageScene extends Phaser.Scene {
   private rescueMarker?: Phaser.GameObjects.Text;
   private rescueGuide?: FlowerRescueGuide;
   private rescued = false;
+  private rewardRunId = '';
 
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 初期状態と画面キーを設定する
@@ -116,6 +117,7 @@ export class StageScene extends Phaser.Scene {
    * 処理内容 : 呼び出し元と表示対象を受け取る
    * ================================== */
   init(data: { stageId?: number; stageNumber?: string } = {}): void {
+    this.rewardRunId = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
     this.stageId = data.stageId ?? 2;
     this.stageNumber = data.stageNumber ?? testData.stages.find(stage => stage.id === this.stageId)?.name;
   }
@@ -613,7 +615,7 @@ export class StageScene extends Phaser.Scene {
    * ================================== */
   private async openResult(victory: boolean): Promise<void> {
     if (victory) {
-      const completion = await completeStage(this.stageId);
+      const completion = await completeStage(this.stageId, this.rewardRunId);
       transitionWithLoading(this, SCENE_KEYS.RESULT, {
         stageId: this.stageId,
         stageNumber: this.stageNumber,
