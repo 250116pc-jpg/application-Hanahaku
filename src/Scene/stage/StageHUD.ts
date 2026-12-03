@@ -1,3 +1,4 @@
+import { getCachedStageProgress, heroLevel } from './StageProgress';
 import { keyboardAction } from '../../utils/ui/keyboard-action';
 import { VirtualPad } from './VirtualPad';
 import { ensureGuardButtonTexture } from '../../display/GuardButtonTexture';
@@ -194,9 +195,9 @@ export class StageHUD {
 
   private createStatusPanel(): void {
     /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 先頭の花の名前とレベルをステータス枠へ表示する
+     * 処理内容 : 主人公のレベルをステータス枠へ表示する
      * ================================== */
-    const leader = this.flowers.find(c => c.id === this.formation[0]);
+    const level = heroLevel(getCachedStageProgress().heroExperience);
     const w = this.scene.scale.width;
     const compact = w < 760;
     const x = compact ? 12 : 24;
@@ -204,7 +205,7 @@ export class StageHUD {
     const panelW = compact ? 214 : 330;
     const panelH = 106;
     this.panel(x, y, panelW, panelH, 14);
-    this.text(x + 16, y + 10, leader ? `${leader.name}  Lv.${leader.level}` : '主人公', compact ? 13 : 17, '#fff', 'bold');
+    this.text(x + 16, y + 10, `主人公 Lv.${level}`, compact ? 13 : 17, '#fff', 'bold');
     /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
      * 処理内容 : 回復・宝石効果のアイコンと使用時の演出を連動させる
      * ================================== */
