@@ -8,17 +8,18 @@ export const portraits = { priest, marietta, mio }
 export const TOWN_NPC_FRAME_WIDTH = 64
 const TOWN_NPC_FRAME_HEIGHT = 80
 export const walkers = { priest: { url: priestWalk, height: TOWN_NPC_FRAME_HEIGHT }, marietta: { url: mariettaWalk, height: TOWN_NPC_FRAME_HEIGHT }, mio: { url: mioWalk, height: TOWN_NPC_FRAME_HEIGHT } }
-/** Measure the visible standing pose so transparent padding does not change NPC size. */
+/** Measure the visible side-facing pose so transparent padding does not change NPC size. */
 export function standingBounds(image: CanvasImageSource, frameHeight: number): { x: number; y: number; width: number; height: number } {
   const frameWidth = TOWN_NPC_FRAME_WIDTH
   const canvas = document.createElement('canvas'); canvas.width = frameWidth; canvas.height = frameHeight
   const context = canvas.getContext('2d')!
-  context.drawImage(image, frameWidth, 0, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight)
+  const rowY = frameHeight * 2
+  context.drawImage(image, frameWidth, rowY, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight)
   const pixels = context.getImageData(0, 0, frameWidth, frameHeight).data
   let left = frameWidth, top = frameHeight, right = -1, bottom = -1
   for (let y = 0; y < frameHeight; y++) for (let x = 0; x < frameWidth; x++) {
     if (pixels[(y * frameWidth + x) * 4 + 3] < 16) continue
     left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
   }
-  return right < 0 ? { x: frameWidth, y: 0, width: frameWidth, height: frameHeight } : { x: frameWidth + left, y: top, width: right - left + 1, height: bottom - top + 1 }
+  return right < 0 ? { x: frameWidth, y: rowY, width: frameWidth, height: frameHeight } : { x: frameWidth + left, y: rowY + top, width: right - left + 1, height: bottom - top + 1 }
 }

@@ -523,7 +523,7 @@ export class HomeScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-ESC', escapeMap)
       this.registry.set('home-town-map-open', false)
     })
-    const townEvents = createTownEvents(this, area.id, () => !eventOpen && !mapOpen && !entering && !isActing && this.input.enabled, open => {
+    const townEvents = createTownEvents(this, area.id, () => player.x, () => !eventOpen && !mapOpen && !entering && !isActing && this.input.enabled, open => {
       eventOpen = open
       ui.setVisible(!open)
       status.parentContainer?.setVisible(!open)

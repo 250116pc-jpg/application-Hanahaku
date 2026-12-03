@@ -78,9 +78,15 @@ try {
   const accept = async () => { for(let i=0;i<10 && !await evaluate('!!story.townChoice?.visible');i++)await tap(650,580);await check('!!story.townChoice?.visible','choice appears after dialogue pages');const point=await storyPoint('story.townChoice');await tap(point.x,point.y); };
   const close = async () => { await key('Escape',27);await until('game.scene.isActive("HomeScene") && !game.scene.isActive("StoryScene")','return to town'); };
   const area = async id => { await evaluate('game.registry.set("home-town-area","'+id+'");s.scene.restart();true');await until('game.scene.isActive("HomeScene") && s.townPad?.zone?.input?.enabled','area loaded');await evaluate('window.player=s.children.getByName("town-player");true');await delay(250); };
-  await check('s.children.getByName("town-npc-priest").type==="Sprite" && s.children.getByName("town-npc-priest").frame.name==="standing"','town uses sprite-sheet frame instead of portrait');
+  await check('s.children.getByName("town-npc-priest").type==="Sprite" && [4,7].includes(Number(s.children.getByName("town-npc-priest").frame.name))','town uses sprite-sheet frame instead of portrait');
+  await evaluate('window.npc=s.children.getByName("town-npc-priest");window.npcStartX=npc.x;true');
+  await until('Math.abs(npc.x-npcStartX)>5 && Number(npc.frame.name)>=3 && Number(npc.frame.name)<=8','NPC walks using side frames');
   await capture('town-npc-world');
   await openNpc('priest');
+  await check('Number(npc.frame.name)===4','NPC faces the protagonist on its left');
+  const conversationX=await evaluate('npc.x');
+  await delay(350);
+  await check(`npc.x===${conversationX}`,'NPC stays still while talking');
   await check('game.scene.isPaused("HomeScene") && !s.townPad.container.visible','story pauses town movement');
   await check('story.nameText.text==="司祭少女" && story.scenarioText.y===story.scale.height-170','actual StoryScene window is used');
   await capture('town-npc-dialog');

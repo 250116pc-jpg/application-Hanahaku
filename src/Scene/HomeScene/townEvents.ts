@@ -3,14 +3,14 @@ import { portraits, walkers, standingBounds, TOWN_NPC_FRAME_WIDTH } from './town
 import { getTownContent, type TownNpcId } from './townContent'
 import Phaser from 'phaser'
 import type { StoryScene, TownStoryEvent } from '../story/StoryScene'
-import type { TownAreaId } from './townAreas'
+import { getTownArea, type TownAreaId } from './townAreas'
 import { TOWN_ZOOM } from './townScale'
 import { advanceTownQuest, readTownQuests, townQuestKey, type TownQuestState } from './townQuests'
 export function preloadTownEvents(scene: Phaser.Scene): void {
   Object.entries(portraits).forEach(([id, url]) => scene.load.image('town-portrait-' + id, url))
   Object.entries(walkers).forEach(([id, data]) => scene.load.spritesheet('town-walker-' + id, data.url, { frameWidth: TOWN_NPC_FRAME_WIDTH, frameHeight: data.height }))
 }
-export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, canOpen: () => boolean, lock: (open: boolean) => void): { openJournal: () => void } {
+export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX: () => number, canOpen: () => boolean, lock: (open: boolean) => void): { openJournal: () => void } {
   let state = readTownQuests()
   const key = townQuestKey()
   const signedIn = key !== 'hanahakuTownQuests:guest'
@@ -114,7 +114,7 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, canOpen:
     if (npc.area !== area) continue
 
     const x = npc.x * sx * TOWN_ZOOM
-    scene.add.ellipse(x, 570 * sy, 54 * sx, 12 * sy, 0x12202a, .3).setDepth(8)
+    const shadow = scene.add.ellipse(x, 570 * sy, 54 * sx, 12 * sy, 0x12202a, .3).setDepth(8)
     const texture = scene.textures.get('town-walker-' + npc.asset)
     texture.setFilter(Phaser.Textures.FilterMode.NEAREST)
     if (!texture.has('standing')) {
@@ -123,9 +123,57 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, canOpen:
     }
     const art = scene.add.sprite(x, 568 * sy, 'town-walker-' + npc.asset, 'standing').setOrigin(.5, 1).setDepth(9).setName('town-npc-' + npc.id)
     art.setScale(npc.height * Math.min(sx, sy) / art.height).setInteractive({ useHandCursor: true })
-    art.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.getDistance() < 10 && canOpen()) talk(npc.id) })
     const label = scene.add.text(x, 568 * sy - art.displayHeight - 22 * sy, '', { ...font, fontSize: `${18 * sy}px`, backgroundColor: '#193139', padding: { x: 10, y: 6 } }).setOrigin(.5).setDepth(12).setInteractive({ useHandCursor: true })
-    label.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.getDistance() < 10 && canOpen()) talk(npc.id) })
+    // The sheets are ordered front, left, right, back, with three poses per row.
+    const standing = texture.get('standing')
+    const footOrigin = (standing.cutY - 2 * walkers[npc.asset].height + standing.cutHeight) / walkers[npc.asset].height
+    const face = (direction: number, column = 1): void => {
+      art.setFrame((direction < 0 ? 3 : 6) + column).setOrigin(.5, footOrigin)
+    }
+    face(Phaser.Math.Between(0, 1) ? 1 : -1)
+    const town = getTownArea(area)
+    const unit = sx * TOWN_ZOOM
+    const min = Math.max(town.walkBounds?.min ?? 100, npc.x - 44) * unit
+    const max = Math.min(town.walkBounds?.max ?? town.width - 100, npc.x + 44) * unit
+    let destination = art.x
+    let pause = Phaser.Math.Between(500, 1300)
+    let walkTime = 0
+    const steps = [0, 1, 2, 1]
+    const patrol = (_time: number, elapsed: number): void => {
+      if (conversationOpen) return
+      const delta = Math.min(elapsed, 50)
+      if (pause > 0) {
+        pause -= delta
+        if (pause > 0) return
+        const distance = Phaser.Math.Between(20, 42) * unit
+        let direction = Phaser.Math.Between(0, 1) ? 1 : -1
+        if (art.x + direction * distance < min || art.x + direction * distance > max) direction *= -1
+        destination = Phaser.Math.Clamp(art.x + direction * distance, min, max)
+      }
+      const remaining = destination - art.x
+      const direction = Math.sign(remaining)
+      const step = 42 * unit * delta / 1000
+      walkTime += delta
+      art.x = Math.abs(remaining) <= step ? destination : art.x + direction * step
+      shadow.x = label.x = art.x
+      if (art.x === destination) {
+        if (direction !== 0) face(direction)
+        pause = Phaser.Math.Between(450, 1600)
+        walkTime = 0
+      } else {
+        face(direction, steps[Math.floor(walkTime / 135) % steps.length])
+      }
+    }
+    scene.events.on(Phaser.Scenes.Events.UPDATE, patrol)
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, patrol))
+    const startTalk = (pointer: Phaser.Input.Pointer): void => {
+      if (pointer.getDistance() >= 10 || !canOpen()) return
+      face(playerX() < art.x ? -1 : 1)
+      pause = 650
+      talk(npc.id)
+    }
+    art.on('pointerup', startTalk)
+    label.on('pointerup', startTalk)
     const refresh = (): void => { label.setText((npc.id === 'priest' ? state.restored ? '✓ ' : '! ' : npc.id === 'marietta' ? state.delivery ? '… ' : '! ' : state.delivery && !state.delivered ? '! ' : '… ') + npc.name) }
     refreshers.push(refresh); refresh()
   }
