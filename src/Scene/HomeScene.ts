@@ -1,3 +1,4 @@
+import { getCachedStageProgress, heroLevel, loadStageProgress, STAGE_PROGRESSION } from './stage/StageProgress'
 import { createTownEvents, preloadTownEvents } from './HomeScene/townEvents'
 import { homeAdventureObjective } from '../utils/ui/adventure-guide'
 import { VirtualPad } from './stage/VirtualPad'
@@ -119,12 +120,32 @@ export class HomeScene extends Phaser.Scene {
     const goalPanel = this.add.container(24 * scaleX, 20 * scaleY).setName('home-objective').setScrollFactor(0).setDepth(45)
     const goalBg = this.add.rectangle(0, 0, 400, 72, 0x14253a, .98).setOrigin(0).setStrokeStyle(2, 0xd8b878)
     const goalTitle = this.add.text(16, 8, '次の目標', { fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '16px', color: '#f4d595', fontStyle: 'bold' })
-    const goalText = this.add.text(16, 33, homeAdventureObjective(area.id), {
+    const expTrack = this.add.rectangle(16, 64, 368, 10, 0x31465a).setOrigin(0)
+    const expFill = this.add.rectangle(16, 64, 368, 10, 0x82d9aa).setOrigin(0).setName('hero-exp-fill')
+    const expText = this.add.text(384, 38, '', {
+      fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '16px', color: '#eef9f1', fontStyle: 'bold',
+    }).setOrigin(1, 0)
+    const areaTitle = this.add.text(16, 8, area.name, {
+      fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '18px', color: '#fff8e8', fontStyle: 'bold',
+    })
+    goalTitle.setY(38)
+    const goalText = this.add.text(16, 87, homeAdventureObjective(area.id), {
       fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '18px', color: '#fff8e8', fontStyle: 'bold', wordWrap: { width: 368 },
     })
-    goalPanel.add([goalBg, goalTitle, goalText])
+    goalPanel.add([goalBg, areaTitle, goalTitle, expText, expTrack, expFill, goalText])
     goalPanel.setScale(Math.min(scaleX, scaleY))
     registerGui(this, goalPanel)
+    const updateHeroLevel = (): void => {
+      const { heroExperience: exp, heroExperienceTotal } = getCachedStageProgress()
+      const total = Math.max(heroLevel(exp) * 100, heroExperienceTotal ?? STAGE_PROGRESSION.length * 100)
+      goalTitle.setText('主人公 Lv.' + heroLevel(exp))
+      expText.setText(`累計 ${exp} / ${total} EXP`)
+      expFill.setScale(Phaser.Math.Clamp(exp / total, 0, 1), 1).setVisible(exp > 0)
+    }
+    updateHeroLevel()
+    window.addEventListener('hanahaku-progress-sync', updateHeroLevel)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('hanahaku-progress-sync', updateHeroLevel))
+    void loadStageProgress()
     const updateGoal = (): void => {
       const text = homeAdventureObjective(area.id)
       if (goalText.text !== text) goalText.setText(text)

@@ -65,7 +65,7 @@ export class SelectStageScene extends Phaser.Scene {
   private readonly stageRouteOffsetY = 40;
   private stagePositions: StagePosition[] = [];
   private stages: StageData[] = [];
-  private stageProgress: StageProgress = { completedStageIds: [], completedStorySceneIds: [], coins: 0 };
+  private stageProgress: StageProgress = { completedStageIds: [], completedStorySceneIds: [], coins: 0, heroExperience: 0 };
   private stageButtons: Array<{
     index: number;
     button: Phaser.GameObjects.Image;

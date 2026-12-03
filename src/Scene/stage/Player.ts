@@ -1,3 +1,4 @@
+import { getCachedStageProgress, heroLevel } from './StageProgress';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250116
@@ -59,7 +60,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 主人公の状態管理
    * ================================== */
-  private stats = { ...playerStats };
+  private readonly heroHealthBonus = (heroLevel(getCachedStageProgress().heroExperience) - 1) * 5;
+  private stats = { ...playerStats, hp: playerStats.hp + this.heroHealthBonus };
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | undefined;
   // 主人公の基本能力値
   private readonly PLAYER_SPEED = this.stats.moveSpeed;
@@ -138,7 +140,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    * ================================== */
   public applyFlowerStats(flowers: readonly { hp: number; mp: number; atk: number; def: number; cd: number }[]): void {
     // 基本ステータスに戻す
-    this.stats = { ...playerStats };
+    this.stats = { ...playerStats, hp: playerStats.hp + this.heroHealthBonus };
     // 花1体につき各能力値の25%を加算
     const bonusRate = 0.25;
     for (const flower of flowers) {

@@ -14,25 +14,37 @@ for (const rule of config.stages) {
 const store=new Map([['hanahakuCurrentUser',JSON.stringify({id:1})]]);
 let offline=true,failStorage=false,loseResponse=false;
 const server=new Map();
+const receipts=new Map();
 const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(failStorage)throw Error('quota');store.set(k,v);}};
 const fetch=async(url,options)=>{
  if(offline)throw Error('offline');
  const id=JSON.parse(store.get('hanahakuCurrentUser')).id;
- const progress=server.get(id)??{completedStageIds:[],completedStorySceneIds:[],coins:0};server.set(id,progress);
- const body=JSON.parse(options.body);let reward=0;
- if(url.endsWith('/complete.php')&&!progress.completedStageIds.includes(body.stageId)){progress.completedStageIds.push(body.stageId);reward=config.stages.find(s=>s.id===body.stageId).reward;progress.coins+=reward;}
+ const progress=server.get(id)??{completedStageIds:[],completedStorySceneIds:[],coins:0,heroExperience:0};server.set(id,progress);
+ const body=JSON.parse(options.body);let reward=0, experienceAward=0;
+ if(url.endsWith('/complete.php')){
+  const runKey=id+':'+body.runId;
+  if(body.runId && receipts.has(runKey)) ({reward,experienceAward}=receipts.get(runKey));
+  else {
+   const first=!progress.completedStageIds.includes(body.stageId);
+   if(first){progress.completedStageIds.push(body.stageId);reward=config.stages.find(s=>s.id===body.stageId).reward;progress.coins+=reward;}
+   experienceAward=first?100:body.runId?50:0;
+   progress.heroExperience+=experienceAward;
+   if(body.runId)receipts.set(runKey,{reward,experienceAward});
+  }
+ }
  if(url.endsWith('/story-complete.php')){const key=body.chapter+':'+body.stage;if(!progress.completedStorySceneIds.includes(key))progress.completedStorySceneIds.push(key);}
  if(loseResponse){loseResponse=false;throw Error('response lost after commit');}
- return {ok:true,json:async()=>({ok:true,progress:structuredClone(progress),reward})};
+ return {ok:true,json:async()=>({ok:true,progress:structuredClone(progress),reward,experienceAward})};
 };
-const load=()=>{const out={};vm.runInNewContext(source,{exports:out,require:name=>name.includes('PhpBaseUrl')?{getPhpBaseUrl:()=>'/php'}:{__esModule:true,default:config},localStorage:storage,fetch,AbortController,window:{setTimeout,clearTimeout,dispatchEvent(){}},Event:class{}});return out;};
+const load=()=>{const out={};vm.runInNewContext(source,{exports:out,require:name=>name.includes('PhpApi')?{requestPhpJson:async(endpoint,{body})=>(await fetch(endpoint,{body:JSON.stringify(body)})).json()}:{__esModule:true,default:config},localStorage:storage,fetch,crypto,AbortController,window:{setTimeout,clearTimeout,dispatchEvent(){}},Event:class{}});return out;};
 let api=load();
 await api.completeStoryScene(1,1);let result=await api.completeStage(2);assert.equal(result.persisted,'device');assert.equal(result.coins,0);assert.equal(api.getProgressSyncStatus().pending,2);
-await api.completeStage(2);assert.equal(api.getProgressSyncStatus().pending,2,'duplicate pending completion is deduplicated');
+assert.equal(api.getProgressSyncStatus().pending,2,'story and clear are queued');
 api=load();assert.equal(api.getProgressSyncStatus().pending,2,'reload retains pending records');offline=false;
 await api.syncStageProgress();assert.equal(api.getProgressSyncStatus().pending,0);assert.equal(api.getCachedStageProgress().coins,100);
-await api.completeStage(2);assert.equal(api.getCachedStageProgress().coins,100,'replay cannot grant twice');
-loseResponse=true;await api.completeStage(4);assert.equal(api.getProgressSyncStatus().pending,1);await api.syncStageProgress();assert.equal(api.getCachedStageProgress().coins,250,'response loss is safely replayed');
+assert.equal(api.heroLevel(api.getCachedStageProgress().heroExperience),2);
+result=await api.completeStage(2);assert.equal(result.experienceAward,50);assert.equal(result.heroExperience,150);assert.equal(api.getCachedStageProgress().coins,100,'replay cannot grant twice');
+loseResponse=true;await api.completeStage(4);assert.equal(api.getProgressSyncStatus().pending,1);await api.syncStageProgress();assert.equal(api.getCachedStageProgress().coins,250,'response loss is safely replayed');assert.equal(api.getCachedStageProgress().heroExperience,250,'retry must not grant EXP twice');
 offline=true;await api.completeStage(6);await api.loadStageProgress();assert.ok(api.getCachedStageProgress().completedStageIds.includes(6),'failed refresh preserves pending progress');
 store.set('hanahakuCurrentUser',JSON.stringify({id:2}));assert.equal(api.getProgressSyncStatus().pending,0,'accounts do not share queue');offline=false;await api.loadStageProgress();assert.equal(api.getCachedStageProgress().coins,0);
 offline=true;failStorage=true;result=await api.completeStage(2);assert.equal(result.persisted,'memory');assert.match(result.saveError,/端末にも保存できません/);

@@ -1,6 +1,7 @@
 {
   "id": 1,
   "name": "シーカー",
+  "baseExperience": 30,
   "hp": 90,
   "mp": 0,
   "physicalAttack": 21,

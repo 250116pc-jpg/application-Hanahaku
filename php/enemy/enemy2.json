@@ -1,6 +1,7 @@
 {
   "id": 2,
   "name": "コケモリ",
+  "baseExperience": 45,
   "hp": 122,
   "mp": 0,
   "physicalAttack": 17,

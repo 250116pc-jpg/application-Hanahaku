@@ -1,3 +1,4 @@
+import { heroLevel, STAGE_PROGRESSION } from './StageProgress';
 import { keyboardAction } from '../../utils/ui/keyboard-action';
 import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
 /* ==================================
@@ -33,6 +34,9 @@ interface StageResultData {
   stageNumber?: string;
   victory: boolean;
   reward: number;
+  heroExperience?: number;
+  heroExperienceTotal?: number;
+  experienceAward?: number;
   coins: number;
   persisted: 'server' | 'device' | 'memory';
   saveError?: string;
@@ -89,33 +93,56 @@ export class StageResultScene extends Phaser.Scene {
 
     const rewardPanelX = 810;
     const rewardPanelY = 304;
-    this.add.rectangle(rewardPanelX, rewardPanelY, 410, 190, 0x172a39, 0.96).setStrokeStyle(2, accent);
-    this.add.text(rewardPanelX - 175, rewardPanelY - 78, 'リザルト', getTextStyle(16, {
-      color: '#d8e2ea', fontStyle: 'bold',
+    const panelHeight = data.victory ? 224 : 190;
+    const rewardPanel = this.add.rectangle(rewardPanelX, rewardPanelY - panelHeight / 2, 410, panelHeight, 0x172a39, 0.96)
+      .setOrigin(0.5, 0).setStrokeStyle(2, accent);
+    this.add.text(rewardPanelX - 175, rewardPanelY - (data.victory ? 101 : 78), 'リザルト', getTextStyle(16, {
+      color: '#d8e2ea', fontStyle: 'bold', padding: {},
     }));
-    this.add.text(rewardPanelX - 175, rewardPanelY - 42,
+    this.add.text(rewardPanelX - 175, rewardPanelY - (data.victory ? 73 : 42),
       data.victory ? data.persisted !== 'server' ? 'クリア報酬　同期後に確定' : `クリア報酬　+${data.reward} コイン` : '今回の報酬はありません',
-      getTextStyle(24, { color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold', wordWrap: { width: 350 } }));
+      getTextStyle(24, { color: data.victory ? '#ffe59c' : '#d9e1e8', fontStyle: 'bold', padding: {}, wordWrap: { width: 350 } }));
     if (data.victory) {
-      this.add.text(rewardPanelX - 175, rewardPanelY - 5, `所持コイン　${data.coins}`, getTextStyle(20, {
-        color: '#ffffff',
+      const left = rewardPanelX - 175;
+      const right = rewardPanelX + 175;
+      const experience = data.heroExperience ?? 0;
+      const total = Math.max(heroLevel(experience) * 100, data.heroExperienceTotal ?? STAGE_PROGRESSION.length * 100);
+      const award = data.persisted === 'server' ? (data.experienceAward ?? 0) : 0;
+      this.add.text(left, rewardPanelY - 39, `所持コイン ${data.coins}`, getTextStyle(15, { color: '#ffffff', padding: {} }));
+      this.add.text(left, rewardPanelY - 13, `主人公 Lv.${heroLevel(experience)}`, getTextStyle(17, {
+        color: '#ffffff', fontStyle: 'bold', padding: {},
       }));
+      this.add.text(right, rewardPanelY - 13, data.persisted === 'server' ? `獲得 +${award} EXP` : '獲得EXPは同期後に確定', getTextStyle(16, {
+        color: '#a9e6c1', fontStyle: 'bold', padding: {},
+      })).setOrigin(1, 0);
+
+      const barWidth = right - left;
+      const barY = rewardPanelY + 15;
+      this.add.rectangle(left, barY, barWidth, 11, 0x31465a).setOrigin(0);
+      if (experience > 0) {
+        this.add.rectangle(left, barY, barWidth * experience / total, 11, 0x82d9aa).setOrigin(0);
+        if (award > 0) {
+          const previous = Math.max(0, experience - award);
+          this.add.rectangle(left + barWidth * previous / total, barY, barWidth * (experience - previous) / total, 11, 0xf2d486).setOrigin(0);
+        }
+      }
+      this.add.text(right, rewardPanelY + 30, `累計 ${experience} / ${total} EXP`, getTextStyle(13, {
+        color: '#d8e2ea', padding: {},
+      })).setOrigin(1, 0);
     }
-    this.add.text(rewardPanelX - 175, rewardPanelY + 26,
+    const saveStatus = this.add.text(rewardPanelX - 175, rewardPanelY + (data.victory ? 54 : 26),
       data.victory
         ? data.persisted === 'server' ? '進行状況を保存しました' : data.persisted === 'device' ? '端末に保存済み・報酬は再同期後に確定' : '未保存・画面を閉じずに再同期してください'
         : 'ステージ選択画面から再挑戦できます',
-      getTextStyle(14, { color: data.victory ? data.persisted === 'server' ? '#a9e6c1' : '#ffd79a' : '#d9e1e8', wordWrap: { width: 350 } }));
+      getTextStyle(14, { color: data.victory ? data.persisted === 'server' ? '#a9e6c1' : '#ffd79a' : '#d9e1e8', padding: {}, wordWrap: { width: 350 } }));
 
-    if (data.saveError && data.persisted !== 'server') {
-      this.add.text(rewardPanelX, rewardPanelY + 67, data.saveError, getTextStyle(12, {
-        color: '#f2c6b8', align: 'center', wordWrap: { width: 390 },
-      })).setOrigin(0.5);
-    } else if (data.contractMessage) {
-      this.add.text(rewardPanelX, rewardPanelY + 67, data.contractMessage, getTextStyle(16, {
-        color: '#ffe59c', fontStyle: 'bold',
-        align: 'center', wordWrap: { width: 390 },
-      })).setOrigin(0.5);
+    const saveError = data.persisted !== 'server' ? data.saveError : undefined;
+    const detail = saveError ?? data.contractMessage;
+    if (detail) {
+      const detailText = this.add.text(saveStatus.x, saveStatus.y + saveStatus.height + 8, detail, getTextStyle(saveError ? 12 : 16, {
+        color: saveError ? '#f2c6b8' : '#ffe59c', fontStyle: saveError ? 'normal' : 'bold', padding: {}, wordWrap: { width: 350 },
+      }));
+      rewardPanel.setSize(410, Math.max(panelHeight, detailText.y + detailText.height + 12 - rewardPanel.y));
     }
 
     const formation = data.formation ?? loadFormation();

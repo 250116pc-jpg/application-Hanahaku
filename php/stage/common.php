@@ -24,3 +24,46 @@ function requireStageUserId(PDO $pdo): int
     if ($userId === false) respond(['ok' => false, 'error' => 'ログインの有効期限が切れました。'], 401);
     return (int)$userId;
 }
+
+/** Previously cleared stages count, and resetting a stage does not revoke EXP. */
+function heroExperienceStages(array $stageData): array
+{
+    $cleared = is_array($stageData['completed'] ?? null) ? $stageData['completed'] : [];
+    $credited = is_array($stageData['heroExperienceStages'] ?? null) ? $stageData['heroExperienceStages'] : [];
+    return array_values(array_intersect([2, 4, 6, 8, 10], array_merge($cleared, $credited)));
+}
+
+/** EXP is calculated from the server's enemy roster, at +20% of base per enemy level. */
+function heroStageExperienceRewards(): array
+{
+    static $rewards = null;
+    if ($rewards !== null) return $rewards;
+    $progression = json_decode(file_get_contents(__DIR__ . '/progression.json'), true, 512, JSON_THROW_ON_ERROR);
+    $calculated = [];
+    $baseExperience = [];
+    foreach ($progression['stages'] as $rule) {
+        $id = (int)$rule['id'];
+        $stage = json_decode(file_get_contents(__DIR__ . "/stage{$id}.json"), true, 512, JSON_THROW_ON_ERROR);
+        $calculated[$id] = 0;
+        foreach ($stage['enemies'] as $enemy) {
+            $enemyId = (int)$enemy['id'];
+            if (!isset($baseExperience[$enemyId])) {
+                $definition = json_decode(file_get_contents(__DIR__ . "/../enemy/enemy{$enemyId}.json"), true, 512, JSON_THROW_ON_ERROR);
+                $baseExperience[$enemyId] = (int)$definition['baseExperience'];
+            }
+            $levelBonus = max(0, (int)$enemy['level'] - 1);
+            $calculated[$id] += intdiv($baseExperience[$enemyId] * (5 + $levelBonus), 5);
+        }
+    }
+    return $rewards = $calculated;
+}
+
+function heroExperienceSummary(array $stageData): array
+{
+    $rewards = heroStageExperienceRewards();
+    return [
+        'heroExperience' => array_sum(array_intersect_key($rewards, array_flip(heroExperienceStages($stageData))))
+            + max(0, (int)($stageData['heroReplayExperience'] ?? 0)),
+        'heroExperienceTotal' => array_sum($rewards),
+    ];
+}
