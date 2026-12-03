@@ -7,7 +7,9 @@
       "x": 820,
       "height": 112,
       "asset": "priest",
-      "portraitHeight": 0.79
+      "portraitHeight": 0.79,
+      "journalRole": "花時計を見守る司祭",
+      "journalDescription": "花時計のある広場にいる少女。風で飛ばされた光る花びらを探している。集めて届けると、お礼に「花時計のしおり」をくれる。"
     },
     "marietta": {
       "name": "マリエッタ",
@@ -15,7 +17,9 @@
       "x": 900,
       "height": 112,
       "asset": "marietta",
-      "portraitHeight": 0.79
+      "portraitHeight": 0.79,
+      "journalRole": "商店街の住人",
+      "journalDescription": "商店街で出会う女性。城門にいるみおへ、花の香り袋を届けてほしいと頼んでくる。届けた後も、街へ遊びに来てくれることを楽しみにしている。"
     },
     "mio": {
       "name": "みお",
@@ -23,7 +27,9 @@
       "x": 800,
       "height": 112,
       "asset": "mio",
-      "portraitHeight": 0.79
+      "portraitHeight": 0.79,
+      "journalRole": "旅立ちの城門の案内人",
+      "journalDescription": "城門で旅人を案内している。マリエッタからの香り袋を届けると、お礼に「旅人のお守り」をくれる。冒険へ向かう主人公を送り出してくれる。"
     }
   },
   "quests": {

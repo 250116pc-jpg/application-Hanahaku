@@ -6,7 +6,8 @@ validateTownContent($defaults);
 $profile = $defaults; $profile['npcs']['priest']['journalRole'] = '司祭'; $profile['npcs']['priest']['journalDescription'] = "紹介文\n二行目";
 $normalized = validateTownContent($profile);
 if ($normalized['npcs']['priest']['journalDescription'] !== "紹介文\n二行目") throw new RuntimeException('Profile not retained');
-if (validateTownContent($defaults)['npcs']['priest']['journalDescription'] !== '') throw new RuntimeException('Legacy profile not empty');
+$legacy = $defaults; unset($legacy['npcs']['priest']['journalDescription']);
+if (validateTownContent($legacy)['npcs']['priest']['journalDescription'] !== '') throw new RuntimeException('Legacy profile not empty');
 $cases = [
     function (&$c) { $c['npcs']['priest']['height'] = 900; },
     function (&$c) { $c['npcs']['priest']['journalDescription'] = str_repeat('あ', 801); },
