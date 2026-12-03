@@ -46,7 +46,7 @@ export function openPeopleJournal(parent: HTMLElement): void {
   const people = [
     { name: '主人公', role: '戦士', note: '花と契約して戦う、この物語の主人公。', known: true },
     { name: 'リューン', role: '花屋の店主', note: 'ショップで旅に使う道具を扱っている。', known: metShopkeeper },
-    ...(['priest', 'marietta', 'mio'] as const).map(id => ({ name: content.npcs[id].name, role: '', note: '', portrait: portraits[content.npcs[id].asset], known: met.includes(id) }))
+    ...(['priest', 'marietta', 'mio'] as const).map(id => ({ name: content.npcs[id].name, role: content.npcs[id].journalRole ?? '', note: content.npcs[id].journalDescription ?? '', portrait: portraits[content.npcs[id].asset], known: met.includes(id) }))
   ]
   /* === [ 担当 : 250056 斎藤永聖 ] ===
    * 処理内容 : クリック・キー操作と終了時の後片付けを設定する
@@ -76,6 +76,8 @@ export function openPeopleJournal(parent: HTMLElement): void {
       role.textContent = person.role!
       const note = document.createElement('p')
       note.textContent = person.note!
+      note.style.whiteSpace = 'pre-wrap'
+      note.style.overflowWrap = 'anywhere'
       detail.replaceChildren(name, role, note)
       const image = 'portrait' in person ? person.portrait : person.name === 'リューン' ? shopkeeper : undefined
       if (image) {
@@ -97,7 +99,11 @@ export function openPeopleJournal(parent: HTMLElement): void {
     people.slice(2).forEach((person, i) => {
       const id = (['priest', 'marietta', 'mio'] as const)[i]!
       person.known = met.includes(id)
-      person.name = getTownContent().npcs[id].name
+      const npc = getTownContent().npcs[id]
+      person.name = npc.name
+      person.role = npc.journalRole ?? ''
+      person.note = npc.journalDescription ?? ''
+      if ('portrait' in person) person.portrait = portraits[npc.asset]
     })
     drawPeople()
   }).catch(() => { /* 通信失敗時も端末の会話済み記録で表示する。 */ })

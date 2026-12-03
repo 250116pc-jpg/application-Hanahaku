@@ -56,6 +56,10 @@ export function initializeTownEditor(request: (body: Record<string, unknown>) =>
       let serial=0
       const draw=():void=>{ const version=++serial;const image=new Image();const asset=walkers[npc.asset];portrait.src=portraits[npc.asset];image.onload=()=>{if(version!==serial)return;const ctx=preview.getContext('2d')!;ctx.clearRect(0,0,240,170);ctx.imageSmoothingEnabled=false;ctx.fillStyle='#eaf0e7';ctx.fillRect(0,0,240,170);ctx.strokeStyle='#72806e';ctx.beginPath();ctx.moveTo(12,145);ctx.lineTo(228,145);ctx.stroke();const bounds=standingBounds(image,asset.height);const width=bounds.width*npc.height/bounds.height;ctx.drawImage(image,bounds.x,bounds.y,bounds.width,bounds.height,120-width/2,145-npc.height,width,npc.height);ctx.fillStyle='#273c30';ctx.font='14px sans-serif';ctx.fillText(npc.height+' px',12,24)};image.src=asset.url }
       field(grid,'名前',npc.name,v=>{npc.name=v;button.textContent=v})
+      const roleLabel=el('label','図鑑の肩書き（任意・40文字まで）');roleLabel.className='field'
+      const role=el('input');role.type='text';role.maxLength=40;role.value=npc.journalRole ?? '';role.addEventListener('input',()=>{npc.journalRole=role.value;changed()});roleLabel.append(role);grid.append(roleLabel)
+      const descriptionLabel=el('label','キャラ詳細（任意・800文字まで）');descriptionLabel.className='field'
+      const description=el('textarea');description.rows=5;description.maxLength=800;description.value=npc.journalDescription ?? '';description.placeholder='未入力なら図鑑では説明を表示しません。';description.addEventListener('input',()=>{npc.journalDescription=description.value;changed()});descriptionLabel.append(description);grid.append(descriptionLabel)
       field(grid,'配置エリア',npc.area,v=>npc.area=v as typeof npc.area,areas)
       field(grid,'横位置（エリア内の座標）',npc.x,v=>npc.x=Number(v),undefined,[140,1460,1])
       field(grid,'街での身長（基準112px）',npc.height,v=>{npc.height=Number(v);draw()},undefined,[64,150,1])

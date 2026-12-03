@@ -80,7 +80,9 @@ try {
   await check('!!document.querySelector(".people-journal article img") && document.querySelector(".people-journal article p").textContent===""','portrait and name without unfinished description');
   await call('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true});await delay(250);
   await check('(()=>{const r=document.querySelector(".people-journal").getBoundingClientRect();return r.width<=innerWidth && r.height<=innerHeight})()','mobile journal fits viewport');
-  await evaluate('document.querySelector(".people-journal").close();localStorage.setItem("hanahakuCurrentUser",JSON.stringify({id:987654321}));people.openPeopleJournal(document.body);true');
+  await evaluate('document.querySelector(".people-journal").close();true');
+  await until('!document.querySelector(".people-journal")','previous journal removed');
+  await evaluate('localStorage.setItem("hanahakuCurrentUser",JSON.stringify({id:987654321}));people.openPeopleJournal(document.body);true');
   await check('document.querySelectorAll(".people-journal nav button")[2].disabled','another account has no conversation flag');
   if(errors.length) throw Error(errors.join('\n'));} finally {
   socket?.close(); chrome?.kill();

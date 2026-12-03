@@ -11,6 +11,10 @@ function validateTownContent(mixed $value): array
         if (!is_string($text) || trim($text) === '' || mb_strlen($text) > $max) throw new InvalidArgumentException("文章は1〜{$max}文字で入力してください。");
         return $text;
     };
+    $optionalText = static function (mixed $value, int $max): string {
+        if (!is_string($value) || mb_strlen($value) > $max) throw new InvalidArgumentException("図鑑の文章は{$max}文字以内で入力してください。");
+        return trim($value);
+    };
     $number = static function (mixed $n, float $min, float $max): float {
         if ((!is_int($n) && !is_float($n)) || !is_finite((float)$n) || $n < $min || $n > $max) throw new InvalidArgumentException("数値は{$min}〜{$max}で入力してください。");
         return (float)$n;
@@ -23,7 +27,9 @@ function validateTownContent(mixed $value): array
         $result['npcs'][$id] = ['name'=>$text($npc['name'] ?? null, 20), 'area'=>$area,
             'x'=>$number($npc['x'] ?? null, $area === 'atelier' ? 220 : 140, $area === 'atelier' ? 1060 : $widths[$area] - 140),
             'height'=>$number($npc['height'] ?? null, 64, 150), 'asset'=>$npc['asset'],
-            'portraitHeight'=>$number($npc['portraitHeight'] ?? null, .35, .79)];
+            'portraitHeight'=>$number($npc['portraitHeight'] ?? null, .35, .79),
+            'journalRole'=>$optionalText($npc['journalRole'] ?? '', 40),
+            'journalDescription'=>$optionalText($npc['journalDescription'] ?? '', 800)];
     }
     foreach (['petals','delivery'] as $id) {
         $quest = $value['quests'][$id] ?? [];
