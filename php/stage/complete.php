@@ -18,13 +18,14 @@ $stageId = filter_var($body['stageId'] ?? null, FILTER_VALIDATE_INT);
 if (!in_array($stageId, [2, 4, 6, 8, 10], true)) respond(['ok' => false, 'error' => 'このステージのクリア結果は保存できません。'], 422);
 
 $runId = $body['runId'] ?? null;
-if ($runId !== null && (!is_string($runId) || !preg_match('/^[a-f0-9]{32}$/D', $runId))) {
+if ($runId !== null && (!is_string($runId) || !preg_match('/^(?:[a-f0-9]{32}|[a-f0-9-]{36})$/D', $runId))) {
     respond(['ok' => false, 'error' => 'クリア記録IDが不正です。'], 422);
 }
 
 try {
     $progression = json_decode(file_get_contents(__DIR__ . '/progression.json'), true, 512, JSON_THROW_ON_ERROR);
     $rewards = array_column($progression['stages'], 'reward', 'id');
+    $repeatRewards = array_column($progression['stages'], 'repeatReward', 'id');
     $pdo->beginTransaction();
     $query = $pdo->prepare('SELECT coin, stage_data FROM users WHERE id = ? FOR UPDATE');
     $query->execute([$userId]);
@@ -55,7 +56,15 @@ try {
     $completedStories = isset($stageData['completedStories']) && is_array($stageData['completedStories'])
         ? array_values(array_unique(array_filter($stageData['completedStories'], static fn($id) => is_string($id) && preg_match('/^\d+:\d+$/', $id) === 1)))
         : [];
-    $reward = $alreadyCleared ? 0 : $rewards[$stageId];
+    $reward = $alreadyCleared ? ($runId === null ? 0 : ($repeatRewards[$stageId] ?? 0)) : $rewards[$stageId];
+    // 試験版で保存した出撃IDも二重加算しない。
+    if ($runId !== null && isset($stageData['rewardedRuns'][$runId])) {
+        if ((int)$stageData['rewardedRuns'][$runId] !== $stageId) {
+            $pdo->rollBack();
+            respond(['ok'=>false,'error'=>'クリア記録IDが別のステージで使用されています。'],422);
+        }
+        $receipt = ['stageId'=>$stageId, 'reward'=>0, 'experienceAward'=>0];
+    }
     if ($receipt !== null) {
         $coins = (int)$row['coin'];
         $reward = $receipt['reward'];

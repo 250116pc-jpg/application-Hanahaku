@@ -547,8 +547,8 @@ export class SelectStageScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 敵情報と契約候補の画像・名前・出現率を表示する
      * ================================== */
-    const enemyTitle = scene.add.text(cardX + 20, cardY - cardH / 2 + 20, stageRule ? '推奨Lv.' + stageRule.recommendedLevel + ' / 初回 ' + stageRule.reward + 'コイン' : '出現する敵', {
-      ...getTextStyle(18),
+    const enemyTitle = scene.add.text(cardX + 20, cardY - cardH / 2 + 20, stageRule ? '推奨Lv.' + stageRule.recommendedLevel + '\n初回 ' + stageRule.reward + ' / 周回 ' + stageRule.repeatReward + ' G' : '出現する敵', {
+      ...getTextStyle(16),
       color: '#51391f',
       fontStyle: 'bold',
       padding: { top: 0, bottom: 0, left: 0, right: 0 }
@@ -585,7 +585,7 @@ export class SelectStageScene extends Phaser.Scene {
         })).setOrigin(1, 0.5));
       });
     }
-    const enemyDetails = scene.add.text(cardX + 20, cardY - cardH / 2 + 60, enemySummary, {
+    const enemyDetails = scene.add.text(cardX + 20, cardY - cardH / 2 + (stageRule ? 80 : 60), enemySummary, {
       ...getTextStyle(pool.length ? 14 : 20),
       color: '#655039',
       padding: { top: 0, bottom: 0, left: 0, right: 0 }
@@ -679,7 +679,7 @@ export class SelectStageScene extends Phaser.Scene {
       }
     ) : null;
     // Reserve space only when the inventory button is shown.
-    if (isBattleStage) enemyDetails.setCrop(0, 0, cardW - 40, Math.max(0, cardH - 134));
+    if (isBattleStage) enemyDetails.setCrop(0, 0, cardW - 40, Math.max(0, cardH - (stageRule ? 154 : 134)));
 
     // ボタンのサイズも少し大きく (150x48 → 160x56)
     const formationBtn = createDialogButton(-120, popupH / 2 - 55, 160, 56, '編成を変更', 0xe2d4b8, 0xffffff, () => {

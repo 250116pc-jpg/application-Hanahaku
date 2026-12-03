@@ -101,7 +101,7 @@
   {
     "id": 12,
     "name": "治療薬",
-    "price": 1000,
+    "price": 300,
     "image": "yellow_flower.png",
     "frame": 9,
     "description": "花を治療し、花契できるようにするアイテムです。",

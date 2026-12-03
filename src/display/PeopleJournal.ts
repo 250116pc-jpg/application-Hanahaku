@@ -1,3 +1,6 @@
+import { readMetPeople, syncMetPeople } from '../Scene/HomeScene/peopleProgress'
+import { getTownContent, loadTownContent } from '../Scene/HomeScene/townContent'
+import { portraits } from '../Scene/HomeScene/townNpcAssets'
 import { bindDomGui } from '../utils/ui/dom-layout';
 /* ==================================
  * 期末テスト提出プログラム
@@ -38,21 +41,34 @@ export function openPeopleJournal(parent: HTMLElement): void {
   dialog.append(sheet)
   const list = dialog.querySelector('nav')!
   const detail = dialog.querySelector('article')!
+  const met = readMetPeople()
+  const content = getTownContent()
   const people = [
     { name: '主人公', role: '戦士', note: '花と契約して戦う、この物語の主人公。', known: true },
     { name: 'リューン', role: '花屋の店主', note: 'ショップで旅に使う道具を扱っている。', known: metShopkeeper },
-    { known: false }, { known: false }
+    ...(['priest', 'marietta', 'mio'] as const).map(id => ({ name: content.npcs[id].name, role: '', note: '', portrait: portraits[content.npcs[id].asset], known: met.includes(id) }))
   ]
   /* === [ 担当 : 250056 斎藤永聖 ] ===
    * 処理内容 : クリック・キー操作と終了時の後片付けを設定する
    * ================================== */
+  let selectedName = people[0]!.name
+  const drawPeople = (): void => {
+  list.replaceChildren()
   for (const person of people) {
     const entry = document.createElement('button')
     entry.type = 'button'
     entry.disabled = !person.known
     entry.textContent = person.known ? person.name! : '？　未記録'
+    if (!person.known && 'portrait' in person) {
+      const silhouette = new Image()
+      silhouette.src = person.portrait
+      silhouette.alt = ''
+      Object.assign(silhouette.style, {width:'28px', height:'32px', objectFit:'contain', filter:'brightness(0)', opacity:'.5', verticalAlign:'middle', marginRight:'6px'})
+      entry.prepend(silhouette)
+    }
     list.append(entry)
     entry.onclick = () => {
+      selectedName = person.name
       for (const other of list.children) other.setAttribute('aria-pressed', String(other === entry))
       const name = document.createElement('h3')
       name.textContent = person.name!
@@ -61,14 +77,30 @@ export function openPeopleJournal(parent: HTMLElement): void {
       const note = document.createElement('p')
       note.textContent = person.note!
       detail.replaceChildren(name, role, note)
-      if (person.name === 'リューン') {
+      const image = 'portrait' in person ? person.portrait : person.name === 'リューン' ? shopkeeper : undefined
+      if (image) {
         const portrait = new Image()
-        portrait.src = shopkeeper
-        portrait.alt = 'リューン'
+        portrait.src = image
+        portrait.alt = person.name
         detail.append(portrait)
       }
     }
   }
+  const selected = [...list.querySelectorAll('button')].find(button => !button.disabled && button.textContent === selectedName)
+  const initial = selected ?? list.querySelector('button')
+  initial?.click()
+  }
+  drawPeople()
+  void Promise.all([syncMetPeople(), loadTownContent()]).then(() => {
+    if (!dialog.isConnected) return
+    const met = readMetPeople()
+    people.slice(2).forEach((person, i) => {
+      const id = (['priest', 'marietta', 'mio'] as const)[i]!
+      person.known = met.includes(id)
+      person.name = getTownContent().npcs[id].name
+    })
+    drawPeople()
+  }).catch(() => { /* 通信失敗時も端末の会話済み記録で表示する。 */ })
   // Sample the same hinge positions in reverse when the journal closes.
   /* === [ 担当 : 250056 斎藤永聖 ] ===
    * 処理内容 : 本の開閉を角度ごとの描画でアニメーション表示する
