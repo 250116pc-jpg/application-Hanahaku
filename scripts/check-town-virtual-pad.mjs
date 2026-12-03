@@ -75,12 +75,14 @@ try {
   await check('s.townPad.container.visible && s.townPad.container.depth===80','town pad shown below town map');
   let pad=await padPoint();let finger={id:1,x:pad.x,y:pad.y};
   const start=await evaluate('player.x');
+  const scrollStart=await evaluate('s.cameras.main.scrollX');
   await touch('touchStart',[finger]);
   await delay(200);
   await check(`Math.abs(player.x-${start})<1`,'neutral pad does not move player');
   finger={id:1,x:pad.x+pad.r*.8,y:pad.y};
   await touch('touchMove',[finger]);await delay(350);
   await check(`player.x>${start}+60 && player.anims.currentAnim.key==="home-player-run"`,'dragging pad walks and animates player');
+  await check(`s.townPad.isHeld && s.cameras.main.scrollX>${scrollStart}+10`,'camera follows player while pad is held');
   await touch('touchEnd',[finger]);
   const released=await evaluate('player.x');await delay(300);
   await check(`Math.abs(player.x-${released})<1 && !s.townPad.isHeld && s.townPad.knob.x===0`,'release stops movement without a ground-tap destination');

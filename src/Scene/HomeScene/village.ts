@@ -124,7 +124,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
 /* === [ 担当 : 250116 中村伊安 ] ===
  * 処理内容 : 村の表示範囲とスクロール操作を設定する
  * ================================== */
-export function setupVillageScroll(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, travelling: () => boolean, worldWidth: number, blocked: () => boolean): void {
+export function setupVillageScroll(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, travelling: () => boolean, worldWidth: number, blocked: () => boolean, manualInputBlocked: () => boolean = () => false): void {
   const camera = scene.cameras.main
   const sx = scene.scale.width / 1280 * TOWN_ZOOM
   camera.setBounds(0, 0, worldWidth * sx, scene.scale.height)
@@ -133,12 +133,12 @@ export function setupVillageScroll(scene: Phaser.Scene, player: Phaser.GameObjec
   let startScroll = camera.scrollX
   const down = (): void => { startScroll = camera.scrollX }
   const move = (pointer: Phaser.Input.Pointer): void => {
-    if (pointer.isDown && !blocked() && !travelling() && pointer.getDistance() >= 10) {
+    if (pointer.isDown && !blocked() && !manualInputBlocked() && !travelling() && pointer.getDistance() >= 10) {
       camera.scrollX = clamp(startScroll + pointer.downX - pointer.x)
     }
   }
   const wheel = (_pointer: Phaser.Input.Pointer, _objects: Phaser.GameObjects.GameObject[], dx: number, dy: number): void => {
-    if (!blocked() && !travelling()) camera.scrollX = clamp(camera.scrollX + (dx || dy))
+    if (!blocked() && !manualInputBlocked() && !travelling()) camera.scrollX = clamp(camera.scrollX + (dx || dy))
   }
   const update = (): void => {
     if (!blocked() && travelling()) camera.scrollX = clamp(Phaser.Math.Linear(camera.scrollX, player.x - scene.scale.width / 2, .12))
