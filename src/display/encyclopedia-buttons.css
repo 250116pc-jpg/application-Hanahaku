@@ -286,6 +286,9 @@ html[data-menu-button-size="large"] .flower-book-screen .book-tab {
   flex-shrink: 0;
 }
 .encyclopedia-book-ui .people-journal-link {
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
   box-sizing: border-box;
   flex-shrink: 0;
   width: 7.2cqw;

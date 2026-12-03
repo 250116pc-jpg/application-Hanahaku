@@ -65,9 +65,12 @@ try {
   await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:4});
   original = await request({action:'townContent'});
   let testHeight=original.content.npcs.priest.height===114?113:114;
+  const profileText='図鑑連携テスト\n街で会った人物の紹介文です。';
   await call('Page.navigate',{url:`http://127.0.0.1:${port}/admin/`});
   await until('document.querySelector("#town-editor canvas") && !document.querySelector("#town-editor fieldset").disabled','editor loaded');
-  await check('document.querySelectorAll("#town-editor textarea").length===15','all dialogue variants editable');
+  await check('document.querySelectorAll("[data-town-panel=messages] textarea").length===15','all dialogue variants editable');
+  await evaluate(`(()=>{const field=[...document.querySelectorAll('#town-editor label')].find(x=>x.textContent.startsWith('図鑑の肩書き')).querySelector('input');field.value='図鑑連携テスト';field.dispatchEvent(new Event('input',{bubbles:true}));const note=[...document.querySelectorAll('#town-editor label')].find(x=>x.textContent.startsWith('キャラ詳細')).querySelector('textarea');note.value=${JSON.stringify(profileText)};note.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+
   await evaluate(`(()=>{const field=[...document.querySelectorAll('#town-editor label')].find(x=>x.textContent.startsWith('街での身長')).querySelector('input');field.value='${testHeight}';field.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#town-editor button[type=submit]').click();return true})()`);
   await until('document.querySelector("#town-editor .status").textContent.startsWith("保存しました")','save through admin');saved=true;
   testHeight++;
@@ -75,6 +78,8 @@ try {
   await until('document.querySelector("#town-editor .status").textContent.startsWith("保存しました")','second save');
   const content=await request({action:'townContent'});if(content.content.npcs.priest.height!==testHeight)throw new Error('Saved size mismatch');
   console.log('PASS admin UI saves size through real API');
+  if(content.content.npcs.priest.journalDescription!==profileText || content.content.npcs.priest.journalRole!=='図鑑連携テスト')throw new Error('Profile not saved');
+  console.log('PASS admin profile fields save through API');
   await evaluate('window.scrollTo(0,0);true');await delay(300);
   const shot=await call('Page.captureScreenshot',{format:'png'});writeFileSync(new URL('../review-assets/town-admin-editor.png',import.meta.url),Buffer.from(shot.data,'base64'));
   await evaluate('[...document.querySelectorAll(".town-tabs button")].find(b=>b.textContent==="会話文").click();true');
@@ -90,7 +95,11 @@ try {
   await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.hud?.isReady)','game');
   await evaluate('window.game=window.__battlePreviewGame;game.scene.stop("StageScene");game.registry.set("home-town-area","plaza");game.scene.start("HomeScene");window.s=game.scene.getScene("HomeScene");true');
   await until('game.scene.isActive("HomeScene") && !!s.children.getByName("town-npc-priest")','town');
-  await check(`Math.abs(s.children.getByName("town-npc-priest").displayHeight-${testHeight})<.01`,'saved size appears in game after reload');
+  await check(`Math.abs(s.children.getByName("town-npc-priest").scaleY*s.children.getByName("town-npc-priest").texture.get("standing").height-${testHeight})<.01`,'saved size appears in game after reload');
+  await evaluate('(async()=>{localStorage.removeItem("hanahakuCurrentUser");localStorage.setItem("hanahakuMetPeople:guest",JSON.stringify(["priest"]));const people=await import("/src/display/PeopleJournal.ts");people.openPeopleJournal(document.body);return true})()');
+  await delay(500);
+  await evaluate('document.querySelectorAll(".people-journal nav button")[2].click();true');
+  await check(`document.querySelector('.people-journal article strong').textContent==='図鑑連携テスト' && document.querySelector('.people-journal article p').textContent===${JSON.stringify(profileText)}`,'saved profile appears in character journal');
   if(errors.length)throw new Error(errors.join('\n'));
   console.log('PASS admin configuration end-to-end');
 } catch (error) {
