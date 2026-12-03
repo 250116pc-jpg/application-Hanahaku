@@ -18,6 +18,7 @@ import buttonArtwork from '../assets/ui/training_button_wood.png';
 import selectedTabArtwork from '../assets/ui/training_tab_wood_selected.png';
 import titleOrnament from '../assets/ui/training_title_ornament.png';
 import compactButtonArtwork from '../assets/ui/training_button_wood_square.png';
+import maxButtonArtwork from '../assets/ui/training_button_wood_max.png';
 import skillDefinitions from '../../php/skill/skills.json';
 import { getMenuButtonDimensions } from '../display/MenuButtonLayout';
 import { requestShop, shopCatalog } from './shop/ShopApi';
@@ -152,6 +153,7 @@ export class TrainingScene extends Phaser.Scene {
     this.load.image('training-button', buttonArtwork);
     this.load.image('training-tab', selectedTabArtwork);
     this.load.image('training-compact-button', compactButtonArtwork);
+    this.load.image('training-max-button', maxButtonArtwork);
     this.load.image('training-title-ornament', titleOrnament);
 
     // 栄養剤、種、花、スキルの画像を読み込む
@@ -181,7 +183,8 @@ export class TrainingScene extends Phaser.Scene {
     const buttonFrames: Array<[string, number, number, number, number]> = [
       ['training-button', 25, 122, 2122, 459],
       ['training-tab', 9, 102, 2154, 492],
-      ['training-compact-button', 74, 81, 1106, 1098]
+      ['training-compact-button', 74, 81, 1106, 1098],
+      ['training-max-button', 48, 48, 1808, 728]
     ];
     buttonFrames.forEach(([key, x, y, width, height]) => {
       const texture = this.textures.get(key);
@@ -316,7 +319,8 @@ export class TrainingScene extends Phaser.Scene {
     action: () => void,
     selected = false,
     enabled = true,
-    highlight = false
+    highlight = false,
+    textureOverride?: string
   ): Phaser.GameObjects.Text {
     // メニューのボタンサイズ設定を使い、共通部品で画像・文字・クリック範囲をまとめて作る
     const dimensions = getMenuButtonDimensions(w, h);
@@ -324,12 +328,15 @@ export class TrainingScene extends Phaser.Scene {
       centerY = y + h / 2;
     const isTab = h === 58;
     const isCompact = w <= 54;
-    const texture = isCompact
+    const texture = textureOverride ?? (isCompact
       ? 'training-compact-button'
       : (isTab || highlight) && selected
         ? 'training-tab'
-        : 'training-button';
+        : 'training-button');
     const large = dimensions.fontScale > 1;
+    const imageWidth = large ? dimensions.width : isCompact ? Math.min(46, w + 8) : isTab ? w : w + 8;
+    const imageHeight = large ? dimensions.height : isCompact ? Math.min(46, h + 8) : isTab ? h : h + 7;
+    const frame = this.textures.getFrame(texture, 'rect');
     return createImageButton(this, {
       parent: this.content,
       x: centerX,
@@ -340,8 +347,9 @@ export class TrainingScene extends Phaser.Scene {
       frame: 'rect',
       label,
       layoutId: `TrainingScene.${label}`,
-      imageWidth: large ? dimensions.width : isCompact ? Math.min(46, w + 8) : isTab ? w : w + 8,
-      imageHeight: large ? dimensions.height : isCompact ? Math.min(46, h + 8) : isTab ? h : h + 7,
+      imageWidth,
+      // 専用画像を指定したボタンは、枠がつぶれないように縦横比を保つ
+      imageHeight: textureOverride ? imageWidth * frame.height / frame.width : imageHeight,
       textStyle: {
         fontSize: (isCompact ? (w < 32 ? 20 : 24) : 18) * dimensions.fontScale,
         resolution: 2
@@ -545,11 +553,21 @@ export class TrainingScene extends Phaser.Scene {
       this.content.add(this.add.rectangle(592, 212, 1, 48, 0xb88c40));
       const skillName = this.text(617, 212, skill?.name ?? 'スキル未設定', 32, COLORS.ink).setOrigin(0, 0.5);
       if (skillName.width > 599) skillName.setScale(599 / skillName.width);
-      this.content.add(this.add.rectangle(488, 250, 728, 1, 0xc5aa76).setOrigin(0, 0.5));
-      this.content.add(this.add.rectangle(824, 285, 1, 46, 0xc5aa76));
-      this.content.add(this.add.rectangle(488, 435, 728, 1, 0xc5aa76).setOrigin(0, 0.5));
-    } else this.text(488, 183, 'レベル強化', 23);
-    this.text(488, isSkillUpgrade ? 262 : 226,
+    } else {
+      this.text(488, 212, 'レベル強化', 30).setOrigin(0, 0.5);
+      // ステータスの変化は見出しの右側にまとめ、目標レベルの操作と重ならないようにする
+      if (preview.used)
+        this.text(1216, 212,
+          `HP ${flower.stats.hp} → ${preview.stats?.hp} ／ ATK ${flower.stats.atk} → ${preview.stats?.atk}`,
+          16, COLORS.green
+        ).setOrigin(1, 0.5);
+    }
+
+    // 両タブで区切り線、目標レベル、素材、下部の操作を同じ位置にそろえる
+    this.content.add(this.add.rectangle(488, 250, 728, 1, 0xc5aa76).setOrigin(0, 0.5));
+    this.content.add(this.add.rectangle(824, 285, 1, 46, 0xc5aa76));
+    this.content.add(this.add.rectangle(488, 435, 728, 1, 0xc5aa76).setOrigin(0, 0.5));
+    this.text(488, 262,
       preview.used
         ? `Lv.${currentLevel}  →  Lv.${preview.afterLevel}`
         : `Lv.${currentLevel} / ${maxLevel}`,
@@ -558,48 +576,35 @@ export class TrainingScene extends Phaser.Scene {
     );
 
     // 目標レベルを変更するボタンを表示
-    this.text(isSkillUpgrade ? 848 : 786, isSkillUpgrade ? 279 : 226, '目標', isSkillUpgrade ? 18 : 14);
-    this.button(isSkillUpgrade ? 904 : 830, isSkillUpgrade ? 270 : 218, isSkillUpgrade ? 36 : 26, isSkillUpgrade ? 36 : 24, '−', () => {
+    this.text(848, 279, '目標', 18);
+    this.button(904, 270, 36, 36, '−', () => {
       this.chooseTarget(this.targetLevel - 1);
       this.render();
     }, false, !this.upgrading && this.targetLevel > currentLevel + 1);
-    this.text(isSkillUpgrade ? 975 : 892, isSkillUpgrade ? 288 : 230, 'Lv.' + this.targetLevel, isSkillUpgrade ? 23 : 19).setOrigin(0.5);
+    this.text(990, 288, 'Lv.' + this.targetLevel, 23).setOrigin(0.5);
     const reachableLevel = this.maximumTarget(flower);
-    this.button(isSkillUpgrade ? 1008 : 930, isSkillUpgrade ? 270 : 218, isSkillUpgrade ? 36 : 26, isSkillUpgrade ? 36 : 24, '＋', () => {
+    this.button(1040, 270, 36, 36, '＋', () => {
       this.chooseTarget(this.targetLevel + 1);
       this.render();
     }, false, !this.upgrading && this.inventoryStatus === 'ready' && this.targetLevel < reachableLevel);
-    this.button(isSkillUpgrade ? 1120 : 1122, isSkillUpgrade ? 268 : 215, isSkillUpgrade ? 96 : 90, isSkillUpgrade ? 38 : 32, isSkillUpgrade ? '最大' : '上限', () => {
+    this.button(1120, 268, 96, 38, '最大', () => {
       this.chooseTarget(reachableLevel);
       this.render();
-    }, false, !this.upgrading && this.inventoryStatus === 'ready' && reachableLevel > currentLevel);
-    // 強化前と強化後のステータス・経験値を表示
-    if (!isSkillUpgrade && preview.used)
-      this.text(851, 258,
-        'HP ' +
-          flower.stats.hp +
-          ' → ' +
-          preview.stats?.hp +
-          ' ／ ATK ' +
-          flower.stats.atk +
-          ' → ' +
-          preview.stats?.atk,
-        14,
-        COLORS.green
-      );
+    }, false, !this.upgrading && this.inventoryStatus === 'ready' && reachableLevel > currentLevel, false, 'training-max-button');
+    // 強化前と強化後の累計経験値を表示
     this.expText = this.text(
       488,
-      isSkillUpgrade ? 298 : 258,
+      298,
       `累計EXP  ${BigInt(currentExp).toLocaleString('ja-JP')}${preview.used ? `  →  ${preview.afterExp.toLocaleString('ja-JP')}` : ''}`,
       16,
       COLORS.muted
     );
 
-    if (isSkillUpgrade && this.expText.width > 320) this.expText.setScale(320 / this.expText.width);
+    if (this.expText.width > 320) this.expText.setScale(320 / this.expText.width);
 
     // 現在の経験値に合わせてゲージを表示
-    this.content.add(this.add.rectangle(488, isSkillUpgrade ? 326 : 279, 728, 3, 0xd8ceb4).setOrigin(0, 0.5));
-    this.expGaugeFill = this.add.rectangle(488, isSkillUpgrade ? 326 : 279, 0, 3, 0xa99150).setOrigin(0, 0.5);
+    this.content.add(this.add.rectangle(488, 326, 728, 3, 0xd8ceb4).setOrigin(0, 0.5));
+    this.expGaugeFill = this.add.rectangle(488, 326, 0, 3, 0xa99150).setOrigin(0, 0.5);
     this.content.add(this.expGaugeFill);
     this.updateExperienceGauge(
       Math.min(
@@ -611,28 +616,28 @@ export class TrainingScene extends Phaser.Scene {
     );
     // 素材の読み込み状態に合わせて表示を切り替える
     if (this.inventoryStatus === 'loading') {
-      this.text(488, isSkillUpgrade ? 345 : 315, '所持している素材を読み込み中…', 18, COLORS.muted);
+      this.text(488, 345, '所持している素材を読み込み中…', 18, COLORS.muted);
     } else if (this.inventoryStatus === 'error') {
-      this.text(488, isSkillUpgrade ? 345 : 310, this.wrapped(this.inventoryError, 36), 17, '#9b4739');
-      this.button(1040, isSkillUpgrade ? 354 : 363, 176, 40, '再読み込み', () => {
+      this.text(488, 345, this.wrapped(this.inventoryError, 36), 17, '#9b4739');
+      this.button(1040, 354, 176, 40, '再読み込み', () => {
         void this.reloadAfterUpgradeError();
       });
     } else {
       const owned = materials.filter(item => (this.inventory[String(item.id)] ?? 0) > 0);
       if (!owned.length)
-        this.text(488, isSkillUpgrade ? 345 : 315, isSkillUpgrade ? '種を所持していません。' : '栄養剤を所持していません。', 19, COLORS.muted);
+        this.text(488, 345, isSkillUpgrade ? '種を所持していません。' : '栄養剤を所持していません。', 19, COLORS.muted);
 
-      // 素材が少ないときはカードを広くし、アイコンと操作ボタンを見やすくする
-      const cardWidth = isSkillUpgrade ? Math.min(216, Math.floor((704 - (owned.length - 1) * 16) / Math.max(1, owned.length))) : 128;
+      // 素材の種類数にかかわらず、全5種類が並ぶときの幅で左から表示する
+      const cardWidth = 128;
       // カードを押すと使用数を増やし、右上の丸いボタンで減らす
       owned.forEach((item, index) => {
         const x = 488 + index * (cardWidth + 16);
-        const y = isSkillUpgrade ? 340 : 293;
-        const cardHeight = isSkillUpgrade ? 80 : 90;
+        const y = 340;
+        const cardHeight = 80;
         const quantity = this.selectedMaterials[String(item.id)] ?? 0;
         const ownedCount = this.inventory[String(item.id)] ?? 0;
         this.box(x, y, cardWidth, cardHeight, quantity ? 0xffeac1 : 0xf1e6cf, 6, quantity ? 0xcf943b : 0xd6c29b);
-        this.text(x + 12, y + 8, item.name, isSkillUpgrade ? 14 : 13);
+        this.text(x + 12, y + 8, item.name, 14);
         this.text(x + 12, y + 28, `所持 ${ownedCount} → ${ownedCount - quantity}`, 11, COLORS.muted);
         const image = this.add.image(x + 30, y + 59, `training-nutrient-${item.id}`);
         image.setScale(36 / Math.max(image.width, image.height));
@@ -674,12 +679,10 @@ export class TrainingScene extends Phaser.Scene {
         minus.on('pointerup', () => { if (canDecrease) change(-1); });
       });
     }
-    this.text(488, isSkillUpgrade ? 452 : 400, `合計 ${preview.used}個 ／ 獲得EXP +${preview.gain.toLocaleString('ja-JP')}`, isSkillUpgrade ? 18 : 16, COLORS.green);
-    if (!isSkillUpgrade && preview.discarded > 0)
-      this.text(488, 423, `上限超過の ${preview.discarded.toLocaleString('ja-JP')} EXP は加算されません。`, 13, '#9b4739');
+    this.text(488, 452, `合計 ${preview.used}個 ／ 獲得EXP +${preview.gain.toLocaleString('ja-JP')}`, 18, COLORS.green);
 
     // 選択した素材を解除し、目標を次のレベルに戻す
-    this.button(isSkillUpgrade ? 850 : 835, isSkillUpgrade ? 443 : 434, isSkillUpgrade ? 140 : 125, 38, '選択解除', () => {
+    this.button(856, 446, 128, 34, '選択解除', () => {
       this.selectedMaterials = {};
       this.targetPlan = undefined;
       this.targetLevel = Math.min(maxLevel, currentLevel + 1);
@@ -698,9 +701,9 @@ export class TrainingScene extends Phaser.Scene {
     const message = this.upgrading
       ? '強化しています…'
       : this.upgradeMessage || shortage || preview.reason ||
-        (isSkillUpgrade && preview.discarded > 0 ? `上限超過の ${preview.discarded.toLocaleString('ja-JP')} EXP は加算されません。` : '');
-    this.upgradeStatusText = this.text(488, isSkillUpgrade ? 500 : 447, this.wrapped(message, isSkillUpgrade ? 60 : 23), isSkillUpgrade ? 11 : 13, isSkillUpgrade ? '#fff1d0' : COLORS.muted).setLineSpacing(3);
-    this.upgradeButtonLabel = this.button(isSkillUpgrade ? 1006 : 986, isSkillUpgrade ? 440 : 430, 200, 46, this.upgrading ? '強化中…' : '強化', () => {
+        (preview.discarded > 0 ? `上限超過の ${preview.discarded.toLocaleString('ja-JP')} EXP は加算されません。` : '');
+    this.upgradeStatusText = this.text(488, 500, this.wrapped(message, 60), 11, '#fff1d0').setLineSpacing(3);
+    this.upgradeButtonLabel = this.button(1020, 441, 172, 40, this.upgrading ? '強化中…' : '強化', () => {
       void this.upgradeLevel(flower);
     }, true, !this.upgrading && !this.upgradeResultUnknown && this.flowersStatus === 'ready' && this.inventoryStatus === 'ready' && !preview.reason && preview.used > 0, true);
 
