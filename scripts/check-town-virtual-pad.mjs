@@ -115,7 +115,7 @@ try {
   await evaluate('game.scene.stop("HomeScene");game.registry.set("home-town-area","atelier");game.scene.start("HomeScene");true');
   await until('game.scene.isActive("HomeScene") && s.townPad?.zone.input.enabled','home area');
   await evaluate('window.player=s.children.getByName("town-player");true');await delay(300);
-  const facility=()=>screenPoint('s.children.getByName("town-scenery").list.find(o=>o.type==="Text"&&o.text==="図鑑")');
+  const facility=()=>screenPoint('s.children.getByName("town-scenery").list.find(o=>o.name==="town-facility-EncyclopediaScene")');
   const facilityPoint=await facility();await tap(facilityPoint.x,facilityPoint.y);await delay(150);
   await check('game.scene.isActive("HomeScene") && player.anims.currentAnim.key==="home-player-run"','facility tap walks before entering');
   pad=await padPoint();finger={id:1,x:pad.x-pad.r*.8,y:pad.y};await touch('touchStart',[finger]);await delay(150);await touch('touchEnd',[finger]);await delay(250);

@@ -1,3 +1,4 @@
+import { drawShopSymbol, drawTownLandmark } from './townLandmarks'
 import townPaving from '../../assets/stage/town/limestone-paving.png'
 import { TOWN_ZOOM } from './townScale'
 import { registerGui } from '../../utils/ui/layout';
@@ -49,63 +50,55 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   prepareTownProps(scene)
   drawTownFeature(scene, world, area)
   drawTownGround(scene, world, area)
-  const exitStops: VillageStop[] = Object.entries(area.exits).map(([side, exit]) => ({
-    x: side === 'branch' ? area.width / 2 : side === 'left' ? 92 : area.walkBounds ? area.walkBounds.max - 20 : area.width - 92,
-    door: side === 'branch' ? area.width / 2 : side === 'left' ? 60 : area.width - 60,
-    key: '', label: (side === 'left' ? '← ' : '') + exit.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : ''),
-    width: side === 'branch' ? 220 : 160, area: exit.area, scene: exit.scene,
-  }))
-  const caption = (x: number, y: number, value: string): Phaser.GameObjects.Text => {
-    const text = scene.add.text(x, y, value, {
-      fontFamily: '"Yu Gothic", sans-serif', fontSize: '17px', color: '#f1e8ce',
-      stroke: '#302d25', strokeThickness: 3, shadow: { offsetY: 2, color: '#211d17', blur: 2, fill: true },
-    }).setOrigin(.5, 1)
-    world.add(text)
-    return text
-  }
+  const exitStops: VillageStop[] = Object.entries(area.exits)
+    // These routes continue along the main road and use the edge travel prompt.
+    .filter(([, exit]) => exit.area !== 'gate' && exit.scene !== 'AreaSelectScene')
+    .map(([side, exit]) => ({
+      x: side === 'branch' ? area.width / 2 : side === 'left' ? 92 : area.walkBounds ? area.walkBounds.max - 20 : area.width - 92,
+      door: side === 'branch' ? area.width / 2 : side === 'left' ? 60 : area.width - 60,
+      key: '', label: (side === 'left' ? '← ' : '') + exit.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : ''),
+      width: side === 'branch' ? 220 : 160, area: exit.area, scene: exit.scene,
+    }))
   const wire = (hit: Phaser.GameObjects.GameObject, stop: VillageStop): void => {
     hit.setInteractive({ useHandCursor: true })
     hit.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) select(stop) })
   }
   for (const stop of [...area.stops, ...exitStops]) {
-    if (stop.key) {
-      trimFrame(scene, stop.key)
-      const art = scene.add.image(stop.x, 558, stop.key, 'building').setOrigin(.5, 1)
-        .setName('town-building-' + stop.scene)
-      const buildingTint = stop.scene === 'ShopScene' ? 0xf0debe : 0xffffff
-      art.setScale(stop.width / art.width).setTint(buildingTint)
+    const buildingKey = stop.key || (stop.area === 'atelier' ? 'home-house2' : '')
+    if (buildingKey) {
+      trimFrame(scene, buildingKey)
+      const art = scene.add.image(stop.area === 'atelier' ? Math.max(stop.x, 182) : stop.door, 558, buildingKey, 'building').setOrigin(.5, 1)
+        .setName(stop.area === 'atelier' ? 'town-landmark-atelier' : 'town-building-' + stop.scene)
+      const buildingTint = stop.scene === 'ShopScene' ? 0xf0debe : stop.area === 'atelier' ? 0xe3ead8 : 0xffffff
+      // Limit both dimensions so a tall, narrow sprite cannot fill the viewport.
+      art.setScale(Math.min((stop.area === 'atelier' ? 340 : stop.width) / art.width, (stop.area === 'atelier' ? 210 : 224) / art.height)).setTint(buildingTint)
       world.add(art)
       wire(art, stop)
+      if (stop.scene === 'ShopScene') {
+        const x = stop.door + Math.min(art.displayWidth / 2 - 18, 60)
+        const symbol = drawShopSymbol(scene, x, 458)
+        const symbolHit = scene.add.zone(x, 447, 58, 66)
+        world.add([symbol, symbolHit])
+        wire(symbolHit, stop)
+      }
       art.on('pointerover', () => art.setTint(0xffe5aa))
       art.on('pointerout', () => art.setTint(buildingTint))
-      // A quiet entrance label replaces the freestanding billboard.
-      const name = caption(stop.door, 444, stop.label)
-      wire(name, stop)
     } else if (stop.prop) {
       drawInteractiveProp(scene, world, stop)
-      const zone = scene.add.zone(stop.x, 520, 116, 92)
+      const zone = scene.add.zone(stop.x, 520, 116, 92).setName('town-facility-' + stop.scene)
       world.add(zone)
       wire(zone, stop)
-      const name = caption(stop.x, 482, stop.label)
-      wire(name, stop)
-    } else if (stop.notice) {
-      const board = scene.add.image(stop.x, 558, 'home-props', 'noticeboard').setOrigin(.5, 1).setScale(1.55)
-      const papers = scene.add.image(stop.x, 506, 'home-props', 'papers').setScale(.65)
-      world.add([board, papers])
-      wire(board, stop)
-      const name = caption(stop.x, 453, stop.label)
-      wire(name, stop)
     } else {
-      const sign = scene.add.image(stop.x, 558, 'home-props', 'signpost').setOrigin(.5, 1).setScale(1.5)
-        .setName('town-waypost')
-      world.add(sign)
-      const hit = scene.add.zone(stop.x, 519, 98, 92)
-      world.add(hit)
+      const destination = stop.notice ? 'requests' : stop.area
+      if (!destination) continue
+      const hitHeight = destination === 'requests' ? 96 : destination === 'market' ? 136 : 70
+      const landmark = drawTownLandmark(scene, stop.x, destination)
+      const hit = scene.add.zone(stop.x, 558 - hitHeight / 2, stop.width, hitHeight)
+        .setName('town-landmark-hit-' + destination)
+      world.add([landmark, hit])
       wire(hit, stop)
-      const name = caption(stop.x, 477, stop.label)
-      wire(name, stop)
-      hit.on('pointerover', () => sign.setTint(0xffe5b8))
-      hit.on('pointerout', () => sign.clearTint())
+      hit.on('pointerover', () => landmark.setAlpha(.82))
+      hit.on('pointerout', () => landmark.setAlpha(1))
     }
   }
   const hud = scene.add.container(0, 0).setScale(sx, sy).setScrollFactor(0).setDepth(30)

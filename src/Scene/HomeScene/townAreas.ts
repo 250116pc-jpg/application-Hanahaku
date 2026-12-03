@@ -48,7 +48,7 @@ export const townAreas: Record<TownAreaId, TownArea> = {
     ],
     stops: [
       { x: 430, door: 530, key: 'home-house2', label: 'ショップ', width: 480, scene: 'ShopScene' },
-      { x: 1080, door: 1195, key: 'home-house2', label: '育成', width: 530, scene: 'TrainingScene' },
+      { x: 1080, door: 1195, key: 'home-house1', label: '育成', width: 530, scene: 'TrainingScene' },
     ],
   },
   avenue: {
