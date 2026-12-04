@@ -1,24 +1,8 @@
-import { drawShopSymbol, drawTownLandmark } from './townLandmarks'
-import townPaving from '../../assets/stage/town/limestone-paving.png'
-import { TOWN_ZOOM } from './townScale'
-import { registerGui } from '../../utils/ui/layout';
-/* ==================================
- * 期末テスト提出プログラム
- * 学籍番号：250116
- * 氏名：中村伊安
- * ================================== */
 import Phaser from 'phaser'
-import house1 from '../../assets/stage/MedievalHousesFree/MedievalHousesFree/House_1.png'
-import house2 from '../../assets/stage/MedievalHousesFree/MedievalHousesFree/House_2.png'
-import tavern from '../../assets/stage/MedievalShopsFree/MedievalShopsFree/Tavern.png'
-import props from '../../assets/stage/Cainos/Pixel Art Platformer - Village Props/Texture/TX Village Props.png'
+import { TOWN_ZOOM } from './townScale'
+import { registerGui } from '../../utils/ui/layout'
 import type { TownArea, VillageStop } from './townAreas'
-import { prepareTownProps, drawTownGround, drawTownFeature, drawInteractiveProp } from './townScenery'
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 村の表示部品を定義する
- * ================================== */
-export const villageAssets = { 'home-house1': house1, 'home-house2': house2, 'home-tavern': tavern, 'home-props': props, 'town-paving': townPaving }
+import { createAtelierDoor, drawTownScenery } from './townScenery'
 
 // 素材の透明な余白を除いたフレーム。元の画像ファイルは変更しない。
 export function trimFrame(scene: Phaser.Scene, key: string, frame = 'building', alphaThreshold = 0): void {
@@ -41,73 +25,53 @@ export function trimFrame(scene: Phaser.Scene, key: string, frame = 'building', 
   texture.setFilter(Phaser.Textures.FilterMode.NEAREST)
 }
 
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 村の画像と施設を配置する
- * ================================== */
-export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop: VillageStop) => void): Phaser.GameObjects.Text {
+export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop: VillageStop) => void) {
   const sx = scene.scale.width / 1280, sy = scene.scale.height / 720
-  const world = scene.add.container(0, 558 * sy * (1 - TOWN_ZOOM)).setScale(sx * TOWN_ZOOM, sy * TOWN_ZOOM).setName('town-scenery')
-  prepareTownProps(scene)
-  drawTownFeature(scene, world, area)
-  drawTownGround(scene, world, area)
-  const exitStops: VillageStop[] = Object.entries(area.exits)
-    // These routes continue along the main road and use the edge travel prompt.
-    .filter(([, exit]) => exit.area !== 'gate' && exit.scene !== 'AreaSelectScene')
-    .map(([side, exit]) => ({
-      x: side === 'branch' ? area.width / 2 : side === 'left' ? 92 : area.walkBounds ? area.walkBounds.max - 20 : area.width - 92,
-      door: side === 'branch' ? area.width / 2 : side === 'left' ? 60 : area.width - 60,
-      key: '', label: (side === 'left' ? '← ' : '') + exit.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : ''),
-      width: side === 'branch' ? 220 : 160, area: exit.area, scene: exit.scene,
-    }))
-  const wire = (hit: Phaser.GameObjects.GameObject, stop: VillageStop): void => {
-    hit.setInteractive({ useHandCursor: true })
-    hit.on('pointerup', (pointer: Phaser.Input.Pointer) => { if (pointer.getDistance() < 10) select(stop) })
+  const world = scene.add.container(0, 558 * sy * (1 - TOWN_ZOOM))
+    .setScale(sx * TOWN_ZOOM, sy * TOWN_ZOOM).setName('town-scenery')
+  drawTownScenery(scene, world, area)
+  const openDoor = area.id === 'atelier' ? createAtelierDoor(scene, world) : undefined
+
+  const addStop = (stop: VillageStop, name: string, y: number, height: number): void => {
+    const caption = scene.add.text(stop.x, y, stop.label, {
+      fontFamily: '"Yu Gothic", sans-serif', fontSize: '14px', fontStyle: 'bold',
+      color: '#fff4db', backgroundColor: '#33282ad9', padding: { x: 8, y: 4 },
+    }).setOrigin(.5).setName(name + '-caption')
+    const hit = scene.add.zone(stop.x, 558 - height / 2, stop.width, height)
+      .setName(name).setInteractive({ useHandCursor: true })
+    hit.on('pointerover', () => caption.setColor('#ffd58b'))
+    hit.on('pointerout', () => caption.setColor('#fff4db'))
+    hit.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.getDistance() < 10) select(stop)
+    })
+    world.add([caption, hit])
   }
-  for (const stop of [...area.stops, ...exitStops]) {
-    const buildingKey = stop.key || (stop.area === 'atelier' ? 'home-house2' : '')
-    if (buildingKey) {
-      trimFrame(scene, buildingKey)
-      const art = scene.add.image(stop.area === 'atelier' ? Math.max(stop.x, 182) : stop.door, 558, buildingKey, 'building').setOrigin(.5, 1)
-        .setName(stop.area === 'atelier' ? 'town-landmark-atelier' : 'town-building-' + stop.scene)
-      const buildingTint = stop.scene === 'ShopScene' ? 0xf0debe : stop.area === 'atelier' ? 0xe3ead8 : 0xffffff
-      // Limit both dimensions so a tall, narrow sprite cannot fill the viewport.
-      art.setScale(Math.min((stop.area === 'atelier' ? 340 : stop.width) / art.width, (stop.area === 'atelier' ? 210 : 224) / art.height)).setTint(buildingTint)
-      world.add(art)
-      wire(art, stop)
-      if (stop.scene === 'ShopScene') {
-        const x = stop.door + Math.min(art.displayWidth / 2 - 18, 60)
-        const symbol = drawShopSymbol(scene, x, 458)
-        const symbolHit = scene.add.zone(x, 447, 58, 66)
-        world.add([symbol, symbolHit])
-        wire(symbolHit, stop)
-      }
-      art.on('pointerover', () => art.setTint(0xffe5aa))
-      art.on('pointerout', () => art.setTint(buildingTint))
-    } else if (stop.prop) {
-      drawInteractiveProp(scene, world, stop)
-      const zone = scene.add.zone(stop.x, 520, 116, 92).setName('town-facility-' + stop.scene)
-      world.add(zone)
-      wire(zone, stop)
-    } else {
-      const destination = stop.notice ? 'requests' : stop.area
-      if (!destination) continue
-      const hitHeight = destination === 'requests' ? 96 : destination === 'market' ? 136 : 70
-      const landmark = drawTownLandmark(scene, stop.x, destination)
-      const hit = scene.add.zone(stop.x, 558 - hitHeight / 2, stop.width, hitHeight)
-        .setName('town-landmark-hit-' + destination)
-      world.add([landmark, hit])
-      wire(hit, stop)
-      hit.on('pointerover', () => landmark.setAlpha(.82))
-      hit.on('pointerout', () => landmark.setAlpha(1))
-    }
+
+  for (const stop of area.stops) {
+    const name = stop.scene ? 'town-facility-' + stop.scene : 'town-landmark-hit-requests'
+    addStop(stop, name, area.id === 'atelier' ? 475 : 500, area.id === 'atelier' ? 112 : 150)
   }
+
+  for (const side of ['left', 'right', 'branch'] as const) {
+    const exit = area.exits[side]
+    if (!exit) continue
+    const branch = side === 'branch'
+    const gate = exit.scene === 'AreaSelectScene'
+    const x = branch ? area.width / 2 : gate ? 1047
+      : side === 'left' ? 160 : area.walkBounds?.max ?? area.width - 220
+    const door = branch || gate || area.walkBounds ? x : side === 'left' ? 60 : area.width - 60
+    const label = side === 'left' ? '← ' + exit.label : branch ? '↑ ' + exit.label : exit.label + ' →'
+    addStop({ ...exit, x, door, key: '', label, width: branch || gate ? 220 : 140 },
+      'town-landmark-hit-' + (exit.area ?? exit.scene), branch ? 443 : 497, branch || gate ? 150 : 112)
+  }
+
   const hud = scene.add.container(0, 0).setScale(sx, sy).setScrollFactor(0).setDepth(30)
   registerGui(scene, hud)
   const status = scene.add.text(640, 668, '', {
     fontFamily: 'sans-serif', fontSize: '17px', color: '#f6e8c6',
   }).setOrigin(.5).setVisible(false)
   hud.add(status)
-  return status
+  return { status, openDoor }
 }
 
 // スワイプとホイールで見渡し、移動中だけ主人公を追う。
