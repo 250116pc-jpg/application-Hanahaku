@@ -1,0 +1,29 @@
+.story-popup {
+  --story-button-height:48px; --story-button-font:18px;
+  box-sizing:border-box; width:min(1200px,94vw); max-height:94dvh; padding:0;
+  border:0; border-radius:0; color:#f7fafb; background:transparent; overflow:visible;
+  font-family:'Yu Gothic',Meiryo,sans-serif; text-shadow:0 1px 2px #000;
+}
+.story-popup[open] { display:flex; flex-direction:column; gap:12px; }
+.story-popup::backdrop { background:#07101670; }
+.story-popup header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-shrink:0; }
+.story-popup h2 { font-size:clamp(22px,2.7vw,32px); margin:0; padding:10px 24px; border:3px double #eaf2f2; background:#071015d9; font-weight:700; }
+.story-popup button { min-height:var(--story-button-height); border:2px solid #dce9e9; border-radius:0; padding:10px 24px; background:#0c1b22e8; color:#fff; font:700 var(--story-button-font) 'Yu Gothic',Meiryo,sans-serif; cursor:pointer; text-shadow:0 1px 2px #000; }
+.story-popup button:hover { background:#355260ee; }
+.story-popup button:focus-visible { outline:3px solid #a3d2e3; outline-offset:4px; }
+.story-popup .story-popup-primary { background:#27434fe8; border-color:#fff; }
+.story-popup .story-popup-primary:hover { background:#3c5e6b; }
+.story-popup-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-color:#c2cfed #101c25; scrollbar-width:auto; line-height:1.85; font-size:clamp(17px,1.8vw,23px); overflow-wrap:anywhere; padding:22px 28px; border:3px double #eaf2f2; background:#050c12d9; }
+.story-popup-body p { white-space:pre-wrap; margin:0; }
+.story-popup-log { height:90dvh; }
+.story-log-entry,.story-log-narration { margin:0; padding:0 0 30px; }
+.story-log-entry:last-child,.story-log-narration:last-child { padding-bottom:0; }
+.story-log-entry h3 { color:#f7fafb; font-size:inherit; line-height:inherit; margin:0 0 2px; font-weight:700; }
+.story-popup footer { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-shrink:0; padding:4px 8px; }
+.story-popup footer span { font:14px 'Yu Gothic',Meiryo,sans-serif; color:#d3dfe4; }
+.story-popup-confirm { width:min(680px,92vw); }
+.story-popup-confirm .story-popup-body { padding:36px 28px; text-align:center; }
+.story-popup-confirm footer { justify-content:center; padding:12px; background:#050c12d9; border:3px double #eaf2f2; }
+html[data-menu-button-size=large] .story-popup { --story-button-height:60px; --story-button-font:20px; }
+@media (max-height:500px) { .story-popup[open] { gap:8px; } .story-popup h2 { font-size:22px; padding:6px 18px; } .story-popup-body { padding:16px 22px; } .story-popup-confirm .story-popup-body { padding:22px; } .story-popup-confirm footer { padding:8px; } }
+@media (max-width:500px) { .story-popup header { gap:10px; } .story-popup h2 { font-size:20px; padding:8px 12px; } .story-popup-body { padding:14px 16px; } .story-popup footer { flex-wrap:wrap; } .story-popup button { padding:10px 16px; } }

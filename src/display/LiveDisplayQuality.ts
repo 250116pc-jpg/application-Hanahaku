@@ -50,3 +50,9 @@ export async function applyLiveDisplayQuality(scene: Phaser.Scene, quality: Disp
     if (scene.sys.isActive()) scene.input.enabled = enabled;
   }
 }
+
+/** 起動時から有効なFPSリミッターの上限を更新する（Phaser 3.90）。 */
+export function applyLiveFrameRate(game: Phaser.Game, fps: DisplaySettings['maxFps']): void {
+  Object.assign(game.loop, {targetFps: fps, fpsLimit: fps, hasFpsLimit: true, _limitRate: 1000 / fps, _target: 1000 / fps});
+  game.loop.resetDelta();
+}

@@ -1,4 +1,4 @@
-import { applyLiveDisplayQuality } from '../display/LiveDisplayQuality';
+import { applyLiveDisplayQuality, applyLiveFrameRate } from '../display/LiveDisplayQuality';
 import { openBattleButtonEditor } from '../display/BattleButtonEditor';
 import { createFittedContainer, createImageButton } from '../utils/ui';
 import { enableSceneUiLayout } from '../utils/ui/layout';
@@ -390,7 +390,7 @@ export class SettingsScene extends Phaser.Scene {
   private renderGuide(): void {
     this.text(this.body, 410, 247, '設定画面の使い方', 23);
     this.text(this.body, 410, 293,
-      '① 左のタブから設定項目を選びます。\n② 音量はスライダーを左右に動かして調整します。\n③ 設定は変更すると自動で保存されます。\n「変更を取り消す」で開いたときの音量とミュートに戻せます。\n\n画質はその場で反映されます。最大FPSは再読み込み後に反映されます。\n音声：VOICEVOX:ずんだもん', 18).setLineSpacing(13);
+      '① 左のタブから設定項目を選びます。\n② 音量はスライダーを左右に動かして調整します。\n③ 設定は変更すると自動で保存されます。\n「変更を取り消す」で開いたときの音量とミュートに戻せます。\n\n画質と最大FPSはその場で反映されます。\n音声：VOICEVOX:ずんだもん', 18).setLineSpacing(13);
     // TODO: キー割り当て・タッチ操作などゲーム全体のガイドをここに追加する。
   }
   /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
@@ -474,6 +474,7 @@ export class SettingsScene extends Phaser.Scene {
     if (!saveDisplaySettings(next)) {
       this.message.setText('画面設定を保存できません。ブラウザの保存設定を確認してください。'); return;
     }
+    applyLiveFrameRate(this.game, next.maxFps);
     this.display = next;
     this.renderTab('display');
     if (qualityChanged) {

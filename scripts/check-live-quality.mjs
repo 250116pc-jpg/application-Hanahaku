@@ -74,6 +74,15 @@ try {
     await check('game===originalGame && s.player===originalPlayer && s.player.x===position.x && s.player.y===position.y && s.scene.isPaused() && game.scene.isActive("SettingsScene")','same game and battle retained');
     await check('!document.querySelector(".scene-loading") && settings.input.enabled','loading and input lock cleared');
   }
+  const counts={};
+  for(const fps of [30,60,120]) {
+    await evaluate(`settings.updateDisplay({...settings.display,maxFps:${fps}})`);
+    await delay(250);
+    await check(`game.loop.fpsLimit===${fps} && game.loop.targetFps===${fps} && Math.abs(game.loop._limitRate-1000/${fps})<.01`,'FPS '+fps+' applied without reload');
+    counts[fps]=await evaluate('new Promise(resolve=>{let n=0;const count=()=>n++;game.events.on("poststep",count);setTimeout(()=>{game.events.off("poststep",count);resolve(n)},1500)})');
+    console.log('Measured '+fps+' limit: '+counts[fps]+' frames / 1.5 seconds');
+  }
+  if(counts[30]>51 || counts[60]<=counts[30])throw Error('FPS limiter did not affect actual frames '+JSON.stringify(counts));
   await call('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true});
   await evaluate('settings.closeSettings();true');
   await until('s.scene.isActive() && !game.scene.isActive("SettingsScene")','battle resumed');

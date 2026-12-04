@@ -539,7 +539,7 @@ export class HomeScene extends Phaser.Scene {
     })
     ui.add(createButton(this, 790 * scaleX, 65 * scaleY, 175, '街の手帳', townEvents.openJournal,
       { key: 'button1', width: 175, height: 64 }))
-    setupVillageScroll(this, player, () => travelling, area.width, () => eventOpen || mapOpen || entering, () => this.townPad?.isHeld === true)
+    setupVillageScroll(this, player, () => travelling, area.width, () => eventOpen || mapOpen || entering)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 街マップ・設定のボタンを配置し、指定時に街マップを開く
      * ================================== */

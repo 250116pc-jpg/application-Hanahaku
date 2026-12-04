@@ -73,6 +73,18 @@ try {
   const key=async(code,vk)=>{await call('Input.dispatchKeyEvent',{type:'keyDown',key:code,code,windowsVirtualKeyCode:vk});await call('Input.dispatchKeyEvent',{type:'keyUp',key:code,code,windowsVirtualKeyCode:vk});await delay(200)};
   const screenPoint=expression=>evaluate(`(()=>{const r=(${expression}).getBounds(),c=game.canvas.getBoundingClientRect();return {x:c.x+(r.centerX-s.cameras.main.scrollX)*c.width/s.scale.width,y:c.y+(r.centerY-s.cameras.main.scrollY)*c.height/s.scale.height}})()`);
   await check('s.townPad.container.visible && s.townPad.container.depth===80','town pad shown below town map');
+  const beforePan=await evaluate('s.cameras.main.scrollX');
+  await call('Input.dispatchMouseEvent',{type:'mousePressed',x:700,y:300,button:'left',clickCount:1});
+  await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:900,y:300,button:'left',buttons:1});
+  await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:900,y:300,button:'left',clickCount:1});
+  await delay(150);
+  await check(`Math.abs(s.cameras.main.scrollX-${beforePan})<1`,'mouse drag does not pan background');
+  await call('Input.dispatchMouseEvent',{type:'mouseWheel',x:700,y:300,deltaX:160,deltaY:120});
+  await delay(150);
+  await check(`Math.abs(s.cameras.main.scrollX-${beforePan})<1`,'wheel does not pan background');
+  await touch('touchStart',[{id:1,x:700,y:300}]);await touch('touchMove',[{id:1,x:500,y:300}]);await touch('touchEnd',[]);
+  await check(`Math.abs(s.cameras.main.scrollX-${beforePan})<1`,'touch drag does not pan background');
+
   let pad=await padPoint();let finger={id:1,x:pad.x,y:pad.y};
   const start=await evaluate('player.x');
   const scrollStart=await evaluate('s.cameras.main.scrollX');

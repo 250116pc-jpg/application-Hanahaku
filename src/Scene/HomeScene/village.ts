@@ -117,37 +117,21 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   return status
 }
 
-// スワイプとホイールで見渡し、移動中だけ主人公を追う。
+// 手動では見渡さず、移動中だけ主人公を追う。
 /* === [ 担当 : 250116 中村伊安 ] ===
  * 処理内容 : 村の表示範囲とスクロール操作を設定する
  * ================================== */
-export function setupVillageScroll(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, travelling: () => boolean, worldWidth: number, blocked: () => boolean, manualInputBlocked: () => boolean = () => false): void {
+export function setupVillageScroll(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, travelling: () => boolean, worldWidth: number, blocked: () => boolean): void {
   const camera = scene.cameras.main
   const sx = scene.scale.width / 1280 * TOWN_ZOOM
   camera.setBounds(0, 0, worldWidth * sx, scene.scale.height)
   const clamp = (x: number): number => Phaser.Math.Clamp(x, 0, worldWidth * sx - scene.scale.width)
   camera.scrollX = clamp(player.x - scene.scale.width / 2)
-  let startScroll = camera.scrollX
-  const down = (): void => { startScroll = camera.scrollX }
-  const move = (pointer: Phaser.Input.Pointer): void => {
-    if (pointer.isDown && !blocked() && !manualInputBlocked() && !travelling() && pointer.getDistance() >= 10) {
-      camera.scrollX = clamp(startScroll + pointer.downX - pointer.x)
-    }
-  }
-  const wheel = (_pointer: Phaser.Input.Pointer, _objects: Phaser.GameObjects.GameObject[], dx: number, dy: number): void => {
-    if (!blocked() && !manualInputBlocked() && !travelling()) camera.scrollX = clamp(camera.scrollX + (dx || dy))
-  }
   const update = (): void => {
     if (!blocked() && travelling()) camera.scrollX = clamp(Phaser.Math.Linear(camera.scrollX, player.x - scene.scale.width / 2, .12))
   }
-  scene.input.on('pointerdown', down)
-  scene.input.on('pointermove', move)
-  scene.input.on('wheel', wheel)
   scene.events.on(Phaser.Scenes.Events.UPDATE, update)
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-    scene.input.off('pointerdown', down)
-    scene.input.off('pointermove', move)
-    scene.input.off('wheel', wheel)
     scene.events.off(Phaser.Scenes.Events.UPDATE, update)
   })
 }
