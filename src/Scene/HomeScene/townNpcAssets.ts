@@ -1,13 +1,23 @@
 import priest from '../../assets/characters/三日月/司祭少女/b3d3ab1b2cb7d712e13d1d9cae6dad1bb4b06e41.png'
 import marietta from '../../assets/characters/三日月/マリエッタ/4b4e349fca7a26fb678e10c4e18df964202d4ebb.png'
 import mio from '../../assets/characters/三日月/みお/6ec1e3998a05eb3ba56a8605d7bd7e2c16f8c47d.png'
-import priestWalk from '../../assets/characters/三日月/司祭少女/a9590582bc1c575a933947ddc6d0ff5e9627a268.png'
-import mariettaWalk from '../../assets/characters/三日月/マリエッタ/ddebcce954e9f288eef1122255d1d4dfe061260c.png'
-import mioWalk from '../../assets/characters/三日月/みお/54e32dee63152f2bbccaebdceb0ece97d20d1975.png'
+import priestWalk from '../../assets/characters/三日月/司祭少女/town-walk.png'
+import mariettaWalk from '../../assets/characters/三日月/マリエッタ/town-walk.png'
+import mioWalk from '../../assets/characters/三日月/みお/town-walk.png'
 export const portraits = { priest, marietta, mio }
 export const TOWN_NPC_FRAME_WIDTH = 64
 const TOWN_NPC_FRAME_HEIGHT = 80
-export const walkers = { priest: { url: priestWalk, height: TOWN_NPC_FRAME_HEIGHT }, marietta: { url: mariettaWalk, height: TOWN_NPC_FRAME_HEIGHT }, mio: { url: mioWalk, height: TOWN_NPC_FRAME_HEIGHT } }
+export const walkers = {
+  priest: { url: priestWalk, height: TOWN_NPC_FRAME_HEIGHT, footReach: 5 },
+  marietta: { url: mariettaWalk, height: TOWN_NPC_FRAME_HEIGHT, footReach: 7 },
+  mio: { url: mioWalk, height: TOWN_NPC_FRAME_HEIGHT, footReach: 8 },
+}
+
+// Keep the two contact poses in the direction rows and store the transitions below them.
+export const townWalkFrames = {
+  left: [3, 12, 13, 14, 5, 15, 16, 17],
+  right: [6, 18, 19, 20, 8, 21, 22, 23],
+}
 /** Measure the visible side-facing pose so transparent padding does not change NPC size. */
 export function standingBounds(image: CanvasImageSource, frameHeight: number): { x: number; y: number; width: number; height: number } {
   const frameWidth = TOWN_NPC_FRAME_WIDTH

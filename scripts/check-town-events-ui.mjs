@@ -90,11 +90,11 @@ try {
   await check('game.scene.isPaused("HomeScene") && !s.townPad.container.visible','story pauses town movement');
   await check('story.nameText.text==="司祭少女" && story.scenarioText.y===story.scale.height-170','actual StoryScene window is used');
   await capture('town-npc-dialog');
-  await tap(1070,45);
+  await tap(880,48);
   await check('story.popupOpen && story.currentIndex===0','LOG opens without advancing dialogue');
-  await tap(1050,108);
+  await evaluate('document.querySelector(".story-popup-close").click();true');
   await check('!story.popupOpen','LOG closes');
-  await tap(980,45);await tap(540,430);
+  await tap(728,48);await evaluate('document.querySelector(".story-popup-primary").click();true');
   await check('!!story.townChoice?.visible && !localStorage.getItem("hanahakuTownQuests:guest")','SKIP reaches choice without accepting quest');
   await accept();
   await check('JSON.parse(localStorage.getItem("hanahakuTownQuests:guest")).petals','accept quest via story choice');

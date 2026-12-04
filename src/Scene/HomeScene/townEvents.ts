@@ -1,12 +1,18 @@
 import { recordTownConversation } from './peopleProgress'
 import { requestPhpJson } from '../../auth/PhpApi'
-import { portraits, walkers, standingBounds, TOWN_NPC_FRAME_WIDTH } from './townNpcAssets'
+import { portraits, walkers, standingBounds, townWalkFrames, TOWN_NPC_FRAME_WIDTH } from './townNpcAssets'
 import { getTownContent, type TownNpcId } from './townContent'
 import Phaser from 'phaser'
 import type { StoryScene, TownStoryEvent } from '../story/StoryScene'
 import { getTownArea, type TownAreaId } from './townAreas'
 import { TOWN_ZOOM } from './townScale'
 import { advanceTownQuest, readTownQuests, townQuestKey, type TownQuestState } from './townQuests'
+const npcPatrols = {
+  priest: { radius: 57, speed: 29, pauseMin: 900, pauseMax: 2900, minWalk: 10 },
+  marietta: { radius: 92, speed: 49, pauseMin: 250, pauseMax: 1350, minWalk: 18 },
+  mio: { radius: 72, speed: 37, pauseMin: 1300, pauseMax: 3800, minWalk: 13 },
+} satisfies Record<TownNpcId, { radius: number; speed: number; pauseMin: number; pauseMax: number; minWalk: number }>
+
 export function preloadTownEvents(scene: Phaser.Scene): void {
   Object.entries(portraits).forEach(([id, url]) => scene.load.image('town-portrait-' + id, url))
   Object.entries(walkers).forEach(([id, data]) => scene.load.spritesheet('town-walker-' + id, data.url, { frameWidth: TOWN_NPC_FRAME_WIDTH, frameHeight: data.height }))
@@ -127,7 +133,8 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       texture.add('standing', 0, bounds.x, bounds.y, bounds.width, bounds.height)
     }
     const art = scene.add.sprite(x, 568 * sy, 'town-walker-' + npc.asset, 'standing').setOrigin(.5, 1).setDepth(9).setName('town-npc-' + npc.id)
-    art.setScale(npc.height * Math.min(sx, sy) / art.height).setInteractive({ useHandCursor: true })
+    const baseScale = npc.height * Math.min(sx, sy) / art.height
+    art.setScale(baseScale).setInteractive({ useHandCursor: true })
     const label = scene.add.text(x, 568 * sy - art.displayHeight - 22 * sy, '', { ...font, fontSize: `${18 * sy}px`, backgroundColor: '#193139', padding: { x: 10, y: 6 } }).setOrigin(.5).setDepth(12).setInteractive({ useHandCursor: true })
     // The sheets are ordered front, left, right, back, with three poses per row.
     const standing = texture.get('standing')
@@ -138,43 +145,67 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     face(Phaser.Math.Between(0, 1) ? 1 : -1)
     const town = getTownArea(area)
     const unit = sx * TOWN_ZOOM
-    const min = Math.max(town.walkBounds?.min ?? 100, npc.x - 44) * unit
-    const max = Math.min(town.walkBounds?.max ?? town.width - 100, npc.x + 44) * unit
+    const pace = npcPatrols[npc.id]
+    const min = Math.max(town.walkBounds?.min ?? 100, npc.x - pace.radius) * unit
+    const max = Math.min(town.walkBounds?.max ?? town.width - 100, npc.x + pace.radius) * unit
     let destination = art.x
     let pause = Phaser.Math.Between(500, 1300)
-    let walkTime = 0
-    const steps = [0, 1, 2, 1]
+    let walkDistance = 0
+    let idleTime = 0
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const distancePerFrame = walkers[npc.asset].footReach * baseScale / 2
     const patrol = (_time: number, elapsed: number): void => {
       if (conversationOpen) return
       const delta = Math.min(elapsed, 50)
       if (pause > 0) {
         pause -= delta
-        if (pause > 0) return
-        const distance = Phaser.Math.Between(20, 42) * unit
-        let direction = Phaser.Math.Between(0, 1) ? 1 : -1
-        if (art.x + direction * distance < min || art.x + direction * distance > max) direction *= -1
-        destination = Phaser.Math.Clamp(art.x + direction * distance, min, max)
+        if (pause > 0) {
+          idleTime += delta
+          // Scale from the feet to keep the standing character on the same ground line.
+          const breath = reducedMotion.matches ? 0 : .012 * (1 - Math.cos(idleTime * Math.PI / 880))
+          art.setScale(baseScale, baseScale * (1 + breath))
+          return
+        }
+        art.setScale(baseScale)
+        // Sample any point in reach except the immediate area around the current position.
+        const gap = pace.minWalk * unit
+        const left = Math.max(0, art.x - gap - min)
+        const right = Math.max(0, max - art.x - gap)
+        const offset = Math.random() * (left + right)
+        if (left + right === 0) {
+          pause = pace.pauseMin
+          return
+        }
+        destination = offset < left ? min + offset : art.x + gap + offset - left
       }
       const remaining = destination - art.x
       const direction = Math.sign(remaining)
-      const step = 42 * unit * delta / 1000
-      walkTime += delta
+      const step = pace.speed * unit * delta / 1000
+      const previousX = art.x
       art.x = Math.abs(remaining) <= step ? destination : art.x + direction * step
+      walkDistance += Math.abs(art.x - previousX)
       shadow.x = label.x = art.x
       if (art.x === destination) {
         if (direction !== 0) face(direction)
-        pause = Phaser.Math.Between(450, 1600)
-        walkTime = 0
+        pause = Phaser.Math.Between(pace.pauseMin, pace.pauseMax)
+        walkDistance = 0
+        idleTime = 0
       } else {
-        face(direction, steps[Math.floor(walkTime / 135) % steps.length])
+        const frames = direction < 0 ? townWalkFrames.left : townWalkFrames.right
+        // Start at the passing pose and advance by distance to keep the planted foot steady.
+        const phase = (2 + Math.floor(walkDistance / distancePerFrame)) % frames.length
+        art.setFrame(frames[phase]).setOrigin(.5, footOrigin)
       }
     }
     scene.events.on(Phaser.Scenes.Events.UPDATE, patrol)
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, patrol))
     const startTalk = (pointer: Phaser.Input.Pointer): void => {
       if (pointer.getDistance() >= 10 || !canOpen()) return
+      art.setScale(baseScale)
       face(playerX() < art.x ? -1 : 1)
       pause = 650
+      idleTime = 0
+      walkDistance = 0
       talk(npc.id)
     }
     art.on('pointerup', startTalk)

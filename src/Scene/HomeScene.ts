@@ -1,4 +1,6 @@
+import { townSceneryAssets } from './HomeScene/townScenery'
 import { getCachedStageProgress, heroLevel, loadStageProgress, STAGE_PROGRESSION } from './stage/StageProgress'
+import { createTownAtmosphere, createTownDestinationMarker } from './HomeScene/townAtmosphere'
 import { createTownEvents, preloadTownEvents } from './HomeScene/townEvents'
 import { homeAdventureObjective } from '../utils/ui/adventure-guide'
 import { VirtualPad } from './stage/VirtualPad'
@@ -13,19 +15,14 @@ import { createSceneFade } from '../utils/ui/scene-fade'
 import Phaser from 'phaser'
 
 // アセットのインポート（実際のファイルパスに合わせて調整してください）
-import bg1Img from '../assets/images/background/home_image1.png'
-import bg2Img from '../assets/images/background/home_image2.png'
-import bg3Img from '../assets/images/background/home_image3.png'
-import bg4Img from '../assets/images/background/home_image4.png'
 import btn1Img from '../assets/ui/button1.png'
 import { loadCharacterAnimation, createCharacterSprite } from '../animation/animation'
 import { homeAnimationData, homeAttackCombos, homeAnimationNames, homeClickActions, type HomeAttackName } from '../animation/homeAnimationData'
 
 import { createButton } from './HomeScene/buttons'
-import { villageAssets, createVillage, setupVillageScroll } from './HomeScene/village'
+import { createVillage, setupVillageScroll } from './HomeScene/village'
 import { getTownArea, townAreas, townArrivalX, type TownAreaId, type TownMapDestination, type VillageStop, type TownExit } from './HomeScene/townAreas'
 import { createTownMap, preloadTownMap } from './HomeScene/townMap'
-import { preloadTitlePetals, createTitlePetals } from './title/TitlePetals'
 //debug機能
 import { showDebugSceneName } from '../debug';
 
@@ -52,15 +49,9 @@ export class HomeScene extends Phaser.Scene {
    * 処理内容 : 使用する画像・音声を読み込む
    * ================================== */
   preload(): void {
-    preloadTitlePetals(this)
     preloadTownMap(this)
     preloadTownEvents(this)
-    Object.entries(villageAssets).forEach(([key, url]) => this.load.image(key, url))
-    // 背景画像（表示順に4種類）
-    this.load.image('bg1', bg1Img)
-    this.load.image('bg2', bg2Img)
-    this.load.image('bg3', bg3Img)
-    this.load.image('bg4', bg4Img)
+    Object.entries(townSceneryAssets).forEach(([id, url]) => this.load.image('town-scenery-' + id, url))
 
     // ホーム専用データに登録された画像を読み込む（共通の戦闘データは変更しない）。
     homeAnimationNames.forEach(action => {
@@ -94,24 +85,7 @@ export class HomeScene extends Phaser.Scene {
     const scaleY = height / 720
     const townScaleX = scaleX * TOWN_ZOOM
 
-    // 場所ごとに背景を固定して、帰還時も町の位置関係を保つ。
-    const bgKey = area.background
-    
-    // 背景画像を追加して画面サイズに合わせる
-    const bg = this.add.image(width / 2, height / 2, bgKey)
-    /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-     * 処理内容 : 背景を画面に合わせ、次回の背景切り替えを記録する
-     * ================================== */
-    bg.setScale(Math.max(width / bg.width, height / bg.height)).setScrollFactor(0)
-
-    // タイトルと同じ花びらを、背景の上・主人公とボタンの後ろに表示する。
-    const beforePetals = new Set(this.children.list)
-    if (area.id !== 'atelier') createTitlePetals(this, { night: bgKey === 'bg4' })
-    this.children.list.forEach(child => {
-      if (!beforePetals.has(child) && child instanceof Phaser.GameObjects.Image) child.setScrollFactor(0)
-    })
-
-    // エリア固有の背景を使用。
+    createTownAtmosphere(this, area.id)
 
     // UI用のコンテナ
     const ui = this.add.container(0, 0).setScrollFactor(0).setDepth(40)
@@ -180,7 +154,8 @@ export class HomeScene extends Phaser.Scene {
     const savedX = Phaser.Math.Clamp(this.registry.get(positionKey) ?? area.spawn, area.walkBounds?.min ?? 32, area.walkBounds?.max ?? area.width - 32)
     const player = createCharacterSprite(this, savedX * townScaleX, 568 * scaleY, 'home-player-idle', 'home-player-idle')
     player.setName('town-player')
-    player.setOrigin(.5, 1).setScale(1.3 * Math.min(scaleX, scaleY) * TOWN_ZOOM).setDepth(10)
+    const characterScale = area.id === 'atelier' ? 1.46 : 1.3
+    player.setOrigin(.5, 1).setScale(characterScale * Math.min(scaleX, scaleY) * TOWN_ZOOM).setDepth(10)
     // 主人公は建物と道より手前に描画する。
     // スプライトシートの余白が、建物や看板のタッチを遮らないようにする。
     player.setInteractive({
@@ -287,7 +262,7 @@ export class HomeScene extends Phaser.Scene {
     let targetX: number | null = null
     let destination: VillageStop | null = null
     let entering = false
-    let marker: Phaser.GameObjects.Ellipse | undefined
+    let marker: Phaser.GameObjects.Container | undefined
     const clampX = (x: number): number => Phaser.Math.Clamp(x, (area.walkBounds?.min ?? 32) * townScaleX, (area.walkBounds?.max ?? area.width - 32) * townScaleX)
     const clearTarget = (): void => {
       targetX = null
@@ -306,9 +281,9 @@ export class HomeScene extends Phaser.Scene {
       travelling = true
       resetIdleTime()
       status.setText(stop ? stop.label + 'へ移動中…（パッド・方向キーで中断）' : '')
-      marker = this.add.ellipse(targetX, 572 * scaleY, 28 * scaleX, 8 * scaleY, 0xffdf81, .65).setDepth(9)
+      marker = createTownDestinationMarker(this, targetX, 572 * scaleY)
     }
-    const status = createVillage(this, area, (stop: VillageStop) => {
+    const { status, openDoor } = createVillage(this, area, (stop: VillageStop) => {
       if (eventOpen || mapOpen || entering || isActing) return
       moveTo(stop.door * townScaleX, stop)
     })
@@ -367,10 +342,12 @@ export class HomeScene extends Phaser.Scene {
           } else if (arrived) {
             entering = true
             status.setText(arrived.label + 'に到着しました')
-            this.time.delayedCall(180, () => {
+            const enter = (): void => {
               if (arrived.area) visitArea(arrived.area, area.id)
               else if (arrived.scene) this.navigate(arrived.scene)
-            })
+            }
+            if (openDoor && arrived.area === 'plaza') openDoor(enter)
+            else this.time.delayedCall(180, enter)
           }
         }
       }
@@ -451,6 +428,12 @@ export class HomeScene extends Phaser.Scene {
     const takeExit = (): void => {
       if (!edgeExit || !edgePanel.visible || mapOpen || entering || isActing || !this.input.enabled) return
       const exit = edgeExit
+      if (openDoor && exit.area === 'plaza' && area.walkBounds) {
+        Object.values(keys ?? {}).forEach(key => key.reset())
+        const x = area.walkBounds.max
+        moveTo(x * townScaleX, { ...exit, x, door: x, key: '', width: 140 })
+        return
+      }
       entering = true
       clearTarget()
       travelling = false
@@ -539,7 +522,7 @@ export class HomeScene extends Phaser.Scene {
     })
     ui.add(createButton(this, 790 * scaleX, 65 * scaleY, 175, '街の手帳', townEvents.openJournal,
       { key: 'button1', width: 175, height: 64 }))
-    setupVillageScroll(this, player, () => travelling, area.width, () => eventOpen || mapOpen || entering, () => this.townPad?.isHeld === true)
+    setupVillageScroll(this, player, () => travelling, area.width, () => eventOpen || mapOpen || entering)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 街マップ・設定のボタンを配置し、指定時に街マップを開く
      * ================================== */
