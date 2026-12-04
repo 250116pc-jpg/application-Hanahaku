@@ -1,3 +1,5 @@
+import { getMenuButtonDimensions } from '../../display/MenuButtonLayout';
+import { openStoryConfirm, openStoryLog } from './StoryPopups';
 import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
@@ -204,15 +206,15 @@ export class StoryScene extends Phaser.Scene {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : スキップ・自動送り・終了のメニューボタンを配置する
      * ================================== */
-    const skipButton = this.createMenuButton(width - 300, 45, 'SKIP');
-    const logButton = this.createMenuButton(width - 210, 45, 'LOG');
-    const autoButton = this.createMenuButton(width - 120, 45, 'AUTO');
-    const exitButton = this.createMenuButton(width - 120, 95, 'EXIT');
+    const skipButton = this.createMenuButton(width - 552, 48, 'スキップ');
+    const logButton = this.createMenuButton(width - 400, 48, 'ログ');
+    const autoButton = this.createMenuButton(width - 248, 48, '自動送り');
+    const exitButton = this.createMenuButton(width - 88, 48, this.townEvent ? '会話を終える' : '街へ戻る');
 
     // ボタン処理
     skipButton.on('pointerdown', () => this.openSkipPopup());
     logButton.on('pointerdown', () => this.openLogPopup());
-    autoButton.on('pointerdown', () => this.toggleAuto());
+    autoButton.on('pointerdown', () => { this.toggleAuto(); autoButton.setText(this.isAuto ? '自動送り中' : '自動送り'); });
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 会話送り・ログ表示・終了操作のイベントを接続する
      * ================================== */
@@ -279,18 +281,27 @@ export class StoryScene extends Phaser.Scene {
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 会話画面のメニューボタンを作る
    * ================================== */
-  private createMenuButton(x: number, y: number, text: string): Phaser.GameObjects.Text {
-    const button = this.add.text(x, y, text, getTextStyle(18, {
-      color: '#ffffff',
-      backgroundColor: '#333333',
-      padding: { left: 18, right: 18, top: 10, bottom: 10 }
-    }))
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(200)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerover', () => { /* 必要に応じて色変更などを追加 */ });
-    registerButton(this, `StoryScene.${text}`, [button]);
+  private createMenuButton(x: number, y: number, label: string): Phaser.GameObjects.Text {
+    const frame = this.add.graphics().setScrollFactor(0).setDepth(199).setData('story-menu',true);
+    const button = this.add.text(x, y, label, getTextStyle(20, {
+      color:'#ffffff', backgroundColor:'#101d24dd', align:'center',
+      padding:{left:8,right:8,top:12,bottom:12},
+    })).setOrigin(.5).setScrollFactor(0).setDepth(200).setResolution(2).setData('story-menu',true).setInteractive({useHandCursor:true});
+    let hovered = false;
+    const refresh = (): void => {
+      const size = getMenuButtonDimensions(label.length > 5 ? 160 : 144, 52, 68);
+      const font = 20 * size.fontScale;
+      button.setFontSize(font).setFixedSize(size.width,size.height)
+        .setPadding({left:8,right:8,top:Math.max(8,(size.height-font*1.2)/2),bottom:4});
+      frame.clear().lineStyle(1.5,0xe5efef,hovered ? 1 : .65).strokeRect(x-size.width/2,y-size.height/2,size.width,size.height);
+      button.setBackgroundColor(hovered ? '#354b55ee' : '#101d24dd');
+    };
+    button.on('pointerover',()=>{hovered=true;refresh();});
+    button.on('pointerout',()=>{hovered=false;refresh();});
+    window.addEventListener('hanahaku-display-settings-changed',refresh);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>window.removeEventListener('hanahaku-display-settings-changed',refresh));
+    refresh();
+    registerButton(this, `StoryScene.${label}`, [button,frame], {x,y});
     return button;
   }
 
@@ -426,7 +437,7 @@ export class StoryScene extends Phaser.Scene {
    * 処理内容 : ストーリー終了の確認を表示する
    * ================================== */
   private openExitPopup(): void {
-    this.openConfirmPopup('シナリオを終了しますか？', () => {
+    this.openConfirmPopup(this.townEvent ? '会話を終えますか？' : '会話を終了して街へ戻りますか？', () => {
       if (this.townEvent) this.finishScenario();
       else transitionWithLoading(this, SCENE_KEYS.HOME);
     });
@@ -441,58 +452,7 @@ export class StoryScene extends Phaser.Scene {
   private openConfirmPopup(message: string, onYes: () => void): void {
     if (this.popupOpen) return;
     this.popupOpen = true;
-    const width = this.scale.width;
-    const height = this.scale.height;
-
-    const container = this.add.container(0, 0).setDepth(3000).setScrollFactor(0);
-    container.once(Phaser.GameObjects.Events.DESTROY, () => { this.popupOpen = false; });
-
-    // 暗い背景
-    const darkBackground = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.6)
-      .setInteractive();
-
-    // ポップアップ
-    const popup = this.add.rectangle(width / 2, height / 2, 600, 300, 0xffffff)
-      .setStrokeStyle(3, 0x536878);
-
-    // メッセージ
-    const text = this.add.text(width / 2, height / 2 - 50, message, getTextStyle(24, {
-      color: '#333333',
-      padding: { top: 0, bottom: 0, left: 0, right: 0 }
-    })).setOrigin(0.5);
-
-    // YESボタン
-    const yesButton = this.add.text(width / 2 - 100, height / 2 + 70, 'はい', getTextStyle(22, {
-      color: '#ffffff',
-      backgroundColor: '#536878',
-      padding: { left: 40, right: 40, top: 15, bottom: 15 }
-    }))
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
-
-    // NOボタン
-    const noButton = this.add.text(width / 2 + 100, height / 2 + 70, 'いいえ', getTextStyle(22, {
-      color: '#ffffff',
-      backgroundColor: '#888888',
-      padding: { left: 30, right: 30, top: 15, bottom: 15 }
-    }))
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
-
-    container.add([darkBackground, popup, text, yesButton, noButton]);
-    registerButton(this, 'StoryScene.yes', [yesButton]);
-    registerButton(this, 'StoryScene.no', [noButton]);
-
-    yesButton.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation();
-      container.destroy();
-      onYes();
-    });
-
-    noButton.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation();
-      container.destroy();
-    });
+    openStoryConfirm(this, message, onYes, () => { this.popupOpen = false; });
   }
 
   // ==================================================
@@ -504,58 +464,6 @@ export class StoryScene extends Phaser.Scene {
   private openLogPopup(): void {
     if (this.popupOpen) return;
     this.popupOpen = true;
-    const width = this.scale.width;
-    const height = this.scale.height;
-
-    const container = this.add.container(0, 0).setDepth(3000).setScrollFactor(0);
-    container.once(Phaser.GameObjects.Events.DESTROY, () => { this.popupOpen = false; });
-
-    const darkBackground = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.6)
-      .setInteractive();
-
-    const popup = this.add.rectangle(width / 2, height / 2, width * 0.75, height * 0.75, 0xffffff)
-      .setStrokeStyle(3, 0x536878);
-
-    // ログテキストの生成（配列をまとめて文字列化）
-    const logTextStr = this.log.map(data => `${data.name}\n${data.text}\n`).join('\n');
-
-    const log = this.add.text(width * 0.17, height * 0.18, logTextStr, getTextStyle(18, {
-      color: '#333333',
-      wordWrap: { width: width * 0.65, useAdvancedWrap: true },
-      lineSpacing: 8,
-      padding: { top: 0, bottom: 0, left: 0, right: 0 }
-    }));
-
-    const closeButton = this.add.text(width * 0.82, height * 0.15, '×', {
-      fontSize: '36px',
-      color: '#666666'
-    })
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
-
-    container.add([darkBackground, popup, log, closeButton]);
-    const lines = log.getWrappedText(logTextStr);
-    const perPage = Math.max(1, Math.floor((height * .60 - 55) / 28));
-    let page = 0;
-    const pages = Math.max(1, Math.ceil(lines.length / perPage));
-    const pageLabel = this.add.text(width / 2, height * .80, '', getTextStyle(18, { color: '#333333' })).setOrigin(.5);
-    const previous = this.add.text(width * .30, height * .80, '← 前へ', getTextStyle(18, { color: '#536878' })).setOrigin(.5).setInteractive({ useHandCursor: true });
-    const next = this.add.text(width * .70, height * .80, '次へ →', getTextStyle(18, { color: '#536878' })).setOrigin(.5).setInteractive({ useHandCursor: true });
-    const renderPage = (): void => {
-      log.setText(lines.slice(page * perPage, (page + 1) * perPage).join('\n'));
-      pageLabel.setText((page + 1) + ' / ' + pages);
-      previous.setVisible(page > 0); next.setVisible(page + 1 < pages);
-    };
-    previous.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => { event.stopPropagation(); page = Math.max(0, page - 1); renderPage(); });
-    next.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => { event.stopPropagation(); page = Math.min(pages - 1, page + 1); renderPage(); });
-    container.add([previous, next, pageLabel]);
-    renderPage();
-
-    registerButton(this, 'StoryScene.closeLog', [closeButton]);
-
-    closeButton.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation();
-      container.destroy();
-    });
+    openStoryLog(this, this.log, () => { this.popupOpen = false; });
   }
 }
