@@ -89,6 +89,7 @@ export class LoginScene extends Phaser.Scene {
 
     const disposeGoogleButton = googleButton
       ? mountGoogleSignInButton(googleButton, {
+        rememberLogin: layout.rememberLogin,
         onStart: () => {
           this.setMessage(googleMessage, 'Googleアカウントを確認しています。', false);
           if (submitButton) submitButton.disabled = true;
@@ -126,7 +127,7 @@ export class LoginScene extends Phaser.Scene {
           method: 'POST',
       credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, remember: layout.rememberLogin() }),
         });
         const result = await response.json() as LoginResponse;
 

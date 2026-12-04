@@ -55,6 +55,7 @@ interface GoogleLoginResponse {
 }
 
 interface GoogleButtonCallbacks {
+  rememberLogin(): boolean;
   onStart(): void;
   onSuccess(user: AuthenticatedUser): void;
   onError(message: string): void;
@@ -97,14 +98,14 @@ function loadGoogleIdentityServices(): Promise<void> {
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : Googleの認証トークンをPHPへ送りユーザー情報を受け取る
  * ================================== */
-async function authenticateWithGoogle(credential: string): Promise<AuthenticatedUser> {
+async function authenticateWithGoogle(credential: string, remember: boolean): Promise<AuthenticatedUser> {
   let response: Response;
   try {
     response = await fetch(`${getPhpBaseUrl()}/google-login.php`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential }),
+      body: JSON.stringify({ credential, remember }),
     });
   } catch {
     throw new Error('PHPへ接続できませんでした。接続先とサーバーを確認してください。');
@@ -171,7 +172,7 @@ export function mountGoogleSignInButton(
     if (!active) return;
     callbacks.onStart();
     try {
-      const user = await authenticateWithGoogle(credential);
+      const user = await authenticateWithGoogle(credential, callbacks.rememberLogin());
       if (active) callbacks.onSuccess(user);
     } catch (error) {
       if (active) {

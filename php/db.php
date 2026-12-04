@@ -43,7 +43,9 @@ $configuredOrigins = array_filter(array_map(
     'trim',
     explode(',', projectEnv('HANAHAKU_ALLOWED_ORIGINS') ?? '')
 ));
-$isLocalOrigin = preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $origin) === 1;
+$serverHost = strtolower((string)parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
+$localServer = in_array($serverHost, ['localhost', '127.0.0.1', '[::1]'], true);
+$isLocalOrigin = $localServer && preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#', $origin) === 1;
 if ($isLocalOrigin || in_array($origin, $configuredOrigins, true)) {
     header("Access-Control-Allow-Origin: {$origin}");
     header('Vary: Origin');
@@ -53,12 +55,16 @@ header('Access-Control-Allow-Headers: Content-Type');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+if ($origin === '' && ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'cross-site') {
+    respond(['ok' => false, 'error' => '許可されていない接続元です。'], 403);
+}
 // Reject browser requests from untrusted origins before any mutation.
 $sameOrigin = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? '');
 if ($origin !== '' && !$isLocalOrigin && $origin !== $sameOrigin && !in_array($origin, $configuredOrigins, true)) {
     respond(['ok' => false, 'error' => '許可されていない接続元です。'], 403);
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
     respond(['ok' => false, 'error' => 'JSONで送信してください。'], 415);
 }
 

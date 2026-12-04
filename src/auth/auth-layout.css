@@ -112,3 +112,9 @@
  * 処理内容 : 操作ボタンの外観と反応を整える
  * ================================== */
 .flower-auth-panel .google-signin-button.is-unavailable + .google-auth-hint { display: none; }
+
+/* メール・Google共通の保持設定。タッチ操作でも押せる大きさにする。 */
+.auth-remember-option { padding: 16px 24px 0; }
+.auth-remember-option label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.auth-remember-option input { flex: 0 0 auto; width: 22px; height: 22px; accent-color: #28514d; }
+.auth-remember-option p { margin: 0 0 8px; color: #615943; font-size: 12px; line-height: 1.5; }

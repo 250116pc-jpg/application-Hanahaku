@@ -16,10 +16,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $body = requestBody();
-$email = trim((string)($body['email'] ?? ''));
+$remember = rememberLogin($body);
+if (!is_string($body['email'] ?? null) || !is_string($body['password'] ?? null)) {
+    respond(['ok' => false, 'error' => 'メールアドレスとパスワードを入力してください。'], 422);
+}
+$email = trim($body['email']);
 $password = (string)($body['password'] ?? '');
 
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+if (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '' || strlen($password) > 72) {
     respond(['ok' => false, 'error' => 'メールアドレスとパスワードを入力してください。'], 422);
 }
 
@@ -37,7 +41,7 @@ if (!$user || !password_verify($password, (string)$user['password_hash'])) {
 $update = $pdo->prepare('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?');
 $update->execute([(int)$user['id']]);
 
-issueSession($pdo, (int)$user['id']);
+issueSession($pdo, (int)$user['id'], $remember);
 
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : 入力された認証情報を確認してログインする

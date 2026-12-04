@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $body = requestBody();
+$remember = rememberLogin($body);
 $credential = trim((string)($body['credential'] ?? ''));
 $configuredClientId = projectEnv('VITE_GOOGLE_CLIENT_ID');
 $clientId = ($configuredClientId === null || str_starts_with($configuredClientId, 'YOUR_GOOGLE_CLIENT_ID'))
@@ -111,7 +112,7 @@ try {
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : Google認証を検証してログイン状態を作る
  * ================================== */
-issueSession($pdo, (int)$user['id']);
+issueSession($pdo, (int)$user['id'], $remember);
 
 respond([
     'ok' => true,

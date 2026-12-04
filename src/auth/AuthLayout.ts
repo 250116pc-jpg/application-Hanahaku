@@ -13,7 +13,7 @@ import './auth-layout.css';
 export function mountAuthLayout(
   scene: Phaser.Scene, login: HTMLFormElement, register: HTMLFormElement,
   navigate: (destination: string) => void
-): { focusLogin: () => void; googleButton: HTMLDivElement | null; googleMessage: HTMLParagraphElement } {
+): { focusLogin: () => void; googleButton: HTMLDivElement | null; googleMessage: HTMLParagraphElement; rememberLogin: () => boolean } {
   /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
    * 処理内容 : 画像・文字・パネルを配置する
    * ================================== */
@@ -58,7 +58,13 @@ export function mountAuthLayout(
     root.scrollTop = 0;
   };
   switchButton.addEventListener('click', () => selectForm(registerColumn.hidden === true));
-  panel.append(loginColumn, registerColumn, googleSection, switchButton);
+  const rememberOption = document.createElement('div');
+  rememberOption.className = 'auth-remember-option';
+  rememberOption.innerHTML = `<label><input type="checkbox" name="remember" autocomplete="off" aria-describedby="auth-remember-help">ログイン状態を保持する（30日間）</label>
+    <p id="auth-remember-help">メール・Google共通です。共用の端末ではチェックを外してください。</p>`;
+  const remember = rememberOption.querySelector<HTMLInputElement>('input')!;
+  remember.checked = false;
+  panel.append(rememberOption, loginColumn, registerColumn, googleSection, switchButton);
   selectForm(false);
   panel.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach((input, index) => {
     input.id = 'auth-password-' + index;
@@ -130,7 +136,7 @@ export function mountAuthLayout(
       selectForm(false);
       login.querySelector<HTMLInputElement>('[name="email"]')?.focus();
     },
-    googleButton, googleMessage,
+    googleButton, googleMessage, rememberLogin: () => remember.checked,
   };
 }
 
