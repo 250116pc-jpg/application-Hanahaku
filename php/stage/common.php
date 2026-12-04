@@ -25,6 +25,14 @@ function requireStageUserId(PDO $pdo): int
     return (int)$userId;
 }
 
+/** A stale client may only reject a request. The cookie always selects the account. */
+function checkStageAccount(array $body, int $userId): void
+{
+    if (array_key_exists('expectedAccountId', $body) && $body['expectedAccountId'] !== $userId) {
+        respond(['ok' => false, 'error' => 'アカウントが切り替わりました。'], 409);
+    }
+}
+
 /** Previously cleared stages count, and resetting a stage does not revoke EXP. */
 function heroExperienceStages(array $stageData): array
 {

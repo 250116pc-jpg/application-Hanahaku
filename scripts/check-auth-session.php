@@ -64,6 +64,29 @@ try {
     expect(api('google-login.php', ['credential'=>'invalid','remember'=>30])[0]===422, 'Google remember flag validated before token verification');
     expect(api('login.php', ['email'=>[], 'password'=>[]])[0]===422, 'invalid credential types rejected');
     expect(api('stage/progress.php', ['userId'=>$ids[1]], str_repeat('a',64))[0]===401 && api('flower/upgrade.php', ['userId'=>$ids[1]], str_repeat('a',64))[0]===401, 'progress and training reject forged sessions');
+    $tutorial = ['expectedAccountId' => $ids[0], 'battleTutorialCompleted' => true];
+    expect(api('stage/progress.php', $tutorial)[0] === 401, 'tutorial write requires an authenticated cookie');
+    expect(api('stage/progress.php', ['expectedAccountId' => $ids[1], 'battleTutorialCompleted' => true], $long)[0] === 409,
+        'tutorial write refuses stale account');
+    expect(api('stage/progress.php', $tutorial, $long, ['Origin: https://untrusted.example'])[0] === 403,
+        'tutorial write refuses untrusted origin');
+    $seedProgress = '{"completed":[2],"completedStories":["1:1"],"unlockedAreas":[1,4],"heroReplayExperience":7,"other":{}}';
+    $pdo->prepare('UPDATE users SET stage_data=? WHERE id=?')->execute([$seedProgress, $ids[0]]);
+    $saved = api('stage/progress.php', $tutorial + ['userId' => $ids[1]], $long);
+    expect($saved[0] === 200 && $saved[1]['accountId'] === $ids[0] && $saved[1]['progress']['battleTutorialCompleted'],
+        'cookie selects the tutorial owner');
+    expect(api('stage/progress.php', $tutorial, $long)[0] === 200, 'tutorial completion can be retried');
+    $read = $pdo->prepare('SELECT stage_data FROM users WHERE id=?');
+    $read->execute([$ids[0]]);
+    $actualProgress = json_decode($read->fetchColumn(), false, 512, JSON_THROW_ON_ERROR);
+    expect(json_encode($actualProgress) === substr($seedProgress, 0, -1) . ',"battleTutorialCompleted":true}',
+        'tutorial completion preserves other progress and JSON types');
+    $read->execute([$ids[1]]);
+    expect(!isset(json_decode($read->fetchColumn(), true)['battleTutorialCompleted']), 'other account stays unchanged');
+    $newLogin = api('login.php', $login);
+    expect(api('stage/progress.php', [], cookie($newLogin))[1]['progress']['battleTutorialCompleted'] === true,
+        'new login restores tutorial completion from DB');
+    api('logout.php', [], cookie($newLogin));
     expect(api('shop/state.php', [], str_repeat('a',64))[0]===401 && api('shop/state.php')[0]===401, 'forged or missing cookie rejected');
     expect(api('logout.php', [], $long, ['Origin: https://untrusted.example'])[0]===403, 'untrusted browser origin rejected');
     expect(api('logout.php', [], $long, ['Sec-Fetch-Site: cross-site'])[0]===403, 'cross-site request without origin rejected');

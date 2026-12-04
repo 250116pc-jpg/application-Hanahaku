@@ -15,13 +15,9 @@ export function nextAdventureObjective(progress: StageProgress): string {
 
 /** チュートリアルが終わるまでは、冒険への入口だけ案内する。 */
 export function homeAdventureObjective(area: string): string {
-  let completed = false;
-  try {
-    const user = JSON.parse(localStorage.getItem('hanahakuCurrentUser') ?? 'null');
-    completed = Number.isSafeInteger(user?.id) && user.id > 0
-      && localStorage.getItem(`hanahaku.battle-tutorial.v1:${user.id}`) === 'done';
-  } catch { /* 保存を読めない場合は最初の案内を表示する。 */ }
-  return completed ? nextAdventureObjective(getCachedStageProgress())
+  const progress = getCachedStageProgress();
+  return progress.battleTutorialCompleted || progress.completedStageIds.includes(2)
+    ? nextAdventureObjective(progress)
     : area === 'gate' ? '右の門から冒険へ進もう' : '街マップから「旅立ちの城門」へ行こう';
 }
 

@@ -66,7 +66,7 @@ try {
   await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.tutorial)', 'tutorial ready');
   await evaluate('window.s = window.__battlePreviewGame.scene.getScene("StageScene");true');
   // The preview itself never saves completion; exercise the production controller with test-only data.
-  await check('s.tutorial.storageKey===null', 'preview does not save completion');
+  await check('s.tutorial.accountId===null', 'preview does not save completion');
   await evaluate('(async()=>{const {BattleTutorial}=await import("/src/Scene/stage/BattleTutorial.ts");s.tutorial.destroy();s.tutorial.panel.destroy(true);s.tutorial.replay.destroy();s.tutorial.ring.destroy();s.tutorial.targetLabel.destroy();s.tutorial=new BattleTutorial(s,s.player,s.enemies,s.hud);return true;})()');
   const key = async (code, type) => call('Input.dispatchKeyEvent', { type, key: code, code, windowsVirtualKeyCode: {ArrowRight:39,ArrowLeft:37,ArrowUp:38,ArrowDown:40,KeyZ:90,Digit1:49}[code] });
   const press = async (code, ms = 100) => { await key(code, 'keyDown'); await delay(ms); await key(code, 'keyUp'); };
@@ -112,17 +112,17 @@ try {
   await press('Digit1');
   await until('!s.tutorial.isLearning', 'skill and finish');
   await check('!s.player.tutorialProtected && s.enemies.every(e=>!e.tutorialWaiting)', 'safety released after finish');
-  await check('localStorage.getItem("hanahaku.battle-tutorial.v1:987654321")==="done"', 'per account completion saved');
+  await check('JSON.parse(localStorage.getItem("hanahakuStageProgress:987654321")).pending.some(p=>p.id==="battle-tutorial")', 'per account completion saved');
   await delay(3700);
   await clickObject('s.tutorial.replay');
   await check('s.tutorial.step===0 && s.player.tutorialProtected', 'replay starts');
   await clickObject('s.tutorial.skip');
   await check('!s.tutorial.isLearning && !s.player.tutorialProtected', 'skip releases safety');
   // Empty formation must never trap the player at the skill lesson.
-  await evaluate('s.hud.formation=[null,null,null,null];s.tutorial.start();s.tutorial.step=4;s.tutorial.showLesson();localStorage.removeItem("hanahaku.battle-tutorial.v1:987654321")');
+  await evaluate('s.hud.formation=[null,null,null,null];s.tutorial.start();s.tutorial.step=4;s.tutorial.showLesson();window.savedPending=localStorage.getItem("hanahakuStageProgress:987654321")');
   await check('s.tutorial.continueButton.visible && !s.hud.getTutorialSkill().available', 'empty formation has an exit');
   await clickObject('s.tutorial.continueButton');
-  await check('!s.tutorial.isLearning && !s.player.tutorialProtected && localStorage.getItem("hanahaku.battle-tutorial.v1:987654321")===null', 'skipped skill stays replayable');
+  await check('!s.tutorial.isLearning && !s.player.tutorialProtected && localStorage.getItem("hanahakuStageProgress:987654321")===savedPending', 'skipped skill stays replayable');
   // Scene restarts remove listeners; a later stage must not get a tutorial.
   await evaluate('s.scene.restart({stageId:4,stageNumber:"1-2"});true');
   await until('s.hud?.isReady && s.stageId===4 && !s.tutorial', 'other stage');

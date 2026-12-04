@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { completeBattleTutorial, currentProgressAccountId, getCachedStageProgress } from './StageProgress';
 import type { Player } from './Player';
 import type { Enemy } from './Enemy';
 import type { StageHUD } from './StageHUD';
@@ -31,7 +32,7 @@ export class BattleTutorial {
   private readonly ring: Phaser.GameObjects.Graphics;
   private readonly targetLabel: Phaser.GameObjects.Text;
   private readonly speaker: Phaser.GameObjects.Text;
-  private readonly storageKey: string | null;
+  private readonly accountId: number | null;
   private readonly onJump = () => this.success(1);
   private readonly onHit = () => this.success(3);
   private readonly onSwing = () => { if (this.enemies.every(enemy => enemy.isDefeated)) this.success(3); };
@@ -51,7 +52,7 @@ export class BattleTutorial {
     this.player = player;
     this.enemies = enemies;
     this.hud = hud;
-    this.storageKey = force ? null : this.getStorageKey();
+    this.accountId = force ? null : currentProgressAccountId();
     const w = Math.min(600, scene.scale.width - 40);
     const text = (x: number, y: number, value: string, size: number, color: string) => scene.add.text(x, y, value, {
       fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: `${size}px`, color,
@@ -186,7 +187,7 @@ export class BattleTutorial {
     this.targetLabel.setVisible(false);
     this.continueButton.setVisible(false);
     if (completed) {
-      try { if (persist && this.storageKey) localStorage.setItem(this.storageKey, 'done'); } catch { /* 保存不可でも進行を止めない。 */ }
+      if (persist && this.accountId !== null) completeBattleTutorial(this.accountId);
       this.speaker.setText('練習できたね！');
       this.title.setText('さあ、花を助けに行こう！');
       this.line.setText('困ったらバッグ [I]。回復薬を選んで「使用」できるよ。');
@@ -213,15 +214,8 @@ export class BattleTutorial {
     this.enemies.forEach(enemy => { enemy.tutorialWaiting = enabled; });
   }
 
-  private getStorageKey(): string | null {
-    try {
-      const user = JSON.parse(localStorage.getItem('hanahakuCurrentUser') ?? 'null');
-      return Number.isSafeInteger(user?.id) && user.id > 0 ? `hanahaku.battle-tutorial.v1:${user.id}` : null;
-    } catch { return null; }
-  }
-
   private hasCompleted(): boolean {
-    try { return this.storageKey !== null && localStorage.getItem(this.storageKey) === 'done'; } catch { return false; }
+    return this.accountId !== null && getCachedStageProgress().battleTutorialCompleted === true;
   }
 
   private destroy(): void {
