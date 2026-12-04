@@ -5,6 +5,9 @@
  * ================================== */
 import Phaser from 'phaser';
 
+const smoothTextures = new WeakSet<Phaser.Textures.Texture>();
+export const isSmoothTexture = (texture: Phaser.Textures.Texture): boolean => smoothTextures.has(texture);
+
 // 滑らかに描く文字の解像度とフィルターを共通化する。
 /* === [ 担当 : 250082 武田優人 ] ===
  * 処理内容 : 文字の表示を滑らかにする
@@ -31,7 +34,11 @@ export function applySmoothDisplay(
   imageKeys: readonly string[],
   objects: readonly Phaser.GameObjects.GameObject[] = []
 ): void {
-  imageKeys.forEach(key => scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR));
+  imageKeys.forEach(key => {
+    const texture = scene.textures.get(key);
+    smoothTextures.add(texture);
+    texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  });
   const smoothObject = (object: Phaser.GameObjects.GameObject): void => {
     if (object instanceof Phaser.GameObjects.Text) smoothText(object);
     else if (object instanceof Phaser.GameObjects.Container) object.list.forEach(smoothObject);
@@ -51,7 +58,7 @@ export function applySmoothDisplay(
     activeScenes.delete(scene);
     settings.scenes.delete(scene);
     if (settings.scenes.size === 0) {
-      canvas.style.imageRendering = settings.previous;
+      canvas.style.imageRendering = scene.game.config.pixelArt ? 'pixelated' : 'auto';
       canvasSettings.delete(canvas);
     }
   });
