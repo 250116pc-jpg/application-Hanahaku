@@ -7,7 +7,17 @@ import mioWalk from '../../assets/characters/三日月/みお/town-walk.png'
 export const portraits = { priest, marietta, mio }
 export const TOWN_NPC_FRAME_WIDTH = 64
 const TOWN_NPC_FRAME_HEIGHT = 80
-export const walkers = { priest: { url: priestWalk, height: TOWN_NPC_FRAME_HEIGHT }, marietta: { url: mariettaWalk, height: TOWN_NPC_FRAME_HEIGHT }, mio: { url: mioWalk, height: TOWN_NPC_FRAME_HEIGHT } }
+export const walkers = {
+  priest: { url: priestWalk, height: TOWN_NPC_FRAME_HEIGHT, footReach: 5 },
+  marietta: { url: mariettaWalk, height: TOWN_NPC_FRAME_HEIGHT, footReach: 7 },
+  mio: { url: mioWalk, height: TOWN_NPC_FRAME_HEIGHT, footReach: 8 },
+}
+
+// Keep the two contact poses in the direction rows and store the transitions below them.
+export const townWalkFrames = {
+  left: [3, 12, 13, 14, 5, 15, 16, 17],
+  right: [6, 18, 19, 20, 8, 21, 22, 23],
+}
 /** Measure the visible side-facing pose so transparent padding does not change NPC size. */
 export function standingBounds(image: CanvasImageSource, frameHeight: number): { x: number; y: number; width: number; height: number } {
   const frameWidth = TOWN_NPC_FRAME_WIDTH

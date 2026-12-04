@@ -1,6 +1,6 @@
 import { recordTownConversation } from './peopleProgress'
 import { requestPhpJson } from '../../auth/PhpApi'
-import { portraits, walkers, standingBounds, TOWN_NPC_FRAME_WIDTH } from './townNpcAssets'
+import { portraits, walkers, standingBounds, townWalkFrames, TOWN_NPC_FRAME_WIDTH } from './townNpcAssets'
 import { getTownContent, type TownNpcId } from './townContent'
 import Phaser from 'phaser'
 import type { StoryScene, TownStoryEvent } from '../story/StoryScene'
@@ -8,10 +8,10 @@ import { getTownArea, type TownAreaId } from './townAreas'
 import { TOWN_ZOOM } from './townScale'
 import { advanceTownQuest, readTownQuests, townQuestKey, type TownQuestState } from './townQuests'
 const npcPatrols = {
-  priest: { radius: 57, speed: 29, stepMs: 175, pauseMin: 900, pauseMax: 2900, minWalk: 10 },
-  marietta: { radius: 92, speed: 49, stepMs: 112, pauseMin: 250, pauseMax: 1350, minWalk: 18 },
-  mio: { radius: 72, speed: 37, stepMs: 150, pauseMin: 1300, pauseMax: 3800, minWalk: 13 },
-} satisfies Record<TownNpcId, { radius: number; speed: number; stepMs: number; pauseMin: number; pauseMax: number; minWalk: number }>
+  priest: { radius: 57, speed: 29, pauseMin: 900, pauseMax: 2900, minWalk: 10 },
+  marietta: { radius: 92, speed: 49, pauseMin: 250, pauseMax: 1350, minWalk: 18 },
+  mio: { radius: 72, speed: 37, pauseMin: 1300, pauseMax: 3800, minWalk: 13 },
+} satisfies Record<TownNpcId, { radius: number; speed: number; pauseMin: number; pauseMax: number; minWalk: number }>
 
 export function preloadTownEvents(scene: Phaser.Scene): void {
   Object.entries(portraits).forEach(([id, url]) => scene.load.image('town-portrait-' + id, url))
@@ -150,10 +150,10 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     const max = Math.min(town.walkBounds?.max ?? town.width - 100, npc.x + pace.radius) * unit
     let destination = art.x
     let pause = Phaser.Math.Between(500, 1300)
-    let walkTime = 0
+    let walkDistance = 0
     let idleTime = 0
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const steps = [0, 1, 2, 1]
+    const distancePerFrame = walkers[npc.asset].footReach * baseScale / 2
     const patrol = (_time: number, elapsed: number): void => {
       if (conversationOpen) return
       const delta = Math.min(elapsed, 50)
@@ -181,16 +181,20 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       const remaining = destination - art.x
       const direction = Math.sign(remaining)
       const step = pace.speed * unit * delta / 1000
-      walkTime += delta
+      const previousX = art.x
       art.x = Math.abs(remaining) <= step ? destination : art.x + direction * step
+      walkDistance += Math.abs(art.x - previousX)
       shadow.x = label.x = art.x
       if (art.x === destination) {
         if (direction !== 0) face(direction)
         pause = Phaser.Math.Between(pace.pauseMin, pace.pauseMax)
-        walkTime = 0
+        walkDistance = 0
         idleTime = 0
       } else {
-        face(direction, steps[Math.floor(walkTime / pace.stepMs) % steps.length])
+        const frames = direction < 0 ? townWalkFrames.left : townWalkFrames.right
+        // Start at the passing pose and advance by distance to keep the planted foot steady.
+        const phase = (2 + Math.floor(walkDistance / distancePerFrame)) % frames.length
+        art.setFrame(frames[phase]).setOrigin(.5, footOrigin)
       }
     }
     scene.events.on(Phaser.Scenes.Events.UPDATE, patrol)
@@ -201,7 +205,7 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       face(playerX() < art.x ? -1 : 1)
       pause = 650
       idleTime = 0
-      walkTime = 0
+      walkDistance = 0
       talk(npc.id)
     }
     art.on('pointerup', startTalk)
