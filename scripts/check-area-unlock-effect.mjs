@@ -79,6 +79,14 @@ try {
   await evaluate('s.selectArea(4);s.checkCurrentLocation();true');
   await check('s.layout.getByName("area-unlock-effect").list.length===2','reduced motion uses static highlight and message');
   await until('!s.layout.getByName("area-unlock-effect")','reduced motion cleanup');
+  await call('Page.reload');
+  await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.hud?.isReady)','game after reload');
+  await evaluate('window.game=window.__battlePreviewGame;game.scene.stop("StageScene");game.scene.start("AreaSelectScene");window.s=game.scene.getScene("AreaSelectScene");true');
+  await until('s.markers?.length===6 && s.areas[3].unlocked','unlock restored');
+  await check('s.areas.slice(0,4).every(a=>a.unlocked) && !s.layout.getByName("area-unlock-effect")','reload restores unlocks without replaying effect');
+  await evaluate('localStorage.setItem("hanahakuCurrentUser",JSON.stringify({id:987654321}));s.scene.restart();true');
+  await until('s.markers?.length===6 && s.areas.every(a=>!a.unlocked)','new account');
+  await check('s.areas.every(a=>!a.unlocked)','accounts do not share unlocks');
   await evaluate('s.selectArea(5);s.checkCurrentLocation();s.scene.stop();true');await delay(200);
   if(errors.length) throw Error(errors.join('\n'));} finally {
   socket?.close(); chrome?.kill();
