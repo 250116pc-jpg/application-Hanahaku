@@ -133,7 +133,8 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       texture.add('standing', 0, bounds.x, bounds.y, bounds.width, bounds.height)
     }
     const art = scene.add.sprite(x, 568 * sy, 'town-walker-' + npc.asset, 'standing').setOrigin(.5, 1).setDepth(9).setName('town-npc-' + npc.id)
-    art.setScale(npc.height * Math.min(sx, sy) / art.height).setInteractive({ useHandCursor: true })
+    const baseScale = npc.height * Math.min(sx, sy) / art.height
+    art.setScale(baseScale).setInteractive({ useHandCursor: true })
     const label = scene.add.text(x, 568 * sy - art.displayHeight - 22 * sy, '', { ...font, fontSize: `${18 * sy}px`, backgroundColor: '#193139', padding: { x: 10, y: 6 } }).setOrigin(.5).setDepth(12).setInteractive({ useHandCursor: true })
     // The sheets are ordered front, left, right, back, with three poses per row.
     const standing = texture.get('standing')
@@ -150,13 +151,22 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     let destination = art.x
     let pause = Phaser.Math.Between(500, 1300)
     let walkTime = 0
+    let idleTime = 0
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const steps = [0, 1, 2, 1]
     const patrol = (_time: number, elapsed: number): void => {
       if (conversationOpen) return
       const delta = Math.min(elapsed, 50)
       if (pause > 0) {
         pause -= delta
-        if (pause > 0) return
+        if (pause > 0) {
+          idleTime += delta
+          // Scale from the feet to keep the standing character on the same ground line.
+          const breath = reducedMotion.matches ? 0 : .012 * (1 - Math.cos(idleTime * Math.PI / 880))
+          art.setScale(baseScale, baseScale * (1 + breath))
+          return
+        }
+        art.setScale(baseScale)
         // Sample any point in reach except the immediate area around the current position.
         const gap = pace.minWalk * unit
         const left = Math.max(0, art.x - gap - min)
@@ -178,6 +188,7 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
         if (direction !== 0) face(direction)
         pause = Phaser.Math.Between(pace.pauseMin, pace.pauseMax)
         walkTime = 0
+        idleTime = 0
       } else {
         face(direction, steps[Math.floor(walkTime / pace.stepMs) % steps.length])
       }
@@ -186,8 +197,11 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, patrol))
     const startTalk = (pointer: Phaser.Input.Pointer): void => {
       if (pointer.getDistance() >= 10 || !canOpen()) return
+      art.setScale(baseScale)
       face(playerX() < art.x ? -1 : 1)
       pause = 650
+      idleTime = 0
+      walkTime = 0
       talk(npc.id)
     }
     art.on('pointerup', startTalk)

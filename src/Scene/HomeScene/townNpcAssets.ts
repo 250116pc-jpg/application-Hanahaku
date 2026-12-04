@@ -1,9 +1,9 @@
 import priest from '../../assets/characters/三日月/司祭少女/b3d3ab1b2cb7d712e13d1d9cae6dad1bb4b06e41.png'
 import marietta from '../../assets/characters/三日月/マリエッタ/4b4e349fca7a26fb678e10c4e18df964202d4ebb.png'
 import mio from '../../assets/characters/三日月/みお/6ec1e3998a05eb3ba56a8605d7bd7e2c16f8c47d.png'
-import priestWalk from '../../assets/characters/三日月/司祭少女/a9590582bc1c575a933947ddc6d0ff5e9627a268.png'
-import mariettaWalk from '../../assets/characters/三日月/マリエッタ/ddebcce954e9f288eef1122255d1d4dfe061260c.png'
-import mioWalk from '../../assets/characters/三日月/みお/54e32dee63152f2bbccaebdceb0ece97d20d1975.png'
+import priestWalk from '../../assets/characters/三日月/司祭少女/town-walk.png'
+import mariettaWalk from '../../assets/characters/三日月/マリエッタ/town-walk.png'
+import mioWalk from '../../assets/characters/三日月/みお/town-walk.png'
 export const portraits = { priest, marietta, mio }
 export const TOWN_NPC_FRAME_WIDTH = 64
 const TOWN_NPC_FRAME_HEIGHT = 80
