@@ -1,3 +1,4 @@
+import { playAreaUnlockEffect } from './AreaUnlockEffect';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250116
@@ -251,8 +252,13 @@ export class AreaSelectScene extends Phaser.Scene {
     if (!area) return;
     // TODO: ここで位置情報を取得し、選択中エリアの座標・許容距離と照合する。
     // 現地にいると判定できた場合だけ以下を実行する。現在は確認用の仮解放。
+    const newlyUnlocked = !area.unlocked;
     area.unlocked = true;
     this.selectArea(area.id);
+    if (newlyUnlocked) {
+      const position = this.markerPosition(area);
+      playAreaUnlockEffect(this, this.layout, position.x, position.y, area.id);
+    }
   }
 
   /* === [ 担当 : 250082 武田優人 ] ===
