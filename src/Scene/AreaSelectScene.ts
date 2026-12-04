@@ -1,3 +1,5 @@
+import { areaUnlockKey, cachedAreaUnlocks, syncAreaUnlocks, unlockArea } from './AreaUnlockProgress';
+import { playAreaUnlockEffect } from './AreaUnlockEffect';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250116
@@ -42,7 +44,7 @@ export class AreaSelectScene extends Phaser.Scene {
    * 処理内容 : エリアの選択・解放状態と画面の部品を保持する
    * ================================== */
   // 座標は従来の1672×941画面の値を保ち、表示時に新しい地図へ合わせる。
-  // 解放状態はこのシーンのインスタンスが保持し、ページを再読み込みすると初期化される。
+  // 解放状態はユーザーごとのDB・端末記録から復元する。
   private readonly areas: AreaInfo[] = [
     { id: 1, name: 'Village 1', description: '開けた花畑の入り口。', x: 303, y: 333, unlocked: false, difficulty: 'Easy' },
     { id: 2, name: 'Village 2', description: '小さな広場と整備された道。', x: 575, y: 330, unlocked: false, difficulty: 'Easy' },
@@ -84,6 +86,9 @@ export class AreaSelectScene extends Phaser.Scene {
    * 処理内容 : 左右のカードに地図・エリア詳細・画面移動のボタンを配置する
    * ================================== */
   create(): void {
+    const account = areaUnlockKey();
+    const cached = cachedAreaUnlocks();
+    this.areas.forEach(area => { area.unlocked = cached.includes(area.id); });
     enableSceneUiLayout(this);
     this.prepareTextures();
     this.cameras.main.setScroll(0, 0).setRoundPixels(false);
@@ -113,6 +118,22 @@ export class AreaSelectScene extends Phaser.Scene {
     this.createMapFooter();
     this.createAreaDetails();
     this.selectArea(this.selectedAreaId);
+    const saveStatus = this.addLabel(437, 627, '解放状態を読み込み中…', 15, INK, 680).setFontFamily(FONT_FAMILY)
+      .setBackgroundColor('#fff4df').setPadding(6,3);
+    const refreshUnlocks = async (): Promise<void> => {
+      const state = await syncAreaUnlocks();
+      if (!this.sys.isActive() || areaUnlockKey() !== account || !saveStatus.scene) return;
+      this.areas.forEach(area => { area.unlocked = state.unlocked.includes(area.id); });
+      this.selectArea(this.selectedAreaId);
+      saveStatus.setText(state.message);
+    };
+    this.events.on('area-unlock-saved', refreshUnlocks);
+    window.addEventListener('online', refreshUnlocks);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off('area-unlock-saved', refreshUnlocks);
+      window.removeEventListener('online', refreshUnlocks);
+    });
+    void refreshUnlocks();
   }
 
   /* === [ 担当 : 250082 武田優人 ] ===
@@ -251,8 +272,19 @@ export class AreaSelectScene extends Phaser.Scene {
     if (!area) return;
     // TODO: ここで位置情報を取得し、選択中エリアの座標・許容距離と照合する。
     // 現地にいると判定できた場合だけ以下を実行する。現在は確認用の仮解放。
+    const newlyUnlocked = !area.unlocked;
+    if (!newlyUnlocked) return;
+    const account = areaUnlockKey();
+    const saved = unlockArea(area.id);
     area.unlocked = true;
     this.selectArea(area.id);
+    if (newlyUnlocked) {
+      const position = this.markerPosition(area);
+      playAreaUnlockEffect(this, this.layout, position.x, position.y, area.id);
+    }
+    void saved.then(() => {
+      if (this.sys.isActive() && areaUnlockKey() === account) this.events.emit('area-unlock-saved');
+    }).catch(() => { /* 保存・取得エラーは状態欄へ表示する。 */ });
   }
 
   /* === [ 担当 : 250082 武田優人 ] ===
