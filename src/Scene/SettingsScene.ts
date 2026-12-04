@@ -13,11 +13,11 @@ import { loadAudioSettings, saveAudioSettings, resumeAudioFromGesture, type Audi
 import { preloadSettingsVoice, SettingsVoice } from '../audio/SettingsVoice';
 import { loadDisplaySettings, saveDisplaySettings, type DisplaySettings } from '../display/DisplaySettings';
 import { logout } from '../auth/Session';
-import { applySmoothDisplay, BACK_BUTTON_POSITION } from '../utils/ui';
+import { applySmoothDisplay, smoothText, BACK_BUTTON_POSITION } from '../utils/ui';
 import background from '../assets/ui/settings_background.png';
 import panel from '../assets/ui/settings_panel.png';
-import button from '../assets/ui/button1.png';
-import tabButton from '../assets/ui/training_tab_selected.png';
+import button from '../assets/ui/training_button_wood.png';
+import tabButton from '../assets/ui/training_tab_wood_selected.png';
 
 /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
  * 処理内容 : 設定タブ・音量・画質・アカウント操作を定義する
@@ -36,6 +36,8 @@ const TABS: Array<[Tab, string, string]> = [
 ];
 const INK = '#17243d';
 const SETTINGS_CONTENT_OFFSET_Y = 30;
+const SCROLL_VIEWPORT = { x: 410, y: 240, width: 710, height: 335 };
+const DISPLAY_CONTENT_BOTTOM = 1144;
 
 export class SettingsScene extends Phaser.Scene {
   /* === [ 担当 : 250056 斎藤永聖 ] ===
@@ -56,6 +58,14 @@ export class SettingsScene extends Phaser.Scene {
   private leaving = false;
   private active = false;
   private drag?: { move: (pointer: Phaser.Input.Pointer) => void; end: () => void };
+  // 画面設定とクレジットの右側だけをスクロールする。設定変更後も同じ位置を保つ。
+  private scrollContent?: Phaser.GameObjects.Container;
+  private scrollClip?: Phaser.GameObjects.Graphics;
+  private scrollMask?: Phaser.Display.Masks.GeometryMask;
+  private scrollThumb?: Phaser.GameObjects.Rectangle;
+  private scrollOffset = 0;
+  private scrollContentBottom = 0;
+  private scrollGesture?: { pointerId: number; startY: number; scroll: number; moved: boolean; scrollbar: boolean };
 
   /* === [ 担当 : 250056 斎藤永聖 ] ===
    * 処理内容 : 初期状態と画面キーを設定する
@@ -88,18 +98,15 @@ export class SettingsScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
      * 処理内容 : タブ・パネル用の画像と描画素材を準備する
      * ================================== */
-    const tabTexture = this.textures.get('settings-tab');
-    if (!tabTexture.has('rect')) tabTexture.add('rect', 0, 8, 160, 1936, 460);
-    // 育成画面と同じクリーム色・金縁の未選択タブ。単色の部品なので画像は増やさない。
-    if (!this.textures.exists('settings-tab-cream')) {
-      const texture = this.textures.createCanvas('settings-tab-cream', 215, 62);
-      if (texture) {
-        const context = texture.context;
-        context.fillStyle = '#f7ecd4'; context.strokeStyle = '#b79553'; context.lineWidth = 1;
-        context.beginPath(); context.roundRect(.5, .5, 214, 61, 6); context.fill(); context.stroke();
-        texture.refresh(); texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
-      }
-    }
+    // 育成画面と同じ木目ボタンを使い、透明な余白を省いた範囲を登録する。
+    const buttonFrames: Array<[string, number, number, number, number]> = [
+      ['settings-button', 25, 122, 2122, 459],
+      ['settings-tab', 9, 102, 2154, 492],
+    ];
+    buttonFrames.forEach(([key, x, y, width, height]) => {
+      const texture = this.textures.get(key);
+      if (!texture.has('rect')) texture.add('rect', 0, x, y, width, height);
+    });
     /* === [ 担当 : 250056 斎藤永聖 ] ===
      * 処理内容 : 設定画面の操作フラグと選択タブを初期化する
      * ================================== */
@@ -108,6 +115,7 @@ export class SettingsScene extends Phaser.Scene {
     this.tabs = [];
     this.drag = undefined;
     this.popupShade = undefined;
+    this.scrollOffset = 0;
     this.input.enabled = true;
     this.cameras.main.setScroll(0, 0).setRoundPixels(false);
     /* === [ 担当 : 250056 斎藤永聖 ] ===
@@ -158,11 +166,35 @@ export class SettingsScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
      * 処理内容 : 表示状態と操作フラグを初期化する
      * ================================== */
-    const move = (pointer: Phaser.Input.Pointer): void => { if (pointer.isDown) this.drag?.move(pointer); };
-    const release = (): void => { const drag = this.drag; this.drag = undefined; drag?.end(); };
+    const down = (pointer: Phaser.Input.Pointer): void => this.beginScrollGesture(pointer);
+    const move = (pointer: Phaser.Input.Pointer): void => {
+      if (!pointer.isDown) return;
+      this.moveScrollGesture(pointer);
+      this.drag?.move(pointer);
+    };
+    const release = (pointer?: Phaser.Input.Pointer): void => {
+      if (!pointer || pointer.id === this.scrollGesture?.pointerId) this.scrollGesture = undefined;
+      const drag = this.drag; this.drag = undefined; drag?.end();
+    };
+    const cancel = (): void => { this.scrollGesture = undefined; release(); };
+    const wheel = (pointer: Phaser.Input.Pointer, _objects: Phaser.GameObjects.GameObject[], _dx: number, dy: number): void => {
+      if (this.input.enabled && !this.leaving && !this.scrollGesture && this.scrollContains(pointer.x, pointer.y))
+        this.setScrollOffset(this.scrollOffset + dy * .6);
+    };
+    const scrollKeys = (event: KeyboardEvent): void => {
+      if (!this.scrollContent || !this.active || !this.sys.isActive() || !this.input.enabled || this.leaving || event.ctrlKey || event.altKey || event.metaKey) return;
+      const offsets: Record<string, number> = { PageDown: SCROLL_VIEWPORT.height * .8, PageUp: -SCROLL_VIEWPORT.height * .8, Home: -this.scrollContentBottom, End: this.scrollContentBottom };
+      if (!(event.key in offsets)) return;
+      event.preventDefault();
+      this.setScrollOffset(this.scrollOffset + offsets[event.key]);
+    };
+    this.input.on('pointerdown', down);
     this.input.on('pointermove', move);
     this.input.on('pointerup', release);
-    this.input.on('gameout', release);
+    this.input.on('pointerupoutside', release);
+    this.input.on('gameout', cancel);
+    this.input.on('wheel', wheel);
+    window.addEventListener('keydown', scrollKeys, true);
     const refreshFullscreen = (): void => {
       if (this.currentTab === 'display') this.renderTab('display');
     };
@@ -171,9 +203,15 @@ export class SettingsScene extends Phaser.Scene {
       this.active = false;
       this.drag = undefined;
       this.character = undefined;
+      this.input.off('pointerdown', down);
       this.input.off('pointermove', move);
       this.input.off('pointerup', release);
-      this.input.off('gameout', release);
+      this.input.off('pointerupoutside', release);
+      this.input.off('gameout', cancel);
+      this.input.off('wheel', wheel);
+      window.removeEventListener('keydown', scrollKeys, true);
+      this.clearScrollArea();
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextFilters, this);
       document.removeEventListener('fullscreenchange', refreshFullscreen);
       this.voice.stop();
     });
@@ -191,31 +229,71 @@ export class SettingsScene extends Phaser.Scene {
     }
     this.renderTab('sound');
     applySmoothDisplay(this, ['settings-background', 'settings-panel', 'settings-button', 'settings-tab', ...Object.keys(reactionFiles).map(key => `settings-${key}`).filter(key => this.textures.exists(key))]);
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextFilters, this);
+    this.refreshTextFilters();
   }
 
   /* === [ 担当 : 250056 斎藤永聖 ] ===
    * 処理内容 : 位置・大きさ・色を指定して文字を生成する
    * ================================== */
   private text(parent: Phaser.GameObjects.Container, x: number, y: number, label: string, size = 22, color = INK): Phaser.GameObjects.Text {
-    const text = this.add.text(x, y, label, { fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: size, fontStyle: 'bold', color, resolution: 2 });
+    // 文字の上下に余白を設け、フォントの細い線が描画範囲の端に触れないようにする。
+    const text = smoothText(this.add.text(x, y, label, {
+      fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: size, fontStyle: 'bold', color,
+      padding: { left: 2, right: 2, top: 4, bottom: 4 },
+    }));
     parent.add(text);
     return text;
   }
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 文字を更新した後も、縮小表示で細い線が欠けないようにする
+   * ================================== */
+  private refreshTextFilters(): void {
+    const renderer = this.game.renderer;
+    if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+    const visit = (object: Phaser.GameObjects.GameObject): void => {
+      if (object instanceof Phaser.GameObjects.Text) {
+        // setTextや書体変更でドット絵用のフィルターに戻った文字だけを更新する。
+        const texture = object.texture.source[0].glTexture;
+        if (texture && texture.magFilter !== renderer.gl.LINEAR)
+          object.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      } else if (object instanceof Phaser.GameObjects.Container) object.list.forEach(visit);
+    };
+    visit(this.layout);
+  }
+
   /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
    * 処理内容 : 画像ボタンと押下時の反応を作る
    * ================================== */
   private artButton(parent: Phaser.GameObjects.Container, x: number, y: number, width: number, height: number, label: string, onClick: () => void, texture = 'settings-button'): Phaser.GameObjects.Image {
-    return createImageButton(this, {
-      parent, x, y, width, height, texture, frame: texture === 'settings-tab' ? 'rect' : undefined,
+    const scrolling = parent === this.scrollContent;
+    let image: Phaser.GameObjects.Image | undefined;
+    const button = createImageButton(this, {
+      parent, x, y, width, height, texture, frame: 'rect',
       label, layoutId: `SettingsScene.${label}`,
-      textStyle: { fontSize: 21, resolution: 2 }, hoverAlpha: .85,
-      canActivate: () => !this.leaving,
+      textStyle: {
+        fontSize: 21, resolution: Math.max(2, window.devicePixelRatio || 1),
+        padding: { left: 2, right: 2, top: 4, bottom: 4 },
+      }, hoverAlpha: .85,
+      canActivate: () => !this.leaving && (!scrolling || (!this.scrollGesture?.moved && Boolean(image && this.scrollButtonVisible(image)))),
       onClick: () => { resumeAudioFromGesture(this); onClick(); },
-    }).image;
+    });
+    smoothText(button.label);
+    image = button.image;
+    if (scrolling) {
+      // 描画マスクだけでは入力は切れないので、枠の外側に隠れたボタンは押せなくする。
+      const hit = button.hit as Phaser.GameObjects.Zone;
+      hit.input!.hitAreaCallback = (area: Phaser.Geom.Rectangle, localX: number, localY: number): boolean => {
+        const point = hit.getWorldTransformMatrix().transformPoint(localX - hit.displayOriginX, localY - hit.displayOriginY);
+        return Phaser.Geom.Rectangle.Contains(area, localX, localY) && this.scrollContains(point.x, point.y);
+      };
+    }
+    return image;
   }
   private currentTab: Tab = 'sound';
 
   private renderTab(tab: Tab): void {
+    if (tab !== this.currentTab) this.scrollOffset = 0;
     this.currentTab = tab;
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
      * 処理内容 : 選択した設定タブを表示する
@@ -223,13 +301,16 @@ export class SettingsScene extends Phaser.Scene {
     if (this.leaving) return;
     this.drag = undefined;
     this.character = undefined;
+    this.clearScrollArea();
     this.body.removeAll(true);
     this.message.setText('');
+    if (tab === 'display' || tab === 'credits') this.message.setPosition(1120, 214).setOrigin(1, 1).setWordWrapWidth(480).setFontSize(14);
+    else this.message.setPosition(1030, 260).setOrigin(.5, 1).setWordWrapWidth(190).setFontSize(16);
     this.tabs.forEach((image, index) => {
       const selected = TABS[index][0] === tab;
-      image.setTexture(selected ? 'settings-tab' : 'settings-tab-cream', selected ? 'rect' : undefined)
+      image.setTexture(selected ? 'settings-tab' : 'settings-button', 'rect')
         .setDisplaySize(215, 62).clearTint();
-      (image.getData('label') as Phaser.GameObjects.Text).setColor(selected ? '#fff5df' : INK);
+      (image.getData('label') as Phaser.GameObjects.Text).setColor('#fff5df');
     });
     this.text(this.body, 410, 174, TABS.find(item => item[0] === tab)![1], 29).setFontFamily('"Yu Mincho", "MS PMincho", serif');
     const line = this.add.graphics().lineStyle(1, 0xb1803e).lineBetween(410, 222, 1120, 222);
@@ -331,53 +412,183 @@ export class SettingsScene extends Phaser.Scene {
    * 処理内容 : 画質とFPS設定を表示する
    * ================================== */
   private renderDisplay(): void {
-    this.text(this.body, 410, 246, '最大FPS', 23);
+    const content = this.createScrollArea();
+
+    this.scrollSection('表示・描画', 250);
+    this.text(content, 426, 308, '最大FPS', 22);
     ([30, 60, 120] as const).forEach((fps, index) => {
-      this.displayOption(700 + index * 155, 263, 145, `${fps} FPS`, this.display.maxFps === fps, () => {
+      this.displayOption(536 + index * 222, 362, 196, `${fps} FPS`, this.display.maxFps === fps, () => {
         this.updateDisplay({ ...this.display, maxFps: fps });
       });
     });
-    this.text(this.body, 410, 298, '画質', 23);
+    this.text(content, 426, 416, '画質', 22);
     (['crisp', 'smooth'] as const).forEach((quality, index) => {
       const label = quality === 'crisp' ? 'くっきり' : 'なめらか';
-      this.displayOption(743 + index * 230, 315, 218, label, this.display.quality === quality, () => {
+      this.displayOption(594 + index * 344, 470, 308, label, this.display.quality === quality, () => {
         this.updateDisplay({ ...this.display, quality });
       });
     });
-    this.text(this.body, 410, 350, 'フルスクリーン', 23);
+    this.text(content, 426, 518, '最大FPSと画質は再読み込み後に反映されます。', 15, '#786449');
+    this.scrollDivider(558);
+
+    this.scrollSection('画面サイズ', 590);
     if (document.fullscreenEnabled) {
       const fullscreen = Boolean(document.fullscreenElement);
-      this.displayOption(770, 367, 272, fullscreen ? '全画面を解除' : '全画面にする', fullscreen, () => {
+      this.displayOption(622, 666, 360, fullscreen ? '全画面を解除' : '全画面にする', fullscreen, () => {
         const change = document.fullscreenElement
           ? document.exitFullscreen()
           : document.documentElement.requestFullscreen();
         void change.catch(() => this.message.setText('全画面表示を切り替えられませんでした。'));
       });
     } else {
-      this.text(this.body, 650, 350, 'このブラウザーでは利用できません', 18);
+      this.text(content, 426, 650, 'このブラウザーでは利用できません', 18);
     }
-    this.displayOption(850, 419, 440, '戦闘ボタン調整', false, () => openBattleButtonEditor(this));
-    this.text(this.body, 410, 454, 'メニューボタン', 23);
+    this.scrollDivider(726);
+
+    this.scrollSection('操作・ボタン', 758);
+    this.text(content, 426, 816, 'メニューボタンの大きさ', 22);
     (['standard', 'large'] as const).forEach((size, index) => {
-      this.displayOption(743 + index * 230, 471, 218, size === 'large' ? '大きめ' : '標準', this.display.menuButtonSize === size, () => {
+      this.displayOption(594 + index * 344, 872, 308, size === 'large' ? '大きめ' : '標準', this.display.menuButtonSize === size, () => {
         this.updateDisplay({ ...this.display, menuButtonSize: size });
       });
     });
-    this.text(this.body, 410, 506, '移動パッド', 23);
+    this.text(content, 426, 928, '移動パッドの大きさ', 22);
     (['small', 'standard', 'large'] as const).forEach((size, index) => {
       const label = size === 'small' ? '小さめ' : size === 'large' ? '大きめ' : '標準';
-      this.displayOption(700 + index * 155, 523, 145, label, this.display.virtualPadSize === size, () => {
+      this.displayOption(536 + index * 222, 984, 196, label, this.display.virtualPadSize === size, () => {
         this.updateDisplay({ ...this.display, virtualPadSize: size });
       });
     });
-    this.text(this.body, 680, 192, '自動保存・移動パッドはすぐ反映', 14, '#786449');
+    this.text(content, 426, 1038, '戦闘中のボタン配置', 22);
+    this.displayOption(622, 1094, 360, '戦闘ボタン調整', false, () => openBattleButtonEditor(this));
+    this.message.setText('設定は自動保存されます。');
+
+    this.createScrollBar(DISPLAY_CONTENT_BOTTOM);
   }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 画面設定とクレジットで共通のスクロール領域を用意する
+   * ================================== */
+  private createScrollArea(): Phaser.GameObjects.Container {
+    this.scrollContent = this.add.container(0, -this.scrollOffset);
+    this.body.add(this.scrollContent);
+    this.scrollClip = this.make.graphics({}, false);
+    this.scrollMask = this.scrollClip.createGeometryMask();
+    this.scrollContent.setMask(this.scrollMask);
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.updateScrollClip, this);
+    this.updateScrollClip();
+    return this.scrollContent;
+  }
+  private createScrollBar(contentBottom: number): void {
+    this.scrollContentBottom = contentBottom;
+    // 内容の長さに合わせてつまみの大きさと移動範囲を決める。
+    const track = this.add.rectangle(1114, SCROLL_VIEWPORT.y, 6, SCROLL_VIEWPORT.height, 0xd6c7a6).setOrigin(.5, 0);
+    this.body.add(track);
+    const contentHeight = Math.max(SCROLL_VIEWPORT.height, contentBottom - SCROLL_VIEWPORT.y);
+    const thumbHeight = Math.max(50, SCROLL_VIEWPORT.height ** 2 / contentHeight);
+    this.scrollThumb = this.add.rectangle(1114, SCROLL_VIEWPORT.y, 8, thumbHeight, 0x9b7335)
+      .setOrigin(.5, 0).setInteractive({ useHandCursor: true }).setName('settings-scroll-thumb');
+    this.body.add(this.scrollThumb);
+    this.setScrollOffset(this.scrollOffset);
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : スクロールする本文を見出しと区切り線で整理する
+   * ================================== */
+  private scrollSection(title: string, y: number): void {
+    this.text(this.scrollContent!, 426, y, title, 23, '#8d632b');
+  }
+  private scrollDivider(y: number): void {
+    this.scrollContent!.add(this.add.rectangle(426, y, 666, 1, 0xb1803e, .6).setOrigin(0, .5));
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 表示枠の実座標を求め、拡大表示やポップアップでも正しく切り抜く
+   * ================================== */
+  private scrollBounds(): Phaser.Geom.Rectangle {
+    const matrix = this.body.getWorldTransformMatrix();
+    const topLeft = matrix.transformPoint(SCROLL_VIEWPORT.x, SCROLL_VIEWPORT.y);
+    const bottomRight = matrix.transformPoint(SCROLL_VIEWPORT.x + SCROLL_VIEWPORT.width, SCROLL_VIEWPORT.y + SCROLL_VIEWPORT.height);
+    return new Phaser.Geom.Rectangle(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+  }
+  private updateScrollClip(): void {
+    if (!this.scrollClip) return;
+    const bounds = this.scrollBounds();
+    this.scrollClip.clear().fillStyle(0xffffff).fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+  }
+  private scrollContains(x: number, y: number): boolean {
+    return Boolean(this.scrollContent) && this.scrollBounds().contains(x, y);
+  }
+  private scrollButtonVisible(image: Phaser.GameObjects.Image): boolean {
+    if (!this.scrollContent) return false;
+    const viewport = this.scrollBounds();
+    const bounds = image.getBounds();
+    // GUI倍率とボタン倍率は別設定なので、横の枠に少しかかっても中心が見えていれば操作できる。
+    return bounds.top >= viewport.top && bounds.bottom <= viewport.bottom && viewport.contains(bounds.centerX, bounds.centerY);
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : スクロールを上限内に収め、つまみの位置を更新する
+   * ================================== */
+  private setScrollOffset(value: number): void {
+    if (!this.scrollContent) return;
+    const maxScroll = Math.max(0, this.scrollContentBottom - SCROLL_VIEWPORT.y - SCROLL_VIEWPORT.height);
+    this.scrollOffset = Phaser.Math.Clamp(value, 0, maxScroll);
+    this.scrollContent.setY(-this.scrollOffset);
+    if (this.scrollThumb) {
+      this.scrollThumb.setY(SCROLL_VIEWPORT.y + (SCROLL_VIEWPORT.height - this.scrollThumb.height) * (maxScroll ? this.scrollOffset / maxScroll : 0));
+    }
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 指の動きをスクロールにし、ボタンのタップと区別する
+   * ================================== */
+  private beginScrollGesture(pointer: Phaser.Input.Pointer): void {
+    if (this.scrollGesture || !this.input.enabled || this.leaving || !this.scrollContains(pointer.x, pointer.y)) return;
+    const local = this.body.getWorldTransformMatrix().applyInverse(pointer.x, pointer.y);
+    const scrollbar = local.x >= 1100;
+    if (scrollbar && this.scrollThumb!.height < SCROLL_VIEWPORT.height && !this.scrollThumb!.getBounds().contains(pointer.x, pointer.y)) {
+      const maxScroll = Math.max(0, this.scrollContentBottom - SCROLL_VIEWPORT.y - SCROLL_VIEWPORT.height);
+      this.setScrollOffset((local.y - SCROLL_VIEWPORT.y - this.scrollThumb!.height / 2) * maxScroll / (SCROLL_VIEWPORT.height - this.scrollThumb!.height));
+    }
+    this.scrollGesture = { pointerId: pointer.id, startY: local.y, scroll: this.scrollOffset, moved: false, scrollbar };
+  }
+  private moveScrollGesture(pointer: Phaser.Input.Pointer): void {
+    const start = this.scrollGesture;
+    if (!start || start.pointerId !== pointer.id || !this.scrollContent) return;
+    const local = this.body.getWorldTransformMatrix().applyInverse(pointer.x, pointer.y);
+    const distance = local.y - start.startY;
+    if (!start.moved && Math.abs(distance) <= 8) return;
+    start.moved = true;
+    if (start.scrollbar && this.scrollThumb!.height < SCROLL_VIEWPORT.height) {
+      const maxScroll = Math.max(0, this.scrollContentBottom - SCROLL_VIEWPORT.y - SCROLL_VIEWPORT.height);
+      this.setScrollOffset(start.scroll + distance * maxScroll / (SCROLL_VIEWPORT.height - this.scrollThumb!.height));
+    } else this.setScrollOffset(start.scroll - distance);
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : タブ切り替えと終了時にマスクとスクロール操作を片付ける
+   * ================================== */
+  private clearScrollArea(): void {
+    this.scrollContent?.clearMask();
+    this.scrollMask?.destroy();
+    this.scrollClip?.destroy();
+    this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.updateScrollClip, this);
+    this.scrollContent = undefined;
+    this.scrollMask = undefined;
+    this.scrollClip = undefined;
+    this.scrollThumb = undefined;
+    this.scrollContentBottom = 0;
+    this.scrollGesture = undefined;
+  }
+
+  // 選択した項目を保存し、再描画してもスクロール位置は保つ。
   private displayOption(x: number, y: number, width: number, label: string, selected: boolean, onClick: () => void): void {
-    const image = this.artButton(this.body, x, y, width, 47, label, () => {
+    const image = this.artButton(this.scrollContent!, x, y, width, 50, label, () => {
       image.clearTint();
       onClick();
-    }, selected ? 'settings-tab' : 'settings-tab-cream');
-    (image.getData('label') as Phaser.GameObjects.Text).setColor(selected ? '#fff5df' : INK);
+    }, selected ? 'settings-tab' : 'settings-button');
+    (image.getData('label') as Phaser.GameObjects.Text).setColor('#fff5df');
     image.on('pointerdown', () => image.setTint(0x999999));
     image.on('pointerout', () => image.clearTint());
   }
@@ -395,22 +606,47 @@ export class SettingsScene extends Phaser.Scene {
    * 処理内容 : 素材・音声などのクレジットを表示する
    * ================================== */
   private renderCredits(): void {
-    this.text(this.body, 410, 245, 'フラワーリンク  − Flower link −', 23);
-    this.text(this.body, 410, 287, [
-      '制作：チームTARA',
-      '音声：VOICEVOX:ずんだもん',
-      'BGM：PeriTune',
-      '  Frosylva / Harbor Morning / Ancient Gust / Harvest6 / Glimmering Woods',
-      '効果音：OtoLogic（CC BY 4.0） / 効果音ラボ',
-      '一部の立ち絵：三日月アルペジオ（忠藤いづる）',
-      '画像・制作支援：ChatGPT / Gemini / AutoSprite',
-      '本のアニメーション：Art by Gridwright',
-      '人物録の紙素材：Robin/LCSkeleton',
-      "UI art: Zanyar's Asset Store",
-      'Pixel UI Fantasy Free by heyheythere — CC BY 4.0',
-      'https://heyheythere.itch.io/pixel-ui-fantasy-free',
-      'ゲームエンジン：Phaser',
-    ].join('\n'), 16).setLineSpacing(5);
+    const content = this.createScrollArea();
+    this.text(content, 426, 250, 'フラワーリンク  − Flower link −', 24);
+    this.text(content, 426, 302, '制作：チームTARA', 20);
+    this.scrollDivider(354);
+    const groups = [
+      { title: 'サウンド', lines: [
+        '音声：VOICEVOX:ずんだもん',
+        'BGM：PeriTune',
+        '  Frosylva / Harbor Morning / Ancient Gust / Harvest6 / Glimmering Woods',
+        '効果音：OtoLogic（CC BY 4.0） / 効果音ラボ',
+      ] },
+      { title: 'イラスト・制作支援', lines: [
+        '一部の立ち絵：三日月アルペジオ（忠藤いづる）',
+        '画像・制作支援：ChatGPT / Gemini / AutoSprite',
+        '本のアニメーション：Art by Gridwright',
+        '人物録の紙素材：Robin/LCSkeleton',
+      ] },
+      { title: 'UI素材', lines: [
+        "UI art: Zanyar's Asset Store",
+        'Pixel UI Fantasy Free by heyheythere — CC BY 4.0',
+        'https://heyheythere.itch.io/pixel-ui-fantasy-free',
+      ] },
+      { title: '開発環境', lines: [
+        'ゲームエンジン：Phaser',
+      ] },
+    ];
+    let y = 382;
+    groups.forEach((group, index) => {
+      this.scrollSection(group.title, y);
+      y += 48;
+      group.lines.forEach(line => {
+        const text = this.text(content, 426, y, line, 18).setWordWrapWidth(650, true).setLineSpacing(8);
+        // 折り返した行の高さも含め、次の項目との余白を確保する。
+        y += text.height + 18;
+      });
+      if (index < groups.length - 1) {
+        this.scrollDivider(y + 10);
+        y += 44;
+      }
+    });
+    this.createScrollBar(y + 20);
   }
   /* === [ 担当 : 250056 斎藤永聖 ] ===
    * 処理内容 : アカウント情報とログアウト操作を表示する
@@ -435,7 +671,7 @@ export class SettingsScene extends Phaser.Scene {
     this.text(this.body, 410, 310, 'ログイン状態は保持されます。\n次回は「スタートする」から再開できます。'
       + (inBattle ? '\n進行中の戦闘は終了します。' : ''), 20).setLineSpacing(12);
     this.artButton(this.body, 650, 492, 250, 58, 'キャンセル', () => this.renderTab('account'));
-    this.artButton(this.body, 996, 492, 240, 58, 'タイトルへ戻る', () => this.endGame());
+    this.artButton(this.body, 996, 492, 240, 58, 'タイトルへ戻る', () => this.endGame(), 'settings-tab');
   }
 
   /* === [ 担当 : 250056 斎藤永聖 ] ===
