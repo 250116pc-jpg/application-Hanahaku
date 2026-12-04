@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
+import { playSe } from '../audio/BgmManager';
 
 /** 地図上の新規解放だけを、一度の光と広がる輪で知らせる。 */
 export function playAreaUnlockEffect(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, x: number, y: number, areaId: number): void {
+  playSe(scene, 'ui-area-unlock');
   parent.getByName('area-unlock-effect')?.destroy();
   const root = scene.add.container(0, 0).setName('area-unlock-effect');
   parent.add(root);

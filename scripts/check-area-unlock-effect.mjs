@@ -65,10 +65,13 @@ try {
   await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.hud?.isReady)','game');
   await evaluate('window.game=window.__battlePreviewGame;game.scene.stop("StageScene");game.scene.start("AreaSelectScene");window.s=game.scene.getScene("AreaSelectScene");true');
   await until('game.scene.isActive("AreaSelectScene") && s.markers?.length===6','area map');
+  await evaluate("window.unlockSounds=[];window.originalPlay=s.sound.play;s.sound.play=function(key,config){if(key==='ui-area-unlock')unlockSounds.push(config);return true};true");
   await evaluate('s.selectArea(1);s.checkCurrentLocation();window.effect=s.layout.getByName("area-unlock-effect");true');
   await check('s.areas[0].unlocked && s.statusText.text==="解放済み" && !!effect && s.markers[0].frame.name==="open-1"','new unlock changes marker and plays effect');
+  await check("s.cache.audio.exists('ui-area-unlock') && unlockSounds.length===1",'unlock sound is loaded and plays once');
   await evaluate('s.checkCurrentLocation();true');
   await check('s.layout.getByName("area-unlock-effect")===effect','already unlocked does not replay effect');
+  await check('unlockSounds.length===1','already unlocked does not replay sound');
   await delay(180);
   const shot=await call('Page.captureScreenshot',{format:'png'});writeFileSync('C:/Users/250056/Documents/New project/area-unlock-preview.png',Buffer.from(shot.data,'base64'));
   await until('!s.layout.getByName("area-unlock-effect")','effect cleanup');
@@ -79,6 +82,11 @@ try {
   await evaluate('s.selectArea(4);s.checkCurrentLocation();true');
   await check('s.layout.getByName("area-unlock-effect").list.length===2','reduced motion uses static highlight and message');
   await until('!s.layout.getByName("area-unlock-effect")','reduced motion cleanup');
+  await evaluate(`(async()=>{const audio=await import('/src/audio/BgmManager.ts');window.audio=audio;window.savedAudio=audio.loadAudioSettings(s);audio.applyAudioSettings(s,{...savedAudio,seVolume:.25,isMuted:false});audio.playSe(s,'ui-area-unlock');return true})()`);
+  await check('unlockSounds.at(-1).volume===.25','unlock sound follows SE volume');
+  await evaluate("window.soundCount=unlockSounds.length;audio.applyAudioSettings(s,{...savedAudio,isMuted:true});audio.playSe(s,'ui-area-unlock');true");
+  await check('unlockSounds.length===soundCount','mute prevents unlock sound');
+  await evaluate('audio.applyAudioSettings(s,savedAudio);s.sound.play=originalPlay;window.__battlePreviewGame=undefined;true');
   await call('Page.reload');
   await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.hud?.isReady)','game after reload');
   await evaluate('window.game=window.__battlePreviewGame;game.scene.stop("StageScene");game.scene.start("AreaSelectScene");window.s=game.scene.getScene("AreaSelectScene");true');

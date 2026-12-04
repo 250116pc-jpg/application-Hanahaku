@@ -1,5 +1,6 @@
 import { areaUnlockKey, cachedAreaUnlocks, syncAreaUnlocks, unlockArea } from './AreaUnlockProgress';
 import { playAreaUnlockEffect } from './AreaUnlockEffect';
+import areaUnlockSe from '../assets/audio/se-lab/area-unlock.mp3';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250116
@@ -73,6 +74,7 @@ export class AreaSelectScene extends Phaser.Scene {
    * 処理内容 : カード・地図・ボタンの画像を読み込む
    * ================================== */
   preload(): void {
+    if (!this.cache.audio.exists('ui-area-unlock')) this.load.audio('ui-area-unlock', areaUnlockSe);
     this.load.image('area-desk', backgroundImage);
     this.load.image('area-card', cardImage);
     this.load.image('area-map', mapImage);

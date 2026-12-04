@@ -8,3 +8,4 @@ purchase.mp3 = 決定ボタンを押す14
 error.mp3 = ビープ音5
 recover.mp3 = ゲージ回復3
 confirm-wood.mp3 = 決定ボタンを押す29
+area-unlock.mp3 = 決定ボタンを押す41
