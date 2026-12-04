@@ -135,7 +135,19 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     const art = scene.add.sprite(x, 568 * sy, 'town-walker-' + npc.asset, 'standing').setOrigin(.5, 1).setDepth(9).setName('town-npc-' + npc.id)
     const baseScale = npc.height * Math.min(sx, sy) / art.height
     art.setScale(baseScale).setInteractive({ useHandCursor: true })
-    const label = scene.add.text(x, 568 * sy - art.displayHeight - 22 * sy, '', { ...font, fontSize: `${18 * sy}px`, backgroundColor: '#193139', padding: { x: 10, y: 6 } }).setOrigin(.5).setDepth(12).setInteractive({ useHandCursor: true })
+    const headY = 568 * sy - art.displayHeight
+    const plate = scene.add.rectangle(0, 0, 1, 1, 0x142d35, .94).setStrokeStyle(1, 0xbab395, .8)
+    const tip = scene.add.triangle(0, 0, 0, 0, 10 * sx, 0, 5 * sx, 5 * sy, 0x142d35, .94)
+    const name = scene.add.text(0, -9 * sy, '', { ...font, fontSize: `${18 * sy}px`, fontStyle: 'bold', align: 'center', wordWrap: { width: 240 * sx, useAdvancedWrap: true } }).setOrigin(.5).setResolution(2)
+    const label = scene.add.container(x, headY - 44 * sy, [plate, tip, name]).setDepth(12).setName('town-npc-label-' + npc.id).setVisible(false)
+    let nearby = false
+    const updateLabel = (): void => {
+      const distance = Math.abs(playerX() - art.x)
+      // 表示と非表示の距離をずらして、境目でのちらつきを防ぐ。
+      nearby = distance <= (nearby ? 210 : 170) * sx * TOWN_ZOOM
+      label.setVisible(nearby && !conversationOpen && canOpen())
+      if (label.input) label.input.enabled = label.visible
+    }
     // The sheets are ordered front, left, right, back, with three poses per row.
     const standing = texture.get('standing')
     const footOrigin = (standing.cutY - 2 * walkers[npc.asset].height + standing.cutHeight) / walkers[npc.asset].height
@@ -155,6 +167,7 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const distancePerFrame = walkers[npc.asset].footReach * baseScale / 2
     const patrol = (_time: number, elapsed: number): void => {
+      updateLabel()
       if (conversationOpen) return
       const delta = Math.min(elapsed, 50)
       if (pause > 0) {
@@ -206,11 +219,23 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       pause = 650
       idleTime = 0
       walkDistance = 0
+      label.setVisible(false)
       talk(npc.id)
     }
     art.on('pointerup', startTalk)
     label.on('pointerup', startTalk)
-    const refresh = (): void => { label.setText((npc.id === 'priest' ? state.restored ? '✓ ' : '! ' : npc.id === 'marietta' ? state.delivery ? '… ' : '! ' : state.delivery && !state.delivered ? '! ' : '… ') + npc.name) }
+    const refresh = (): void => {
+      const status = npc.id === 'priest' ? state.restored ? '✓ ' : '! ' : npc.id === 'marietta' ? state.delivery ? '' : '! ' : state.delivery && !state.delivered ? '! ' : ''
+      name.setText(status + npc.name)
+      const height = name.height + 14 * sy
+      const width = Math.max(112 * sx, name.width + 28 * sx)
+      name.y = 0
+      plate.setSize(width, height)
+      tip.setPosition(0, height / 2 + 2 * sy)
+      label.y = headY - height / 2 - 13 * sy
+      label.setSize(width, height).setInteractive({ useHandCursor: true })
+      updateLabel()
+    }
     refreshers.push(refresh); refresh()
   }
   if (['plaza', 'market', 'avenue'].includes(area)) {
