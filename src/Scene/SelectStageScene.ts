@@ -30,8 +30,9 @@ import backgroundImg from '../assets/ui/stageslect_back.png';
 import stageIcons from '../assets/ui/stageslect_icon.png';
 import confirmPanel from '../assets/ui/training_panel.png';
 import confirmButton from '../assets/ui/training_button_wood.png';
+import primaryButton from '../assets/ui/training_tab_wood_selected.png';
+import arrowButton from '../assets/ui/training_button_wood_square.png';
 import confirmCard from '../assets/ui/formation_flower_card.png';
-import confirmOrnament from '../assets/ui/training_title_ornament.png';
 
 import {
   loadCharacterAnimation,
@@ -39,7 +40,8 @@ import {
   createCharacterSprite
 } from '../animation/animation';
 import { characterAnimations } from '../animation/animationData';
-import { getTextStyle, preloadBackButton, createBackButton, applySmoothDisplay, smoothText } from '../utils/ui';
+import { getMenuButtonDimensions } from '../display/MenuButtonLayout';
+import { getTextStyle, getBodyTextStyle, createImageButton, applySmoothDisplay, smoothText } from '../utils/ui';
 
 //debug機能
 import { SCENE_KEYS } from './sceneKeys';
@@ -108,13 +110,13 @@ export class SelectStageScene extends Phaser.Scene {
     }
     this.load.image('stage-confirm-panel', confirmPanel);
     this.load.image('stage-confirm-button', confirmButton);
+    this.load.image('stage-confirm-primary', primaryButton);
+    this.load.image('stage-page-arrow', arrowButton);
     this.load.image('stage-confirm-card', confirmCard);
-    this.load.image('stage-confirm-ornament', confirmOrnament);
     // 背景
     this.load.image('background', backgroundImg);
     // アイコン
     this.load.image('stage-icons', stageIcons);
-    preloadBackButton(this);
 
     // Playerのアニメーションデータ
     const playerData = characterAnimations.player;
@@ -195,10 +197,21 @@ export class SelectStageScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 戻る操作と画面内のステージ配置・道を用意する
      * ================================== */
-    createBackButton(this,
-      { width: 180, height: 60, fontSize: 23, depth: 10 },
-      () => transitionWithLoading(this, SCENE_KEYS.AREA_SELECT)
-    );
+    const backDimensions = getMenuButtonDimensions(176, 44);
+    const back = this.add.container(123, 48)
+      .setDepth(10).setScrollFactor(0);
+    const backParts = createImageButton(this, {
+      parent: back, x: 0, y: 0, width: backDimensions.width, height: backDimensions.height,
+      imageWidth: backDimensions.width + 8, imageHeight: backDimensions.height + 6,
+      texture: 'stage-confirm-button', frame: 'wood', label: '‹ もどる',
+      layoutId: `${this.sys.settings.key}.back`, hitTarget: 'parent',
+      textStyle: getBodyTextStyle(22 * backDimensions.fontScale, {
+        color: '#fff3d5', shadow: { offsetX: 0, offsetY: 1, color: '#000000', blur: 2, fill: true },
+      }),
+      hoverTint: 0xffe4b5,
+      onClick: () => transitionWithLoading(this, SCENE_KEYS.AREA_SELECT),
+    });
+    smoothText(backParts.label);
 
 
     // ----------------------------------------
@@ -281,23 +294,24 @@ export class SelectStageScene extends Phaser.Scene {
     const width = this.scale.width;
     const height = this.scale.height;
     const createArrow = (x: number, direction: -1 | 1, enabled: boolean): void => {
-      const circle = this.add.circle(x, height / 2, 34, 0x172a39, 0.88)
-        .setStrokeStyle(2, 0xf2d28a, 0.9)
+      const arrow = this.add.image(x, height / 2, 'stage-page-arrow', 'wood')
+        .setDisplaySize(68, 68)
         .setAlpha(enabled ? 1 : 0.45)
         .setDepth(10)
         .setScrollFactor(0);
-      this.add.text(x, height / 2 - 2, direction < 0 ? '‹' : '›', getTextStyle(44, {
+      const label = this.add.text(x, height / 2 - 2, direction < 0 ? '‹' : '›', getTextStyle(44, {
         color: '#fff8df',
         fontStyle: 'bold',
         padding: { left: 0, right: 0, top: 0, bottom: 0 },
-      })).setOrigin(0.5).setDepth(11).setScrollFactor(0);
+      })).setOrigin(0.5).setAlpha(enabled ? 1 : 0.45).setDepth(11).setScrollFactor(0);
+      smoothText(label);
 
       if (!enabled) return;
-      circle.setInteractive({ useHandCursor: true });
-      keyboardAction(this, circle, direction < 0 ? '前のページ' : '次のページ', () => this.scene.restart({ areaId: this.currentChapter, page: this.currentPage + direction }), () => !this.isMoving && !this.isStageInfoOpen);
-      circle.on('pointerover', () => circle.setFillStyle(0x345747, 1));
-      circle.on('pointerout', () => circle.setFillStyle(0x172a39, 0.88));
-      circle.on('pointerup', () => {
+      arrow.setInteractive({ useHandCursor: true });
+      keyboardAction(this, arrow, direction < 0 ? '前のページ' : '次のページ', () => this.scene.restart({ areaId: this.currentChapter, page: this.currentPage + direction }), () => !this.isMoving && !this.isStageInfoOpen);
+      arrow.on('pointerover', () => arrow.setTint(0xffe4b5));
+      arrow.on('pointerout', () => arrow.clearTint());
+      arrow.on('pointerup', () => {
         if (this.isMoving || this.isStageInfoOpen) return;
         this.scene.restart({ areaId: this.currentChapter, page: this.currentPage + direction });
       });
@@ -307,7 +321,7 @@ export class SelectStageScene extends Phaser.Scene {
     createArrow(width - 58, 1, this.currentPage < this.pageCount - 1);
     this.add.text(width / 2, height - 24, `${this.currentPage + 1} / ${this.pageCount}`, getTextStyle(17, {
       color: '#fff8df',
-      backgroundColor: '#172a39',
+      backgroundColor: '#49301c',
       padding: { left: 12, right: 12, top: 4, bottom: 4 },
     })).setOrigin(0.5).setDepth(10).setScrollFactor(0);
   }
@@ -326,7 +340,17 @@ export class SelectStageScene extends Phaser.Scene {
     Object.entries(frames).forEach(([name, [x, y, width, height]]) => {
       if (!texture.has(name)) texture.add(name, 0, x, y, width, height);
     });
-    applySmoothDisplay(this, ['stage-icons', 'background']);
+    // 透明な余白を除いた部分を使い、表示サイズと押せる範囲をそろえる。
+    const buttonFrames: Array<[string, number, number, number, number]> = [
+      ['stage-confirm-button', 25, 122, 2122, 459],
+      ['stage-confirm-primary', 9, 102, 2154, 492],
+      ['stage-page-arrow', 74, 81, 1106, 1098],
+    ];
+    for (const [key, x, y, width, height] of buttonFrames) {
+      const buttonTexture = this.textures.get(key);
+      if (!buttonTexture.has('wood')) buttonTexture.add('wood', 0, x, y, width, height);
+    }
+    applySmoothDisplay(this, ['stage-icons', 'background', ...buttonFrames.map(([key]) => key)]);
   }
 
   private isStageCompleted(index: number): boolean {
@@ -425,6 +449,129 @@ export class SelectStageScene extends Phaser.Scene {
     return preview;
   }
 
+  // 契約候補の見出しを固定し、花の一覧だけを枠の中でスクロールする。
+  private createContractList(
+    x: number, y: number, width: number, height: number,
+    pool: ReturnType<typeof getContractPool>, canScroll: () => boolean
+  ): Phaser.GameObjects.Container {
+    const list = this.add.container(x, y).setName('stage-contract-list');
+    if (pool.length === 0) return list;
+
+    list.add(this.add.rectangle(0, 0, width, height, 0x72512d, .07)
+      .setOrigin(0).setStrokeStyle(1, 0xb59a63, .5));
+    list.add(this.add.text(12, 10, '契約可能な花', getTextStyle(20, {
+      color: '#674725', fontStyle: 'bold',
+    })));
+    list.add(this.add.text(width - 12, 16, '1体抽選・出現率順', getTextStyle(13, {
+      color: '#7b674b',
+    })).setOrigin(1, 0));
+
+    const viewportHeight = height - 57;
+    const contentHeight = Math.ceil(pool.length / 2) * 45 - 5;
+    const maxScroll = Math.max(0, contentHeight - viewportHeight);
+    const viewportWidth = width - 24 - (maxScroll > 0 ? 14 : 0);
+    const tileWidth = (viewportWidth - 12) / 2;
+    const body = this.add.container(12, 45).setName('stage-contract-body');
+    list.add(body);
+    pool.forEach(({ flower, chance }, index) => {
+      const tileX = (index % 2) * (tileWidth + 12);
+      const tileY = Math.floor(index / 2) * 45;
+      body.add(this.add.rectangle(tileX, tileY, tileWidth, 40, 0xfff6dc, .65)
+        .setOrigin(0).setStrokeStyle(1, 0xb59a63, .4));
+      const icon = this.add.image(tileX + 22, tileY + 20, flower.key);
+      icon.setScale(32 / Math.max(icon.width, icon.height));
+      body.add(icon);
+      body.add(this.add.text(tileX + 43, tileY + 20, flower.name, getTextStyle(14, {
+        color: '#493620',
+      })).setOrigin(0, .5));
+      body.add(this.add.text(tileX + tileWidth - 9, tileY + 20, chance.toFixed(1) + '%', getTextStyle(14, {
+        color: '#674725', fontStyle: 'bold',
+      })).setOrigin(1, .5));
+    });
+
+    // 切り抜き範囲もポップアップの拡大・縮小に合わせて更新する。
+    const clip = this.make.graphics({}, false);
+    const mask = clip.createGeometryMask();
+    body.setMask(mask);
+    const updateClip = (): void => {
+      const matrix = list.getWorldTransformMatrix();
+      const topLeft = matrix.transformPoint(12, 45);
+      const bottomRight = matrix.transformPoint(12 + viewportWidth, 45 + viewportHeight);
+      clip.clear().fillStyle(0xffffff).fillRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+    };
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, updateClip);
+
+    // はみ出す場合だけスクロールバーと入力を用意する。
+    let thumb: Phaser.GameObjects.Rectangle | undefined;
+    const thumbHeight = Math.max(24, viewportHeight * viewportHeight / contentHeight);
+    let scroll = 0;
+    const setScroll = (value: number): void => {
+      scroll = Phaser.Math.Clamp(value, 0, maxScroll);
+      body.setY(45 - scroll);
+      thumb?.setY(45 + (viewportHeight - thumbHeight) * scroll / maxScroll);
+    };
+    const localPoint = (pointer: Phaser.Input.Pointer): Phaser.Math.Vector2 => {
+      const world = pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2;
+      return list.getWorldTransformMatrix().applyInverse(world.x, world.y, new Phaser.Math.Vector2());
+    };
+    const contains = (point: Phaser.Math.Vector2): boolean =>
+      point.x >= 12 && point.x <= width - 3 && point.y >= 45 && point.y <= 45 + viewportHeight;
+    let gesture: { pointerId: number; y: number; scroll: number; scrollbar: boolean } | undefined;
+    const down = (pointer: Phaser.Input.Pointer): void => {
+      if (!canScroll() || gesture) return;
+      const point = localPoint(pointer);
+      if (!contains(point)) return;
+      const scrollbar = point.x >= 12 + viewportWidth;
+      if (scrollbar && thumb && (point.y < thumb.y || point.y > thumb.y + thumbHeight)) {
+        setScroll((point.y - 45 - thumbHeight / 2) * maxScroll / (viewportHeight - thumbHeight));
+      }
+      gesture = { pointerId: pointer.id, y: point.y, scroll, scrollbar };
+      list.setData('dragging', true);
+    };
+    const move = (pointer: Phaser.Input.Pointer): void => {
+      if (!gesture || gesture.pointerId !== pointer.id || !canScroll()) return;
+      const distance = localPoint(pointer).y - gesture.y;
+      setScroll(gesture.scroll + (gesture.scrollbar ? distance * maxScroll / (viewportHeight - thumbHeight) : -distance));
+    };
+    const release = (pointer?: Phaser.Input.Pointer): void => {
+      if (pointer?.id !== undefined && gesture && pointer.id !== gesture.pointerId) return;
+      gesture = undefined;
+      list.setData('dragging', false);
+    };
+    const wheel = (pointer: Phaser.Input.Pointer, _objects: Phaser.GameObjects.GameObject[], _dx: number, dy: number): void => {
+      if (canScroll() && !gesture && contains(localPoint(pointer))) setScroll(scroll + dy * .6);
+    };
+    if (maxScroll > 0) {
+      list.add(this.add.rectangle(width - 9, 45, 5, viewportHeight, 0xb59a63, .25).setOrigin(.5, 0));
+      thumb = this.add.rectangle(width - 9, 45, 5, thumbHeight, 0x9b7335).setOrigin(.5, 0);
+      list.add(thumb);
+      const hit = this.add.zone(12, 45, width - 15, viewportHeight).setOrigin(0).setInteractive();
+      list.add(hit);
+      hit.on('pointerdown', down);
+      this.input.on('pointermove', move).on('pointerup', release).on('pointerupoutside', release)
+        .on('gameout', release).on('wheel', wheel);
+      this.events.on(Phaser.Scenes.Events.SLEEP, release);
+    }
+
+    // 閉じる・出撃・画面終了のどの場合も、入力とマスクを片付ける。
+    let disposed = false;
+    const cleanup = (): void => {
+      if (disposed) return;
+      disposed = true;
+      this.input.off('pointermove', move).off('pointerup', release).off('pointerupoutside', release)
+        .off('gameout', release).off('wheel', wheel);
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, updateClip);
+      this.events.off(Phaser.Scenes.Events.SLEEP, release);
+      this.events.off(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+      body.clearMask();
+      mask.destroy();
+      clip.destroy();
+    };
+    list.once(Phaser.GameObjects.Events.DESTROY, cleanup);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+    return list;
+  }
+
   private openStageInfo(
     scene: Phaser.Scene,
     stageLabel: string | StageData
@@ -491,12 +638,13 @@ export class SelectStageScene extends Phaser.Scene {
     
     const left = -popupW / 2;
     const top = -popupH / 2;
+    // 下部の編成・出撃ボタンは固定し、その上の情報をまとめて下げる。
+    const contentOffsetY = 12;
     dialogGfx.fillStyle(0x20170e, .4);
     dialogGfx.fillRect(left + 5, top + 7, popupW, popupH);
     const paper = scene.add.image(0, 0, 'stage-confirm-panel').setDisplaySize(popupW, popupH);
-    const ornament = scene.add.image(0, top + 58, 'stage-confirm-ornament').setDisplaySize(320, 62);
 
-    const titleText = scene.add.text(0, -popupH / 2 + 38, isBattleStage ? '出撃準備  ―  ' + stage.name : story?.title ?? 'ストーリー', {
+    const titleText = scene.add.text(0, top + 48 + contentOffsetY, isBattleStage ? '出撃準備  ―  ' + stage.name : story?.title ?? 'ストーリー', {
       ...getTextStyle(28),
       color: '#51391f',
       fontStyle: 'bold',
@@ -527,7 +675,7 @@ export class SelectStageScene extends Phaser.Scene {
     const cardW = hasContracts ? 264 : popupW - 60;
     const cardX = -popupW / 2 + 30;
     const cardH = hasContracts ? 285 : 210;
-    const cardY = top + 73 + cardH / 2;
+    const cardY = top + 73 + cardH / 2 + contentOffsetY;
 
     enemyCardGfx.fillStyle(0x72512d, .07);
     enemyCardGfx.fillRect(cardX, cardY - cardH / 2, cardW, cardH);
@@ -554,37 +702,11 @@ export class SelectStageScene extends Phaser.Scene {
       padding: { top: 0, bottom: 0, left: 0, right: 0 }
     });
 
-    // 敵情報の文字大きく、行間も広げる (16 → 20)
-    const contractList = scene.add.container(cardX + cardW + 16, cardY - cardH / 2);
-    if (hasContracts) {
-      const panelW = popupW - cardW - 76;
-      const tileW = (panelW - 36) / 2;
-      contractList.add(scene.add.rectangle(0, 0, panelW, cardH, 0x72512d, .07)
-        .setOrigin(0).setStrokeStyle(1, 0xb59a63, .5));
-      contractList.add(scene.add.text(12, 10, '契約可能な花', getTextStyle(20, {
-        color: '#674725', fontStyle: 'bold',
-      })));
-      contractList.add(scene.add.text(panelW - 12, 16, '1体抽選・出現率順', getTextStyle(13, {
-        color: '#7b674b',
-      })).setOrigin(1, 0));
-      pool.forEach(({ flower, chance }, index) => {
-        const column = index % 2;
-        const row = Math.floor(index / 2);
-        const x = 12 + column * (tileW + 12);
-        const y = 45 + row * 45;
-        contractList.add(scene.add.rectangle(x, y, tileW, 40, 0xfff6dc, .65)
-          .setOrigin(0).setStrokeStyle(1, 0xb59a63, .4));
-        const icon = scene.add.image(x + 22, y + 20, flower.key);
-        icon.setScale(32 / Math.max(icon.width, icon.height));
-        contractList.add(icon);
-        contractList.add(scene.add.text(x + 43, y + 20, flower.name, getTextStyle(14, {
-          color: '#493620',
-        })).setOrigin(0, 0.5));
-        contractList.add(scene.add.text(x + tileW - 9, y + 20, chance.toFixed(1) + '%', getTextStyle(14, {
-          color: '#674725', fontStyle: 'bold',
-        })).setOrigin(1, 0.5));
-      });
-    }
+    let closing = false;
+    const contractList = this.createContractList(
+      cardX + cardW + 16, cardY - cardH / 2, popupW - cardW - 76, cardH, pool,
+      () => !closing && scene.sys.isActive() && scene.input.enabled
+    );
     const enemyDetails = scene.add.text(cardX + 20, cardY - cardH / 2 + (stageRule ? 80 : 60), enemySummary, {
       ...getTextStyle(pool.length ? 14 : 20),
       color: '#655039',
@@ -599,7 +721,6 @@ export class SelectStageScene extends Phaser.Scene {
       ? this.createFormationPreview(scene, cardX, cardY + cardH / 2 + 12, popupW - 60)
       : null;
 
-    let closing = false;
     const closePopup = (onComplete?: () => void) => {
       if (closing) return;
       closing = true;
@@ -628,12 +749,11 @@ export class SelectStageScene extends Phaser.Scene {
      * ================================== */
     const createDialogButton = (
       x: number, y: number, btnW: number, btnH: number, text: string,
-      bgColor: number, hoverColor: number, onClick: () => void
+      bgColor: number, hoverColor: number, onClick: () => void, primary = false
     ) => {
       const btnContainer = scene.add.container(x, y);
-      // Account for transparent padding in the existing wooden button artwork.
-      const bg = scene.add.image(0, 0, 'stage-confirm-button')
-        .setDisplaySize(btnW + 8, btnH * 1.6);
+      const bg = scene.add.image(0, 0, primary ? 'stage-confirm-primary' : 'stage-confirm-button', 'wood')
+        .setDisplaySize(btnW, btnH);
       const drawBtn = (c: number) => bg.setTint(c);
       drawBtn(bgColor);
 
@@ -645,6 +765,7 @@ export class SelectStageScene extends Phaser.Scene {
         padding: { top: 0, bottom: 0, left: 0, right: 0 }
       }).setOrigin(0.5);
 
+      smoothText(label);
       btnContainer.add([bg, label]);
       btnContainer.setSize(btnW, btnH);
       btnContainer.setInteractive({ useHandCursor: true });
@@ -660,10 +781,11 @@ export class SelectStageScene extends Phaser.Scene {
       btnContainer.on('pointerdown', () => btnContainer.setScale(0.98)); 
       btnContainer.on('pointerup', () => {
         btnContainer.setScale(1.0);
+        if (closing || contractList.getData('dragging')) return;
         onClick();
       });
 
-      keyboardAction(scene, btnContainer, text, onClick, () => !closing);
+      keyboardAction(scene, btnContainer, text, onClick, () => !closing && !contractList.getData('dragging'));
       registerButton(scene, `SelectStageScene.${text}`, [btnContainer]);
       return btnContainer;
     };
@@ -673,7 +795,7 @@ export class SelectStageScene extends Phaser.Scene {
      * ================================== */
     const inventoryBtn = isBattleStage ? createDialogButton(
       cardX + cardW / 2, cardY + cardH / 2 - 34,
-      Math.min(220, cardW - 40), 44, '所持品を見る', 0xe2d4b8, 0xffffff, () => {
+      Math.min(220, cardW - 40), 44, '所持品を見る', 0xffffff, 0xffe4b5, () => {
         if (scene.scene.isActive(SCENE_KEYS.INVENTORY)) return;
         openSceneWithLoading(scene, SCENE_KEYS.INVENTORY, { returnScene: scene.scene.key });
       }
@@ -682,13 +804,13 @@ export class SelectStageScene extends Phaser.Scene {
     if (isBattleStage) enemyDetails.setCrop(0, 0, cardW - 40, Math.max(0, cardH - (stageRule ? 154 : 134)));
 
     // ボタンのサイズも少し大きく (150x48 → 160x56)
-    const formationBtn = createDialogButton(-120, popupH / 2 - 55, 160, 56, '編成を変更', 0xe2d4b8, 0xffffff, () => {
+    const formationBtn = createDialogButton(-120, popupH / 2 - 60, 160, 56, '編成を変更', 0xffffff, 0xffe4b5, () => {
       closePopup(() => {
         openSceneWithLoading(scene, SCENE_KEYS.FORM, { returnToStage: true }, 'sleep');
       });
     });
 
-    const startBtn = createDialogButton(120, popupH / 2 - 55, 160, 56, isBattleStage ? '出撃' : '読む', 0xffffff, 0xffe4a8, () => {
+    const startBtn = createDialogButton(120, popupH / 2 - 60, 160, 56, isBattleStage ? '出撃' : '読む', 0xffffff, 0xffe4a8, () => {
       closePopup(() => {
         console.log(`ステージID: ${stage.id} で StageScene に遷移`);
         const stageIndex = this.stages.findIndex(item => item.id === stage.id);
@@ -702,17 +824,19 @@ export class SelectStageScene extends Phaser.Scene {
           });
         }
       });
-    });
+    }, true);
 
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 閉じる操作を接続し、詳細画面の表示部品をまとめる
      * ================================== */
-    closeButton.on('pointerup', () => closePopup());
-    keyboardAction(scene, closeButton, 'ステージ詳細を閉じる', () => closePopup(), () => !closing);
-    darkBackground.on('pointerdown', () => closePopup());
+    // 一覧をスワイプした指がボタン上で離れても、そのボタンは押さない。
+    const canActivateDialog = (): boolean => !closing && !contractList.getData('dragging');
+    closeButton.on('pointerup', () => { if (canActivateDialog()) closePopup(); });
+    keyboardAction(scene, closeButton, 'ステージ詳細を閉じる', () => closePopup(), canActivateDialog);
+    darkBackground.on('pointerdown', () => { if (canActivateDialog()) closePopup(); });
 
     container.add([
-      dialogHitArea, dialogGfx, paper, ornament, titleText, closePlate, closeButton, enemyCardGfx, enemyTitle,
+      dialogHitArea, dialogGfx, paper, titleText, closePlate, closeButton, enemyCardGfx, enemyTitle,
       enemyDetails, formationBtn, startBtn
     ]);
 
