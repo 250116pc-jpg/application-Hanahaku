@@ -1,3 +1,4 @@
+import { recordTownConversation } from './peopleProgress'
 import { requestPhpJson } from '../../auth/PhpApi'
 import { portraits, walkers, standingBounds, TOWN_NPC_FRAME_WIDTH } from './townNpcAssets'
 import { getTownContent, type TownNpcId } from './townContent'
@@ -32,11 +33,14 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     refreshers.forEach(refresh => refresh())
   }
   const content = getTownContent()
+  let talkedNpc: TownNpcId | undefined
   let conversationOpen = false
   const sx = scene.scale.width / 1280, sy = scene.scale.height / 720
   const font = { fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '22px', color: '#fff8e8', wordWrap: { width: 620 } }
   const refreshers: (() => void)[] = []
   const close = (): void => {
+    if (talkedNpc) recordTownConversation(talkedNpc)
+    talkedNpc = undefined
     conversationOpen = false
     lock(false)
     scene.scene.resume()
@@ -104,6 +108,7 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       + '\n\n記念品：' + (rewards.join('・') || 'まだありません'))
   }
   const talk = (id: TownNpcId): void => {
+    talkedNpc = id
     if (id === 'priest') {
       if (state.restored) message('petals-done')
       else if (!state.petals) message('petals-offer', 'accept-petals', 'petals-accepted')

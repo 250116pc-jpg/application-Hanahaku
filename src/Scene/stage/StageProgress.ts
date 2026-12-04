@@ -32,7 +32,7 @@ function read(k: string): Journal {
     if (value?.version === 2) {
       journal.confirmed = parse(value.confirmed);
       journal.pending = Array.isArray(value.pending) ? value.pending.filter((p: Pending) =>
-        p && ((p.endpoint === 'complete' && STAGE_PROGRESSION.some(s => s.id === p.body?.stageId) && (p.body.runId === undefined ? p.id === 'stage:' + p.body.stageId : /^[a-f0-9]{32}$/.test(p.body.runId) && p.id === 'run:' + p.body.runId)) ||
+        p && ((p.endpoint === 'complete' && STAGE_PROGRESSION.some(s => s.id === p.body?.stageId) && (p.body.runId === undefined ? p.id === 'stage:' + p.body.stageId : /^(?:[a-f0-9]{32}|[a-f0-9-]{36})$/.test(p.body.runId) && p.id === 'run:' + p.body.runId)) ||
         (p.endpoint === 'story-complete' && Number.isInteger(p.body?.chapter) && (p.body.chapter ?? 0) > 0 && Number.isInteger(p.body?.stage) && (p.body.stage ?? 0) > 0 && p.id === 'story:' + p.body.chapter + ':' + p.body.stage))) : [];
     } else if (value) {
       // 旧版の端末記録もサーバーで確認する。コインは加算せずサーバーを正とする。
@@ -105,9 +105,9 @@ async function complete(p: Pending): Promise<StageCompletion> {
       saveError: pending ? (durable.get(k) === false ? '端末にも保存できません。画面を閉じずに再同期してください。' : syncErrors.get(k)) : undefined };
   });
 }
-export function completeStage(stageId: number): Promise<StageCompletion> {
+export function completeStage(stageId: number, runId?: string): Promise<StageCompletion> {
   if (!STAGE_PROGRESSION.some(stage => stage.id === stageId)) return Promise.reject(new Error('ステージが不正です。'));
-  const runId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  runId ??= Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   return complete({ endpoint: 'complete', body: {stageId, runId}, id: 'run:' + runId });
 }
 export function completeStoryScene(chapter: number, stage: number): Promise<StoryCompletion> {

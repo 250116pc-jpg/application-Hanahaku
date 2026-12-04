@@ -4,7 +4,7 @@ import type { TownAreaId } from './townAreas'
 export type TownNpcId = 'priest' | 'marietta' | 'mio'
 export interface TownContent {
   version: number
-  npcs: Record<TownNpcId, { name: string; area: TownAreaId; x: number; height: number; asset: TownNpcId; portraitHeight: number }>
+  npcs: Record<TownNpcId, { name: string; area: TownAreaId; x: number; height: number; asset: TownNpcId; portraitHeight: number; journalRole?: string; journalDescription?: string }>
   quests: Record<'petals' | 'delivery', { title: string; reward: string }>
   pickups: Record<'plaza' | 'market' | 'avenue', number>
   messages: Record<string, { speaker: string; text: string; choice?: string }>

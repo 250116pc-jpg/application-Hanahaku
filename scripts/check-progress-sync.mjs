@@ -26,7 +26,9 @@ const fetch=async(url,options)=>{
   if(body.runId && receipts.has(runKey)) ({reward,experienceAward}=receipts.get(runKey));
   else {
    const first=!progress.completedStageIds.includes(body.stageId);
-   if(first){progress.completedStageIds.push(body.stageId);reward=config.stages.find(s=>s.id===body.stageId).reward;progress.coins+=reward;}
+   if(first)progress.completedStageIds.push(body.stageId);
+   reward=first?config.stages.find(s=>s.id===body.stageId).reward:body.runId?config.stages.find(s=>s.id===body.stageId).repeatReward:0;
+   progress.coins+=reward;
    experienceAward=first?100:body.runId?50:0;
    progress.heroExperience+=experienceAward;
    if(body.runId)receipts.set(runKey,{reward,experienceAward});
@@ -41,14 +43,20 @@ let api=load();
 await api.completeStoryScene(1,1);let result=await api.completeStage(2);assert.equal(result.persisted,'device');assert.equal(result.coins,0);assert.equal(api.getProgressSyncStatus().pending,2);
 assert.equal(api.getProgressSyncStatus().pending,2,'story and clear are queued');
 api=load();assert.equal(api.getProgressSyncStatus().pending,2,'reload retains pending records');offline=false;
-await api.syncStageProgress();assert.equal(api.getProgressSyncStatus().pending,0);assert.equal(api.getCachedStageProgress().coins,100);
+await api.syncStageProgress();assert.equal(api.getProgressSyncStatus().pending,0);assert.equal(api.getCachedStageProgress().coins,300);
 assert.equal(api.heroLevel(api.getCachedStageProgress().heroExperience),2);
-result=await api.completeStage(2);assert.equal(result.experienceAward,50);assert.equal(result.heroExperience,150);assert.equal(api.getCachedStageProgress().coins,100,'replay cannot grant twice');
-loseResponse=true;await api.completeStage(4);assert.equal(api.getProgressSyncStatus().pending,1);await api.syncStageProgress();assert.equal(api.getCachedStageProgress().coins,250,'response loss is safely replayed');assert.equal(api.getCachedStageProgress().heroExperience,250,'retry must not grant EXP twice');
+result=await api.completeStage(2);assert.equal(result.experienceAward,50);assert.equal(result.heroExperience,150);assert.equal(api.getCachedStageProgress().coins,400,'new replay grants repeat coins');
+loseResponse=true;await api.completeStage(4);assert.equal(api.getProgressSyncStatus().pending,1);await api.syncStageProgress();assert.equal(api.getCachedStageProgress().coins,800,'response loss is safely replayed');assert.equal(api.getCachedStageProgress().heroExperience,250,'retry must not grant EXP twice');
 offline=true;await api.completeStage(6);await api.loadStageProgress();assert.ok(api.getCachedStageProgress().completedStageIds.includes(6),'failed refresh preserves pending progress');
 store.set('hanahakuCurrentUser',JSON.stringify({id:2}));assert.equal(api.getProgressSyncStatus().pending,0,'accounts do not share queue');offline=false;await api.loadStageProgress();assert.equal(api.getCachedStageProgress().coins,0);
 offline=true;failStorage=true;result=await api.completeStage(2);assert.equal(result.persisted,'memory');assert.match(result.saveError,/端末にも保存できません/);
-failStorage=false;offline=false;await api.syncStageProgress();assert.equal(api.getProgressSyncStatus().pending,0);assert.equal(api.getCachedStageProgress().coins,100);
+failStorage=false;offline=false;await api.syncStageProgress();assert.equal(api.getProgressSyncStatus().pending,0);assert.equal(api.getCachedStageProgress().coins,300);
+store.set('hanahakuCurrentUser',JSON.stringify({id:4}));
+const stableRun='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+await api.completeStage(2,stableRun);await api.completeStage(2,stableRun);
+assert.equal(api.getCachedStageProgress().coins,300,'same run cannot double coins');assert.equal(api.getCachedStageProgress().heroExperience,100,'same run cannot double EXP');
+loseResponse=true;await api.completeStage(2,'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+api=load();await api.syncStageProgress();assert.equal(api.getCachedStageProgress().coins,400);assert.equal(api.getCachedStageProgress().heroExperience,150,'reload does not double replay EXP');
 store.set('hanahakuCurrentUser',JSON.stringify({id:3}));store.set('hanahakuStageProgress:3','{broken');assert.equal(load().getCachedStageProgress().coins,0);
 const formationSource=ts.transpileModule(fs.readFileSync('src/form/formationStorage.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const formation={};vm.runInNewContext(formationSource,{exports:formation,require:()=>({__esModule:true,default:fs.readFileSync('php/flower/formation.json','utf8')}),localStorage:storage});

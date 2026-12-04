@@ -1,41 +1,48 @@
-import { keyboardAction } from '../utils/ui/keyboard-action';
-import { createFittedContainer } from '../utils/ui';
-import { enableSceneUiLayout, registerButton } from '../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250116
  * 氏名：武田優人、中村伊安
  * ================================== */
-import { transitionWithLoading } from '../utils/ui/scene-loading';
 import Phaser from 'phaser';
-import backgroundImage from '../assets/ui/eria_back.png';
-import buttonImage from '../assets/ui/eria_btn.png';
-import { preloadBackButton, createBackButton, applySmoothDisplay, smoothText, getHeadingTextStyle, FONT_FAMILY } from '../utils/ui';
+import { keyboardAction } from '../utils/ui/keyboard-action';
+import { createFittedContainer, createImageButton, applySmoothDisplay, smoothText, getHeadingTextStyle, FONT_FAMILY } from '../utils/ui';
+import { enableSceneUiLayout } from '../utils/ui/layout';
+import { transitionWithLoading } from '../utils/ui/scene-loading';
+import { getMenuButtonDimensions } from '../display/MenuButtonLayout';
 import { SCENE_KEYS } from './sceneKeys';
-import { navigateToTownOutdoor } from './HomeScene/townMapNavigation'
+import { navigateToTownOutdoor } from './HomeScene/townMapNavigation';
+import backgroundImage from '../assets/ui/training_background.png';
+import cardImage from '../assets/ui/area_select_card.png';
+import mapImage from '../assets/ui/area_select_map.png';
+import markerImage from '../assets/ui/eria_btn.png';
+import woodButtonImage from '../assets/ui/training_button_wood.png';
+import amberButtonImage from '../assets/ui/training_tab_wood_selected.png';
+import ornamentImage from '../assets/ui/training_title_ornament.png';
 
 /* === [ 担当 : 250082 武田優人 ] ===
- * 処理内容 : エリア選択・仮解放を定義する
+ * 処理内容 : エリア情報と地図の表示範囲を定義する
  * ================================== */
 type AreaInfo = { id: number; name: string; description: string; x: number; y: number; unlocked: boolean; difficulty: string };
 
-// 【素材の切り出し】配列は元画像上の [左端X, 上端Y, 幅, 高さ]。
-// openは緑の解放済み、lockedは黒いロック付きの番号ボタン。
-const FRAMES: Record<string, [number, number, number, number]> = {
+// 番号画像は既存のスプライトを使用し、解放済みとロック中を切り替える。
+const MARKER_FRAMES: Record<string, [number, number, number, number]> = {
   'open-1': [80, 40, 245, 240], 'open-2': [355, 40, 245, 240],
   'open-3': [630, 40, 245, 240], 'open-4': [905, 40, 245, 240],
   'open-5': [1180, 40, 245, 240], 'open-6': [1450, 40, 245, 240],
   'locked-1': [80, 285, 245, 240], 'locked-2': [355, 285, 245, 240],
   'locked-3': [630, 285, 245, 240], 'locked-4': [905, 285, 245, 240],
   'locked-5': [1180, 285, 245, 240], 'locked-6': [1450, 285, 245, 240],
-  location: [480, 530, 820, 180], confirm: [845, 710, 810, 170],
 };
+const MAP = { x: 65, y: 164, width: 744, height: 480 };
+const INK = '#17243d';
+const GOLD = 0xb78b3f;
 
 export class AreaSelectScene extends Phaser.Scene {
-  // 【エリア情報】配置座標は背景の1672×941基準。解放状態は再読み込みでリセット。
   /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-   * 処理内容 : 状態・能力値・操作対象を保持する
+   * 処理内容 : エリアの選択・解放状態と画面の部品を保持する
    * ================================== */
+  // 座標は従来の1672×941画面の値を保ち、表示時に新しい地図へ合わせる。
+  // 解放状態はこのシーンのインスタンスが保持し、ページを再読み込みすると初期化される。
   private readonly areas: AreaInfo[] = [
     { id: 1, name: 'Village 1', description: '開けた花畑の入り口。', x: 303, y: 333, unlocked: false, difficulty: 'Easy' },
     { id: 2, name: 'Village 2', description: '小さな広場と整備された道。', x: 575, y: 330, unlocked: false, difficulty: 'Easy' },
@@ -50,112 +57,189 @@ export class AreaSelectScene extends Phaser.Scene {
   private areaDescText!: Phaser.GameObjects.Text;
   private difficultyText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
-  private statusBackground!: Phaser.GameObjects.Rectangle;
+  private statusBackground!: Phaser.GameObjects.Graphics;
   private selectionRing!: Phaser.GameObjects.Arc;
   private markers: Phaser.GameObjects.Image[] = [];
   private confirmButton!: Phaser.GameObjects.Image;
 
   /* === [ 担当 : 250082 武田優人 ] ===
-   * 処理内容 : 初期状態と画面キーを設定する
+   * 処理内容 : エリア選択画面のキーを設定する
    * ================================== */
   constructor() { super(SCENE_KEYS.AREA_SELECT); }
 
-  // 【画像の読み込み】元の画像を加工せずフレームとして切り出して使う。
   /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-   * 処理内容 : 使用する画像・音声を読み込む
+   * 処理内容 : カード・地図・ボタンの画像を読み込む
    * ================================== */
   preload(): void {
-    this.load.image('area-background', backgroundImage);
-    this.load.image('area-buttons', buttonImage);
-    preloadBackButton(this);
+    this.load.image('area-desk', backgroundImage);
+    this.load.image('area-card', cardImage);
+    this.load.image('area-map', mapImage);
+    this.load.image('area-buttons', markerImage);
+    this.load.image('area-wood', woodButtonImage);
+    this.load.image('area-amber', amberButtonImage);
+    this.load.image('area-ornament', ornamentImage);
   }
 
+  /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
+   * 処理内容 : 左右のカードに地図・エリア詳細・画面移動のボタンを配置する
+   * ================================== */
   create(): void {
     enableSceneUiLayout(this);
-    /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-     * 処理内容 : クリック・キー操作と終了時の後片付けを設定する
-     * ================================== */
     this.prepareTextures();
-    // 【画面全体の配置】背景とUIの縦横比を保ち、ゲーム画面に収める。
-    this.layout = createFittedContainer(this, 1672, 941);
-    this.layout.add(this.add.image(0, 0, 'area-background').setOrigin(0));
-    this.selectionRing = this.add.circle(0, 0, 41, 0xffdb70, 0).setStrokeStyle(5, 0xffdf7c);
-    this.layout.add(this.selectionRing);
+    this.cameras.main.setScroll(0, 0).setRoundPixels(false);
+    // 育成・編成画面と同じ1280×720を基準にし、画面全体を縦横比を保って収める。
+    this.layout = createFittedContainer(this);
+    this.layout.add(this.add.image(640, 360, 'area-desk').setDisplaySize(1280, 720));
+    this.layout.add(this.add.rectangle(640, 360, 1280, 720, 0x20120a, 0.14));
+    this.addCard(24, 100, 808, 588);
+    this.addCard(848, 100, 408, 588);
+    this.createHeader();
 
-    // 【数字ボタン】ロック状態でも選択できる。選択と解放は別々に扱う。
+    // 地図と説明は画像に焼き込まずに分け、番号ボタンをその上に重ねる。
+    this.addLabel(440, 135, '花の咲く場所を訪れて、エリアを解放しよう。', 24);
+    this.addDivider(432, 158, 740);
+    this.layout.add(this.add.image(MAP.x, MAP.y, 'area-map').setOrigin(0).setDisplaySize(MAP.width, MAP.height));
+    this.selectionRing = this.add.circle(0, 0, 33, 0xffdb70, 0).setStrokeStyle(3, 0xffd66b);
+    this.layout.add(this.selectionRing);
     this.markers = this.areas.map(area => {
-      const marker = this.add.image(area.x, area.y, 'area-buttons', `locked-${area.id}`)
-        .setDisplaySize(82, 80).setInteractive({ useHandCursor: true });
+      const position = this.markerPosition(area);
+      const marker = this.add.image(position.x, position.y, 'area-buttons', `locked-${area.id}`)
+        .setDisplaySize(60, 60).setInteractive({ useHandCursor: true });
       marker.on('pointerdown', () => this.selectArea(area.id));
       keyboardAction(this, marker, 'エリア ' + area.id, () => this.selectArea(area.id));
       this.layout.add(marker);
       return marker;
     });
-
-    // 【右側の詳細】引数は中心X・中心Y・文字・文字サイズ・色・折り返し幅。
-    this.areaNameText = this.addLabel(1355, 330, '', 58);
-    /* === [ 担当 : 250082 武田優人 ] ===
-     * 処理内容 : 選択エリアの詳細と現在地確認・ステージ移動の操作を配置する
-     * ================================== */
-    this.statusBackground = this.add.rectangle(1355, 392, 184, 40, 0x555555).setStrokeStyle(3, 0xc7a25b);
-    this.layout.add(this.statusBackground);
-    this.statusText = this.addLabel(1355, 392, '', 27, '#fff8df');
-    this.areaDescText = this.addLabel(1355, 520, '', 29, '#241c13', 390).setFontFamily(FONT_FAMILY);
-    this.difficultyText = this.addLabel(1430, 620, '', 30).setFontFamily(FONT_FAMILY);
-    this.addLabel(1238, 620, '❀ 難易度', 27).setFontFamily(FONT_FAMILY);
-
-    this.addImageButton('location', 1340, 105, 380, 97, () => this.checkCurrentLocation());
-    // 共通の高さを使い、背景に描かれた見出しの右に置く。
-    /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-     * 処理内容 : ボタン操作に応じて画面を切り替える
-     * ================================== */
-    createBackButton(this,
-      { width: 180, height: 55, fontSize: 23 },
-      () => navigateToTownOutdoor(this, 'gate', 1120)
-    ).setX(560);
-    this.confirmButton = this.addImageButton('confirm', 1355, 714, 455, 96, () => {
-      const area = this.areas.find(item => item.id === this.selectedAreaId);
-      if (area?.unlocked) transitionWithLoading(this, SCENE_KEYS.SELECT_STAGE, { areaId: area.id, areaName: area.name });
-    });
+    this.createMapFooter();
+    this.createAreaDetails();
     this.selectArea(this.selectedAreaId);
   }
 
-  // 【画像と画質】各部品の切り出し範囲を登録。Canvasは退出時に元の設定へ戻す。
   /* === [ 担当 : 250082 武田優人 ] ===
-   * 処理内容 : 表示に使う画像・アニメーションを用意する
+   * 処理内容 : 画像の切り出し範囲と滑らかな描画を設定する
    * ================================== */
   private prepareTextures(): void {
-    const texture = this.textures.get('area-buttons');
-    Object.entries(FRAMES).forEach(([name, [x, y, width, height]]) => {
-      if (!texture.has(name)) texture.add(name, 0, x, y, width, height);
+    const markers = this.textures.get('area-buttons');
+    Object.entries(MARKER_FRAMES).forEach(([name, [x, y, width, height]]) => {
+      if (!markers.has(name)) markers.add(name, 0, x, y, width, height);
     });
-    applySmoothDisplay(this, ['area-buttons', 'area-background']);
+    const frames: Array<[string, number, number, number, number]> = [
+      ['area-wood', 25, 122, 2122, 459],
+      ['area-amber', 9, 102, 2154, 492],
+      ['area-ornament', 0, 260, 2172, 200],
+    ];
+    frames.forEach(([key, x, y, width, height]) => {
+      const texture = this.textures.get(key);
+      if (!texture.has('ui')) texture.add('ui', 0, x, y, width, height);
+    });
+    // 9分割表示用のテクスチャを用意し、カードを伸ばしても枠と花飾りの大きさを保つ。
+    if (!this.textures.exists('area-card-ui')) {
+      const card = this.textures.createCanvas('area-card-ui', 384, 256);
+      if (card) {
+        card.context.drawImage(this.textures.get('area-card').getSourceImage() as HTMLImageElement, 0, 0, 384, 256);
+        card.refresh();
+      }
+    }
+    applySmoothDisplay(this, ['area-desk', 'area-card', 'area-card-ui', 'area-map', 'area-buttons', 'area-wood', 'area-amber', 'area-ornament']);
   }
- 
-  // 【文字の配置】書体・色の基本設定はutils/ui/styles.tsを使用する。
+
   /* === [ 担当 : 250082 武田優人 ] ===
-   * 処理内容 : エリア名や説明を指定した位置と書式で表示する
+   * 処理内容 : 枠と花飾りを保ったまま指定サイズのカードを表示する
    * ================================== */
-  private addLabel(x: number, y: number, text: string, size: number, color = '#171710', wrapWidth?: number): Phaser.GameObjects.Text {
+  private addCard(x: number, y: number, width: number, height: number): void {
+    this.layout.add(this.add.nineslice(x + width / 2, y + height / 2, 'area-card-ui', undefined, width, height, 64, 64, 64, 64));
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 見出しとホーム・現在地確認のボタンを表示する
+   * ================================== */
+  private createHeader(): void {
+    this.addLabel(640, 39, 'エリア選択', 43, '#fff4d8');
+    this.layout.add(this.add.image(640, 78, 'area-ornament', 'ui').setDisplaySize(426, 23));
+    this.addImageButton('back', 123, 48, 176, 44, '‹ ホームへ', () => navigateToTownOutdoor(this, 'gate', 1120));
+    this.addImageButton('location', 1052, 58, 268, 48, '⌖ 現在地を確認', () => this.checkCurrentLocation());
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 地図の注記と解放状態の凡例を表示する
+   * ================================== */
+  private createMapFooter(): void {
+    const note = this.add.graphics().fillStyle(0xfff4df, 0.72).lineStyle(1, GOLD, 0.65);
+    note.fillRoundedRect(64, 645, 430, 30, 5).strokeRoundedRect(64, 645, 430, 30, 5);
+    this.layout.add(note);
+    this.addLabel(279, 660, '✿ 未解放のエリアは、現地を訪れると解放されます。', 15).setFontFamily(FONT_FAMILY);
+    this.layout.add(this.add.circle(595, 660, 13, 0x087e86).setStrokeStyle(2, 0xc7a25b));
+    this.addLabel(645, 660, '解放済み', 16).setFontFamily(FONT_FAMILY);
+    this.layout.add(this.add.circle(721, 660, 13, 0x4c4b43).setStrokeStyle(2, 0xc7a25b));
+    this.addLabel(771, 660, '未解放', 16).setFontFamily(FONT_FAMILY);
+  }
+
+  /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
+   * 処理内容 : 選択エリアの詳細とステージ選択へのボタンを表示する
+   * ================================== */
+  private createAreaDetails(): void {
+    this.addLabel(1051, 151, '選択中のエリア', 27);
+    this.addDivider(1051, 185, 294);
+    this.areaNameText = this.addLabel(1051, 250, '', 50);
+    this.statusBackground = this.add.graphics();
+    this.layout.add(this.statusBackground);
+    this.statusText = this.addLabel(1051, 307, '', 24, '#fff5df');
+    this.addDivider(1051, 366, 304);
+    this.addLabel(1051, 366, '✿', 26, '#b78b3f');
+    this.areaDescText = this.addLabel(1051, 423, '', 23, INK, 290).setFontFamily(FONT_FAMILY);
+    const difficulty = this.add.graphics().fillStyle(0xfff4df, 0.55).lineStyle(1, GOLD, 0.55);
+    difficulty.fillRoundedRect(900, 486, 302, 45, 5).strokeRoundedRect(900, 486, 302, 45, 5);
+    difficulty.lineBetween(1058, 495, 1058, 522);
+    this.layout.add(difficulty);
+    this.addLabel(980, 509, '❀ 難易度', 21).setFontFamily(FONT_FAMILY);
+    this.difficultyText = this.addLabel(1130, 509, '', 23).setFontFamily(FONT_FAMILY);
+    this.confirmButton = this.addImageButton('confirm', 1051, 593, 316, 68, 'ステージ選択へ', () => {
+      const area = this.areas.find(item => item.id === this.selectedAreaId);
+      if (area?.unlocked) transitionWithLoading(this, SCENE_KEYS.SELECT_STAGE, { areaId: area.id, areaName: area.name });
+    });
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 従来のエリア座標を新しい地図の表示座標に変換する
+   * ================================== */
+  private markerPosition(area: AreaInfo): { x: number; y: number } {
+    return { x: MAP.x + (area.x - 114) * MAP.width / 974, y: MAP.y + (area.y - 168) * MAP.height / 618 };
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : カードに使う文字と金色の区切り線を表示する
+   * ================================== */
+  private addLabel(x: number, y: number, text: string, size: number, color = INK, wrapWidth?: number): Phaser.GameObjects.Text {
     const label = smoothText(this.add.text(x, y, text, getHeadingTextStyle(size, {
-      color, wordWrap: wrapWidth ? { width: wrapWidth } : undefined
+      color, resolution: 2, wordWrap: wrapWidth ? { width: wrapWidth, useAdvancedWrap: true } : undefined,
     })).setOrigin(0.5));
     this.layout.add(label);
     return label;
   }
 
+  private addDivider(x: number, y: number, width: number): void {
+    this.layout.add(this.add.rectangle(x, y, width, 1, GOLD, 0.75));
+    this.layout.add(this.add.rectangle(x - width / 2, y, 5, 5, GOLD).setAngle(45));
+    this.layout.add(this.add.rectangle(x + width / 2, y, 5, 5, GOLD).setAngle(45));
+  }
+
   /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-   * 処理内容 : 表示に使う画像・アニメーションを用意する
+   * 処理内容 : 共通UIのボタンを使い、クリック・キーボード・表示設定に対応する
    * ================================== */
-  private addImageButton(frame: string, x: number, y: number, width: number, height: number, onClick: () => void): Phaser.GameObjects.Image {
-    const button = this.add.image(x, y, 'area-buttons', frame).setDisplaySize(width, height).setInteractive({ useHandCursor: true });
-    button.on('pointerover', () => button.setTint(0xffe6ba));
-    button.on('pointerout', () => button.clearTint());
-    button.on('pointerdown', onClick);
-    keyboardAction(this, button, frame === 'location' ? '現在地を確認' : 'エリア決定', onClick);
-    this.layout.add(button);
-    registerButton(this, `AreaSelectScene.${frame}`, [button]);
-    return button;
+  private addImageButton(key: string, x: number, y: number, width: number, height: number, label: string, onClick: () => void): Phaser.GameObjects.Image {
+    const dimensions = getMenuButtonDimensions(width, height);
+    const button = createImageButton(this, {
+      parent: this.layout, x, y, width: dimensions.width, height: dimensions.height,
+      texture: key === 'confirm' ? 'area-amber' : 'area-wood', frame: 'ui', label,
+      layoutId: key === 'back' ? 'AreaSelectScene.back' : `AreaSelectScene.${key}`,
+      imageWidth: dimensions.width + 8, imageHeight: dimensions.height + 6,
+      textStyle: { fontSize: (key === 'confirm' ? 27 : 22) * dimensions.fontScale, fontFamily: FONT_FAMILY, resolution: 2 },
+      hitTarget: 'image', trigger: 'pointerdown', hoverTint: 0xffe6ba,
+      canActivate: () => key !== 'confirm' || this.areas.some(area => area.id === this.selectedAreaId && area.unlocked),
+      onClick,
+    });
+    button.image.setName(`area-${key}`);
+    return button.image;
   }
 
   // 【現在地確認】位置情報判定を追加する入口。
@@ -171,9 +255,8 @@ export class AreaSelectScene extends Phaser.Scene {
     this.selectArea(area.id);
   }
 
-  // 【選択表示の更新】詳細・解放状態・遷移可否・番号画像をまとめて更新。
   /* === [ 担当 : 250082 武田優人 ] ===
-   * 処理内容 : エリアを選択して詳細を更新する
+   * 処理内容 : 詳細・解放状態・遷移可否・番号画像をまとめて更新する
    * ================================== */
   private selectArea(id: number): void {
     const area = this.areas.find(item => item.id === id);
@@ -183,11 +266,16 @@ export class AreaSelectScene extends Phaser.Scene {
     this.areaDescText.setText(area.description);
     this.difficultyText.setText(area.difficulty);
     this.statusText.setText(area.unlocked ? '解放済み' : '未解放');
-    this.statusBackground.setFillStyle(area.unlocked ? 0x087e86 : 0x555555);
+    // 選択状態は金の輪、解放状態は番号画像とリボンの色で区別する。
+    this.statusBackground.clear().fillStyle(area.unlocked ? 0x1b665b : 0x55564b).lineStyle(2, GOLD);
+    const ribbon = [{ x: 943, y: 289 }, { x: 1159, y: 289 }, { x: 1177, y: 307 }, { x: 1159, y: 325 }, { x: 943, y: 325 }, { x: 925, y: 307 }];
+    this.statusBackground.fillPoints(ribbon, true).strokePoints(ribbon, true);
     this.confirmButton.clearTint().setAlpha(area.unlocked ? 1 : 0.45);
+    this.confirmButton.getData('label').setAlpha(area.unlocked ? 1 : 0.6);
     if (area.unlocked) this.confirmButton.setInteractive({ useHandCursor: true });
     else this.confirmButton.disableInteractive();
-    this.selectionRing.setPosition(area.x, area.y);
+    const position = this.markerPosition(area);
+    this.selectionRing.setPosition(position.x, position.y);
     this.markers.forEach((marker, index) => {
       const item = this.areas[index];
       marker.setFrame(`${item.unlocked ? 'open' : 'locked'}-${item.id}`).setAlpha(item.id !== id ? 0.85 : 1);
