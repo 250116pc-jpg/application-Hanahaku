@@ -15,6 +15,10 @@ import marketArt from '../../assets/ui/town-map/pixel-market.png'
 import avenueArt from '../../assets/ui/town-map/pixel-avenue.png'
 import plazaArt from '../../assets/ui/town-map/pixel-plaza.png'
 import { trimFrame } from './village'
+import { createHomeButtonImage, preloadHomeButtons } from './buttons'
+import { smoothText } from '../../utils/ui/display-quality'
+import { getMenuButtonDimensions } from '../../display/MenuButtonLayout'
+import smallButtonArt from '../../assets/ui/story_button_wood_small.png'
 
 const mapArt: Record<TownAreaId, string> = {
   atelier: homeArt,
@@ -34,6 +38,8 @@ const areaLabelColors: Record<TownAreaId, string> = {
 const fontFamily = '"Yu Gothic", "Meiryo", sans-serif'
 
 export function preloadTownMap(scene: Phaser.Scene): void {
+  preloadHomeButtons(scene)
+  if (!scene.textures.exists('town-map-close-wood')) scene.load.image('town-map-close-wood', smallButtonArt)
   if (!scene.textures.exists('town-map-overview')) scene.load.image('town-map-overview', townArt)
   for (const [area, url] of Object.entries(mapArt)) {
     const key = 'town-map-art-' + area
@@ -65,8 +71,18 @@ export function createTownMap(
 
   add(scene.add.rectangle(235, 69, 290, 51, 0xf2f8e8, .97)).setStrokeStyle(1, 0x61916a)
   add(label(235, 69, '花咲く街の地図', 26))
-  const closeButton = add(scene.add.rectangle(1125, 77, large ? 156 : 124, large ? 68 : 52, 0x315942)).setInteractive({ useHandCursor: true })
-  const closeCaption = add(label(1125, 77, '閉じる ×', large ? 24 : 20)).setColor('#fffdf1')
+  // 閉じる操作には、ストーリー画面と同じ小型の木目画像を使う。
+  const closeTexture = scene.textures.get('town-map-close-wood')
+  if (!closeTexture.has('button')) closeTexture.add('button', 0, 297, 155, 1428, 451)
+  closeTexture.setFilter(Phaser.Textures.FilterMode.LINEAR)
+  const closeSize = getMenuButtonDimensions(120, 44, 60)
+  const closeButton = add(scene.add.image(1125, 77, 'town-map-close-wood', 'button'))
+    .setDisplaySize(closeSize.width, closeSize.height).setInteractive({ useHandCursor: true })
+  const closeCaption = add(label(1125, 77, '閉じる ×', 18 * closeSize.fontScale))
+    .setColor('#fff3d5').setFontStyle('bold')
+  smoothText(closeCaption)
+  closeButton.on('pointerover', () => closeButton.setTint(0xffe4b5))
+  closeButton.on('pointerout', () => closeButton.clearTint())
   add(label(640, 666, '建物を選んで移動', 16)).setBackgroundColor('#f2f8e8').setPadding(12, 4)
 
   // Five explicit routes keep the three-way junctions clear without crossing roads.
@@ -149,16 +165,18 @@ export function createTownMap(
     for (const [index, destination] of area.mapDestinations.entries()) {
       const y = top + 50 + rowHeight / 2 + index * rowHeight
       const available = !destination.notice
-      const row = scene.add.rectangle(x, y, width - 24, rowHeight - 10, available ? 0xffffff : 0xe3e9df)
-        .setStrokeStyle(1, 0x87a987).setScrollFactor(0).setName('town-destination-' + index)
+      const row = createHomeButtonImage(scene, x, y, width - 24, rowHeight - 10)
+        .setAlpha(available ? 1 : .45).setScrollFactor(0).setName('town-destination-' + index)
       details.add(row)
       const caption = label(x, y, available ? destination.label + ' ›' : destination.label + '（未実装）', large ? 23 : 19)
+        .setColor('#fff3d5')
+      smoothText(caption)
       details.add(caption)
       registerButton(scene, `HomeScene.destination-${area.id}-${index}`, [row, caption], { x, y })
       if (!available) continue
       row.setInteractive({ useHandCursor: true })
-      row.on('pointerover', () => row.setFillStyle(0xd9edc9))
-      row.on('pointerout', () => row.setFillStyle(0xffffff))
+      row.on('pointerover', () => row.setTint(0xffe4b5))
+      row.on('pointerout', () => row.clearTint())
       row.on('pointerup', (pointer: Phaser.Input.Pointer) => {
         if (pointer.getDistance() >= 10) return
         close()
