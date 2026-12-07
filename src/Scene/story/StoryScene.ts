@@ -9,6 +9,8 @@ import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
 import { transitionWithLoading } from '../../utils/ui/scene-loading';
 import Phaser from 'phaser';
 
+import { getSelectedPlayerCharacter } from '../../animation/playerCharacter';
+import femaleProtagonistArt from '../../assets/characters/player/player.png';
 import protagonistArt from '../../assets/characters/1001/1001_1.png';
 import zinniaArt from '../../assets/images/pixel_flowers/zinia.png';
 import backImg from '../../assets/images/background/story/1.jpg?inline';
@@ -109,7 +111,7 @@ export class StoryScene extends Phaser.Scene {
       this.load.image('story-background', backImg);
     }
     this.load.audio('story-fireplace', fireplaceAudio);
-    this.load.image('story-protagonist', protagonistArt);
+    this.load.image('story-protagonist', getSelectedPlayerCharacter() === 'female' ? femaleProtagonistArt : protagonistArt);
     this.load.image('story-zinnia', zinniaArt);
   }
 

@@ -15,22 +15,23 @@ import maleLand from '../assets/characters/1001/sprites/land-polished.png';
 import maleRun from '../assets/characters/1001/sprites/run-polished.png';
 import maleSkill from '../assets/characters/1001/sprites/skill-polished.png';
 import maleWin from '../assets/characters/1001/sprites/win-polished.png';
-import femaleAttack2 from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_attack_2.png';
-import femaleAttack from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_attack_1.png';
-import femaleDashAttack from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_attack_3_Dash.png';
-import femaleDeath from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_Death.png';
-import femaleDefend from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_push.png';
-import femaleDownwardAttack from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_attack_downwards.png';
-import femaleDrink from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_drinking.png';
-import femaleDuckingAttack from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_ducking_attack.png';
-import femaleFall from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_falling.png';
-import femaleHurt from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_hurt.png';
-import femaleIdle from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_idle.png';
-import femaleJump from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_jumping.png';
-import femaleLand from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_landing.png';
-import femaleRun from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_Running.png';
-import femaleSkill from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_spin_attack.png';
-import femaleWin from '../assets/characters/player/Red Cape Knight Character Asset/Player_Red sheets/Red_win.png';
+import femaleIdle from '../assets/characters/player/heroine/portrait-crisp/idle.png';
+import femaleRun from '../assets/characters/player/heroine/portrait-crisp/run.png';
+import femaleJump from '../assets/characters/player/heroine/portrait-crisp/jump.png';
+import femaleFall from '../assets/characters/player/heroine/portrait-crisp/fall.png';
+import femaleLand from '../assets/characters/player/heroine/portrait-crisp/land.png';
+import femaleAttack from '../assets/characters/player/heroine/portrait-crisp/attack.png';
+import femaleAttack2 from '../assets/characters/player/heroine/portrait-crisp/attack2.png';
+import femaleAttack3 from '../assets/characters/player/heroine/portrait-crisp/attack3.png';
+import femaleSkill from '../assets/characters/player/heroine/portrait-crisp/skill.png';
+import femaleDefend from '../assets/characters/player/heroine/portrait-crisp/defend.png';
+import femaleDeath from '../assets/characters/player/heroine/portrait-crisp/death.png';
+import femaleDrink from '../assets/characters/player/heroine/portrait-crisp/drink.png';
+import femaleHurt from '../assets/characters/player/heroine/portrait-crisp/hurt.png';
+import femaleWin from '../assets/characters/player/heroine/portrait-crisp/win.png';
+import femaleDashAttack from '../assets/characters/player/heroine/portrait-crisp/dashAttack.png';
+import femaleDuckingAttack from '../assets/characters/player/heroine/portrait-crisp/duckingAttack.png';
+import femaleDownwardAttack from '../assets/characters/player/heroine/portrait-crisp/downwardAttack.png';
 import { getPhpBaseUrl } from '../auth/PhpBaseUrl';
 
 export type PlayerCharacter = 'male' | 'female';
@@ -71,24 +72,24 @@ const maleAnimations: PlayerAnimationSet = {
 };
 
 const femaleAnimations: PlayerAnimationSet = {
-  airAttack: { image: femaleDownwardAttack, frameWidth: 192, frameHeight: 128, frameCount: 11, frameRate: 16 },
-  idle: { image: femaleIdle, frameWidth: 192, frameHeight: 128, frameCount: 5, frameRate: 8 },
-  run: { image: femaleRun, frameWidth: 192, frameHeight: 128, frameCount: 9, frameRate: 11 },
-  jump: { image: femaleJump, frameWidth: 192, frameHeight: 128, frameCount: 4, frameRate: 10 },
-  fall: { image: femaleFall, frameWidth: 192, frameHeight: 128, frameCount: 4, frameRate: 8 },
-  land: { image: femaleLand, frameWidth: 192, frameHeight: 128, frameCount: 4, frameRate: 12 },
-  attack: { image: femaleAttack, frameWidth: 192, frameHeight: 128, frameCount: 6, frameRate: 15 },
-  skill: { image: femaleSkill, frameWidth: 192, frameHeight: 128, frameCount: 9, frameRate: 12 },
-  defend: { image: femaleDefend, frameWidth: 192, frameHeight: 128, frameCount: 3, frameRate: 8 },
-  death: { image: femaleDeath, frameWidth: 192, frameHeight: 128, frameCount: 6, frameRate: 8 },
-  drink: { image: femaleDrink, frameWidth: 192, frameHeight: 128, frameCount: 5, frameRate: 10 },
-  hurt: { image: femaleHurt, frameWidth: 192, frameHeight: 128, frameCount: 5, frameRate: 12 },
-  win: { image: femaleWin, frameWidth: 192, frameHeight: 128, frameCount: 5, frameRate: 8 },
-  attack2: { image: femaleAttack2, frameWidth: 192, frameHeight: 128, frameCount: 6, frameRate: 12 },
-  attack3: { image: femaleDashAttack, frameWidth: 192, frameHeight: 128, frameCount: 7, frameRate: 14 },
-  dashAttack: { image: femaleDashAttack, frameWidth: 192, frameHeight: 128, frameCount: 7, frameRate: 12 },
-  downwardAttack: { image: femaleDownwardAttack, frameWidth: 192, frameHeight: 128, frameCount: 11, frameRate: 12 },
-  duckingAttack: { image: femaleDuckingAttack, frameWidth: 192, frameHeight: 128, frameCount: 6, frameRate: 12 },
+  idle: { ...maleAnimations.idle, image: femaleIdle },
+  run: { ...maleAnimations.run, image: femaleRun },
+  jump: { ...maleAnimations.jump, image: femaleJump },
+  fall: { ...maleAnimations.fall, image: femaleFall },
+  land: { ...maleAnimations.land, image: femaleLand },
+  attack: { ...maleAnimations.attack, image: femaleAttack },
+  attack2: { ...maleAnimations.attack2, image: femaleAttack2 },
+  attack3: { ...maleAnimations.attack3, image: femaleAttack3 },
+  airAttack: { ...maleAnimations.airAttack, image: femaleAttack },
+  skill: { ...maleAnimations.skill, image: femaleSkill },
+  defend: { ...maleAnimations.defend, image: femaleDefend },
+  death: { ...maleAnimations.death, image: femaleDeath },
+  drink: { ...maleAnimations.drink, image: femaleDrink },
+  hurt: { ...maleAnimations.hurt, image: femaleHurt },
+  win: { ...maleAnimations.win, image: femaleWin },
+  dashAttack: { ...maleAnimations.dashAttack, image: femaleDashAttack },
+  duckingAttack: { ...maleAnimations.duckingAttack, image: femaleDuckingAttack },
+  downwardAttack: { ...maleAnimations.downwardAttack, image: femaleDownwardAttack },
 };
 
 let selectedCharacter: PlayerCharacter = 'male';
@@ -98,9 +99,7 @@ export function getPlayerAnimation(name: PlayerAnimationName): PlayerAnimationDa
 }
 
 export function getPlayerAttackTiming(step = 0): { impactFrame: number; range: number } {
-  return selectedCharacter === 'male'
-    ? { impactFrame: step === 0 ? 7 : 5, range: 160 }
-    : { impactFrame: 5, range: 125 };
+  return { impactFrame: step === 0 ? 7 : 5, range: 160 };
 }
 
 export function getSelectedPlayerCharacter(): PlayerCharacter {
