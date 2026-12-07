@@ -1,3 +1,4 @@
+import { createSaveChoices } from './saveChoices';
 import { getMenuButtonDimensions } from '../../display/MenuButtonLayout';
 import { openStoryConfirm, openStoryLog } from './StoryPopups';
 import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
@@ -57,7 +58,7 @@ export interface TownStoryEvent {
   text: string;
   portrait?: string;
   portraitHeight?: number;
-  action?: { label: string; run: () => void };
+  action?: { label: string; run: () => void; icon?: 'bed' };
   onClose: () => void;
 }
 interface StorySceneData {
@@ -74,7 +75,7 @@ export class StoryScene extends Phaser.Scene {
    * ================================== */
   private townEvent?: TownStoryEvent;
   private townPortrait?: Phaser.GameObjects.Image;
-  private townChoice?: Phaser.GameObjects.Text;
+  private townChoice?: Phaser.GameObjects.Text | Phaser.GameObjects.Container;
   private popupOpen = false;
   private protagonist?: Phaser.GameObjects.Image;
   private zinnia?: Phaser.GameObjects.Image;
@@ -287,10 +288,13 @@ export class StoryScene extends Phaser.Scene {
       // Behind the dialogue window, above the dimmed town background.
       this.townPortrait.setDepth(-1);
     }
+    const savePrompt = event.action?.icon === 'bed';
+    this.scenarioText.setY(this.scale.height - (savePrompt ? 195 : 170));
     const lines = this.scenarioText.getWrappedText(event.text);
+    const pageLines = savePrompt ? 2 : 3;
     this.scenario = [];
-    for (let i = 0; i < lines.length; i += 3) {
-      this.scenario.push({ name: event.name, text: lines.slice(i, i + 3).join('\n'), bg: '', bgm: '', effect: '' });
+    for (let i = 0; i < lines.length; i += pageLines) {
+      this.scenario.push({ name: event.name, text: lines.slice(i, i + pageLines).join('\n'), bg: '', bgm: '', effect: '' });
     }
     if (!this.scenario.length) this.scenario.push({ name: event.name, text: '', bg: '', bgm: '', effect: '' });
     this.showScenario();
@@ -382,6 +386,11 @@ export class StoryScene extends Phaser.Scene {
       this.isAuto = false;
       this.autoTimer?.remove();
       const action = this.townEvent.action;
+      if (action.icon === 'bed') {
+        this.townChoice = createSaveChoices(this, () => action.run(), () => this.finishScenario(), () => !this.popupOpen && !this.isFinishing);
+        registerButton(this, 'StoryScene.townChoice', [this.townChoice]);
+        return;
+      }
       this.townChoice = this.add.text(this.scale.width / 2, this.scale.height - 285, action.label, getTextStyle(22, {
         color: '#ffffff', backgroundColor: '#536878', padding: { left: 40, right: 40, top: 15, bottom: 15 }
       })).setOrigin(.5).setDepth(200).setName('story-town-choice').setInteractive({ useHandCursor: true });

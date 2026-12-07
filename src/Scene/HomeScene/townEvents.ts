@@ -1,3 +1,5 @@
+import { openQuestBoard, townQuestBoardEntries } from './QuestBoard'
+import { currentProgressAccountId, syncStageProgress, getProgressSyncStatus } from '../stage/StageProgress'
 import { recordTownConversation } from './peopleProgress'
 import { requestPhpJson } from '../../auth/PhpApi'
 import { portraits, walkers, standingBounds, townWalkFrames, TOWN_NPC_FRAME_WIDTH } from './townNpcAssets'
@@ -17,7 +19,7 @@ export function preloadTownEvents(scene: Phaser.Scene): void {
   Object.entries(portraits).forEach(([id, url]) => scene.load.image('town-portrait-' + id, url))
   Object.entries(walkers).forEach(([id, data]) => scene.load.spritesheet('town-walker-' + id, data.url, { frameWidth: TOWN_NPC_FRAME_WIDTH, frameHeight: data.height }))
 }
-export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX: () => number, canOpen: () => boolean, lock: (open: boolean) => void): { openJournal: () => void } {
+export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX: () => number, canOpen: () => boolean, lock: (open: boolean) => void): { openJournal: () => void; openSavePoint: () => void; openBoard: () => void } {
   let state = readTownQuests()
   const key = townQuestKey()
   const signedIn = key !== 'hanahakuTownQuests:guest'
@@ -45,7 +47,7 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     lock(false)
     scene.scene.resume()
   }
-  const show = (name: string, message: string, portrait?: string, action?: { label: string; run: () => void }): void => {
+  const show = (name: string, message: string, portrait?: string, action?: { label: string; run: () => void; icon?: 'bed' }): void => {
     if (!conversationOpen && !canOpen()) return
     const data: TownStoryEvent = { name, text: message, portrait: portrait ? 'town-portrait-' + content.npcs[portrait as TownNpcId].asset : undefined, portraitHeight: portrait ? content.npcs[portrait as TownNpcId].portraitHeight : undefined, action, onClose: close }
     if (conversationOpen) {
@@ -106,6 +108,37 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     show('街の手帳', objective + '\n\n' + content.quests.petals.title + '：' + (state.restored ? '達成' : state.petals ? state.found.length + '/3' : '未受注')
       + '\n' + content.quests.delivery.title + '：' + (state.delivered ? '達成' : state.delivery ? '配達中' : '未受注')
       + '\n\n記念品：' + (rewards.join('・') || 'まだありません'))
+  }
+  let board: ReturnType<typeof openQuestBoard> | undefined
+  refreshers.push(() => board?.refresh())
+  const openBoard = (): void => {
+    if (!canOpen() || board) return
+    lock(true)
+    scene.scene.pause()
+    board = openQuestBoard(scene, () => townQuestBoardEntries(content, state), () => {
+      board = undefined
+      if (active) { lock(false); scene.scene.resume() }
+    })
+  }
+  const openSavePoint = (): void => {
+    const accountId = currentProgressAccountId()
+    if (!accountId) { show('旅の記録', 'セーブするにはログインしてください。'); return }
+    const save = async (): Promise<void> => {
+      if (saving || currentProgressAccountId() !== accountId) return
+      saving = true
+      show('旅の記録', 'セーブしています…')
+      try {
+        await syncStageProgress()
+        if (currentProgressAccountId() !== accountId || !active) return
+        if (getProgressSyncStatus().pending) throw new Error('未同期の記録があります。通信を確認して、もう一度お試しください。')
+        const result = await requestPhpJson<{ ok: true; savedAt: string }>('stage/savepoint.php', { body: { expectedAccountId: accountId } })
+        if (!active || !conversationOpen || currentProgressAccountId() !== accountId) return
+        show('旅の記録', 'セーブしました。\n' + new Date(result.savedAt).toLocaleString('ja-JP') + '\n\n現在のコイン・所持品・育成・編成を保存しました。出撃・クリア時にも自動保存されます。')
+      } catch (error) {
+        if (active && conversationOpen && currentProgressAccountId() === accountId) show('旅の記録', 'セーブできませんでした。通信を確認して、もう一度お試しください。', undefined, { label: 'もう一度セーブする', icon: 'bed', run: () => { void save() } })
+      } finally { saving = false }
+    }
+    show('旅の記録', '冒険の記録をセーブしますか？\nコイン・所持品・育成・編成を保存します。', undefined, { label: 'セーブする', icon: 'bed', run: () => { void save() } })
   }
   const talk = (id: TownNpcId): void => {
     talkedNpc = id
@@ -256,5 +289,5 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     active = false
     if (conversationOpen) scene.scene.stop('StoryScene')
   })
-  return { openJournal }
+  return { openJournal, openSavePoint, openBoard }
 }

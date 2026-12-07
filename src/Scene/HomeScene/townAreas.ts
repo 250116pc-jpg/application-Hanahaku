@@ -2,7 +2,7 @@ export type TownAreaId = 'atelier' | 'plaza' | 'market' | 'avenue' | 'gate'
 export interface TownExit { label: string; area?: TownAreaId; scene?: string }
 export interface VillageStop {
   x: number; door: number; key: string; label: string; width: number
-  notice?: string; scene?: string; area?: TownAreaId; prop?: 'workbench' | 'bookshelf'
+  notice?: string; scene?: string; area?: TownAreaId; prop?: 'workbench' | 'bookshelf'; action?: 'save'
 }
 export interface TownArea {
   id: TownAreaId; name: string; description: string; width: number; spawn: number
@@ -27,6 +27,7 @@ export const townAreas: Record<TownAreaId, TownArea> = {
     stops: [
       { x: 269, door: 269, key: '', label: '編成', width: 148, scene: 'FormScene', prop: 'workbench' },
       { x: 827, door: 827, key: '', label: '図鑑', width: 148, scene: 'EncyclopediaScene', prop: 'bookshelf' },
+      { x: 560, door: 720, key: '', label: 'セーブ', width: 270, action: 'save' },
     ],
   },
   plaza: {
@@ -34,7 +35,7 @@ export const townAreas: Record<TownAreaId, TownArea> = {
     width: 1280, spawn: 640, mapX: 450, mapY: 370,
     exits: { left: { label: '家へ', area: 'atelier' }, right: { label: '商店街へ', area: 'market' }, branch: { label: '大通りへの小道', area: 'avenue' } },
     mapDestinations: [{ label: '広場へ', kind: 'outdoor', area: 'plaza', x: 640 }],
-    stops: [{ x: 332, door: 332, key: '', label: 'クエスト掲示板', width: 180, notice: '広場の司祭少女と商店街のマリエッタから依頼を受けられます。' }],
+    stops: [{ x: 332, door: 452, key: '', label: 'クエスト掲示板', width: 180, notice: '広場の司祭少女と商店街のマリエッタから依頼を受けられます。' }],
   },
   market: {
     id: 'market', name: '木漏れ日の商店街', description: 'ショップと育成の店が並ぶ、冒険支度の通り。',

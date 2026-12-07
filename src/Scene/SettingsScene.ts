@@ -137,12 +137,21 @@ export class SettingsScene extends Phaser.Scene {
       const scale = this.layout.scaleX * .9;
       this.layout.setScale(scale).setPosition((this.scale.width - 1280 * scale) / 2, (this.scale.height - 720 * scale) / 2);
     } else {
-      this.layout.add(this.add.image(640, 360, 'settings-background').setDisplaySize(1280, 720));
+      // 背景は16:9のパネル枠から分離し、横長画面も隙間なく覆う。
+      const backdrop = this.add.image(this.scale.width / 2, this.scale.height / 2, 'settings-background').setDepth(-3);
+      const tint = this.add.rectangle(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height, 0x071932, .25).setDepth(-2);
+      const fitBackdrop = (): void => {
+        const { width, height } = this.scale;
+        backdrop.setPosition(width / 2, height / 2).setScale(Math.max(width / backdrop.width, height / backdrop.height));
+        tint.setPosition(width / 2, height / 2).setSize(width, height);
+      };
+      fitBackdrop();
+      this.scale.on(Phaser.Scale.Events.RESIZE, fitBackdrop);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, fitBackdrop));
     }
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
      * 処理内容 : 背景・見出し・戻るボタンを配置する
      * ================================== */
-    if (!battlePopup) this.layout.add(this.add.rectangle(640, 360, 1280, 720, 0x071932, .25));
     // 共通の戻るボタンは固定し、設定カード全体に上の余白を設ける。
     const content = this.add.container(0, SETTINGS_CONTENT_OFFSET_Y);
     this.layout.add(content);

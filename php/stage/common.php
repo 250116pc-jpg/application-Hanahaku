@@ -14,7 +14,7 @@ require_once __DIR__ . '/../auth.php';
 /* === [ 担当 : 250116 中村伊安 ] ===
  * 処理内容 : 認証CookieとDBセッションからユーザーIDを確定する
  * ================================== */
-function requireStageUserId(PDO $pdo): int
+function requireStageUserId(PDO $pdo, bool $bootstrap = false): int
 {
     $hash = authHash();
     if ($hash === null) respond(['ok' => false, 'error' => '進行状況を同期するにはログインしてください。'], 401);
@@ -22,6 +22,7 @@ function requireStageUserId(PDO $pdo): int
     $query->execute([$hash]);
     $userId = $query->fetchColumn();
     if ($userId === false) respond(['ok' => false, 'error' => 'ログインの有効期限が切れました。'], 401);
+    guardPlaySession($pdo,(int)$userId,$bootstrap);
     return (int)$userId;
 }
 

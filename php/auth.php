@@ -9,6 +9,7 @@ declare(strict_types=1);
  * 処理内容 : 認証・DBなどの共通処理を読み込む
  * ================================== */
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/play-save.php';
 
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : 認証Cookieの値と有効期限を設定する

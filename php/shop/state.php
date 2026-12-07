@@ -93,6 +93,7 @@ try {
   $q=$pdo->prepare('UPDATE users SET coin = ?, items = ? WHERE id = ?');
   $q->execute([$coin,json_encode($items,JSON_THROW_ON_ERROR),$userId]);
  }
+ if ($action==='consume'||$action==='contract') writePlayCheckpoint($pdo,$userId,$action==='contract'?'contract':'item-use');
  $pdo->commit();
  respond(['ok'=>true,'coin'=>$coin,'items'=>$items,'contractOutcome'=>$contractOutcome]);
 } catch (Throwable $e) {

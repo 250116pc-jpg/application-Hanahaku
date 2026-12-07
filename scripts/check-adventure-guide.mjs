@@ -70,6 +70,7 @@ try {
     await evaluate(`(() => {
       const originalFetch = window.fetch;
       window.fetch = async (url, options) => {
+        if (String(url).endsWith('/stage/play-session.php')) { const body = JSON.parse(options.body); return new Response(JSON.stringify({ ok: true, accountId: body.expectedAccountId, playSessionId: body.playSessionId, formation: [1,null,null,null] })); }
         if (!String(url).endsWith('/stage/progress.php')) return originalFetch(url, options);
         const { expectedAccountId } = JSON.parse(options.body);
         const completed = expectedAccountId === 987654321;
