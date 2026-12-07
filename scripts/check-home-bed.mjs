@@ -71,7 +71,7 @@ try {
   await check('!!s.children.getByName("town-scenery").getByName("town-bed") && !!s.children.getByName("town-scenery").getByName("town-facility-save")','bed and save hit area placed in house');
   const screenshot=async name=>{const shot=await call('Page.captureScreenshot',{format:'png'});writeFileSync(path.join(os.tmpdir(),name+'.png'),Buffer.from(shot.data,'base64'));};
   await check('s.children.getByName("town-scenery").getByName("town-facility-save-caption").type==="Container"','save sign uses icon plate instead of text rectangle');
-  await check('!s.children.getByName("town-scenery").getByName("town-facility-FormScene-caption").visible && !s.children.getByName("town-scenery").getByName("town-landmark-hit-plaza-caption").visible','distant furniture and exit labels hidden');
+  await check('!s.children.getByName("town-scenery").getByName("town-facility-FormScene-caption").visible && !s.children.getByName("town-scenery").getByName("town-landmark-hit-plaza-caption")','distant furniture and exit labels hidden');
   await evaluate('window.player=s.children.getByName("town-player");player.x=269*s.scale.width/1280*1.15;true');await delay(400);
   await check('s.children.getByName("town-scenery").getByName("town-facility-FormScene-caption").visible && !s.children.getByName("town-scenery").getByName("town-facility-save-caption").visible','approaching workbench shows its label and hides bed label');
   await evaluate('player.x=560*s.scale.width/1280*1.15;true');await delay(350);
