@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { playUiSe, resumeAudioFromGesture } from '../../audio/BgmManager'
 import { requestPhpJson } from '../../auth/PhpApi'
 import { currentFormationForSave, currentPlayAccount } from '../../auth/PlaySession'
 import './save-slots.css'
@@ -45,7 +46,8 @@ export function openSaveSlots(scene:Phaser.Scene, accountId:number, beforeWrite:
       const result=await api({action:mode,slot:slot.id,revision:slot.revision,formation:mode==='save'?currentFormationForSave():undefined})
       if(closed)return
       slots=result.slots
-      if(mode==='load'){await onLoad();busy=false;close();return}
+      if(mode==='load'){await onLoad();playUiSe(scene,'load-complete',.65);busy=false;close();return}
+      playUiSe(scene,'save-success',.65)
       message.textContent='記録 '+slot.id+' にセーブしました。'
     }catch(error){message.textContent=errorText(error);}
     finally{busy=false;if(!closed)render()}
@@ -62,9 +64,9 @@ export function openSaveSlots(scene:Phaser.Scene, accountId:number, beforeWrite:
   dialog.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{if(busy)return;mode=b.dataset.mode as typeof mode;selectedId=null;confirm.hidden=true;message.textContent='';render()})
   dialog.querySelector<HTMLButtonElement>('.slots-close')!.onclick=close
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(busy)return;if(!confirm.hidden)confirm.hidden=true;else close()})
-  for(const event of ['pointerdown','pointerup','click','keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation())
+  for(const event of ['pointerdown','pointerup','click','keydown','keyup'])dialog.addEventListener(event,e=>{if(event==='pointerdown'||event==='keydown')resumeAudioFromGesture(scene);e.stopPropagation()})
   scene.scale.on('resize',position);window.addEventListener('resize',position);scene.events.once('shutdown',shutdown)
-  if(options.continueLatest){const latest=button('最新の記録で始める',()=>{options.onContinue?.();close()});latest.className='slots-continue';dialog.querySelector('header')!.after(latest)}
+  if(options.continueLatest){const latest=button('最新の記録で始める',()=>{playUiSe(scene,'load-complete',.65);options.onContinue?.();close()});latest.className='slots-continue';dialog.querySelector('header')!.after(latest)}
   document.body.append(dialog);position();dialog.showModal()
   const loadList=async()=>{busy=true;render();message.textContent='記録を確認しています…';try{slots=(await api({action:'list'})).slots;message.textContent=''}catch(e){message.textContent=errorText(e);const retry=button('もう一度確認',()=>void loadList());list.replaceChildren(retry)}finally{busy=false;if(slots.length)render();else dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false)}}
   void loadList()

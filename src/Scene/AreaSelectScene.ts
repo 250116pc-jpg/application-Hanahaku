@@ -1,6 +1,6 @@
 import { areaUnlockKey, cachedAreaUnlocks, syncAreaUnlocks, unlockArea } from './AreaUnlockProgress';
 import { playAreaUnlockEffect } from './AreaUnlockEffect';
-import areaUnlockSe from '../assets/audio/se-lab/area-unlock.mp3';
+import areaUnlockSe from '../assets/audio/se-lab/area-unlock.wav';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250116
