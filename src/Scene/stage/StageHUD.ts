@@ -1,4 +1,4 @@
-import { getCachedStageProgress, heroLevel } from './StageProgress';
+import { getCachedStageProgress, heroLevel, loadStageProgress } from './StageProgress';
 import { keyboardAction } from '../../utils/ui/keyboard-action';
 import { VirtualPad } from './VirtualPad';
 import { ensureGuardButtonTexture } from '../../display/GuardButtonTexture';
@@ -895,7 +895,10 @@ export class StageHUD {
         level: flower.level,
         attackPower: flower.stats.atk
       }));
-      const battle = await beginStageSkillStates(stageId, flowers, this.formation);
+      const [battle] = await Promise.all([
+        beginStageSkillStates(stageId, flowers, this.formation),
+        stageId === 2 && !isBattlePreview ? loadStageProgress() : undefined,
+      ]);
       if (this.disposed) return;
       if (!isBattlePreview && JSON.stringify(this.formation) !== JSON.stringify(battle.formation)) {
         saveFormation(battle.formation);

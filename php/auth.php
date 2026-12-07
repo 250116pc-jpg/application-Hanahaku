@@ -43,19 +43,28 @@ function revokeSession(PDO $pdo): void {
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : 新しい認証セッションを発行してCookieに保存する
  * ================================== */
-function issueSession(PDO $pdo, int $userId): void {
+function issueSession(PDO $pdo, int $userId, bool $remember = false): void {
     try {
         $token = bin2hex(random_bytes(32));
-        $expires = time() + 30 * 24 * 60 * 60;
+        $expires = time() + ($remember ? 30 * 24 * 60 * 60 : 12 * 60 * 60);
         $pdo->beginTransaction();
         revokeSession($pdo);
         $pdo->exec('DELETE FROM auth_sessions WHERE expires_at <= UTC_TIMESTAMP()');
         $query = $pdo->prepare('INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)');
         $query->execute([hash('sha256', $token), $userId, gmdate('Y-m-d H:i:s', $expires)]);
         $pdo->commit();
-        authCookie($token, $expires);
+        // OFFでは永続Cookieにせず、DB側にも12時間の期限を設ける。
+        authCookie($token, $remember ? $expires : 0);
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         respond(['ok' => false, 'error' => 'ログインを保存できません。sql/auth_sessions.sqlの適用を確認してください。'], 500);
     }
+}
+
+/** 保持期間はクライアントの数値を使わず、サーバーで決める。 */
+function rememberLogin(array $body): bool {
+    if (array_key_exists('remember', $body) && !is_bool($body['remember'])) {
+        respond(['ok' => false, 'error' => 'ログイン状態の保持設定が正しくありません。'], 422);
+    }
+    return $body['remember'] ?? false;
 }

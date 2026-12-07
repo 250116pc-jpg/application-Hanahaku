@@ -14,6 +14,7 @@ require_once __DIR__ . '/common.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') respond(['ok' => false, 'error' => 'POSTで送信してください。'], 405);
 $userId = requireStageUserId($pdo);
 $body = requestBody();
+checkStageAccount($body, $userId);
 $stageId = filter_var($body['stageId'] ?? null, FILTER_VALIDATE_INT);
 if (!in_array($stageId, [2, 4, 6, 8, 10], true)) respond(['ok' => false, 'error' => 'このステージのクリア結果は保存できません。'], 422);
 
@@ -85,8 +86,9 @@ try {
         $update->execute([$coins, json_encode($stageData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $userId]);
     }
     $pdo->commit();
-    respond(['ok' => true, 'reward' => $reward, 'experienceAward' => $experienceAward, 'progress' => [
+    respond(['ok' => true, 'accountId' => $userId, 'reward' => $reward, 'experienceAward' => $experienceAward, 'progress' => [
         'completedStageIds' => $completed,
+        'battleTutorialCompleted' => ($stageData['battleTutorialCompleted'] ?? false) === true,
         ...heroExperienceSummary(is_array($stageData) ? $stageData : []),
         'completedStorySceneIds' => $completedStories,
         'coins' => $coins,

@@ -13,14 +13,18 @@ for (const rule of config.stages) {
 }
 const store=new Map([['hanahakuCurrentUser',JSON.stringify({id:1})]]);
 let offline=true,failStorage=false,loseResponse=false;
+let cookieAccount, respondLater;
 const server=new Map();
 const receipts=new Map();
 const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(failStorage)throw Error('quota');store.set(k,v);}};
 const fetch=async(url,options)=>{
  if(offline)throw Error('offline');
- const id=JSON.parse(store.get('hanahakuCurrentUser')).id;
+ const id=cookieAccount ?? JSON.parse(store.get('hanahakuCurrentUser')).id;
+ const body=JSON.parse(options.body);
+ if (body.expectedAccountId !== id) throw Error('アカウントが切り替わりました。');
  const progress=server.get(id)??{completedStageIds:[],completedStorySceneIds:[],coins:0,heroExperience:0};server.set(id,progress);
- const body=JSON.parse(options.body);let reward=0, experienceAward=0;
+ let reward=0, experienceAward=0;
+ if(url.endsWith('/progress.php') && body.battleTutorialCompleted === true) progress.battleTutorialCompleted=true;
  if(url.endsWith('/complete.php')){
   const runKey=id+':'+body.runId;
   if(body.runId && receipts.has(runKey)) ({reward,experienceAward}=receipts.get(runKey));
@@ -36,7 +40,9 @@ const fetch=async(url,options)=>{
  }
  if(url.endsWith('/story-complete.php')){const key=body.chapter+':'+body.stage;if(!progress.completedStorySceneIds.includes(key))progress.completedStorySceneIds.push(key);}
  if(loseResponse){loseResponse=false;throw Error('response lost after commit');}
- return {ok:true,json:async()=>({ok:true,progress:structuredClone(progress),reward,experienceAward})};
+ const result={ok:true,accountId:id,progress:structuredClone(progress),reward,experienceAward};
+ if(respondLater) await respondLater;
+ return {ok:true,json:async()=>result};
 };
 const load=()=>{const out={};vm.runInNewContext(source,{exports:out,require:name=>name.includes('PhpApi')?{requestPhpJson:async(endpoint,{body})=>(await fetch(endpoint,{body:JSON.stringify(body)})).json()}:{__esModule:true,default:config},localStorage:storage,fetch,crypto,AbortController,window:{setTimeout,clearTimeout,dispatchEvent(){}},Event:class{}});return out;};
 let api=load();
@@ -63,3 +69,55 @@ const formation={};vm.runInNewContext(formationSource,{exports:formation,require
 store.set('hanahaku.formation.v3:3',JSON.stringify([999,999,null,null]));assert.equal(formation.loadFormation(new Set([1]))[0],1,'unowned and duplicate formation recovers');
 assert.equal(formation.loadFormation(new Set())[0],null,'no fake ownership');
 console.log('PASS: offline, reload, duplicate, response loss, refresh, account isolation, storage denial, recovery, malformed data, formation ownership');
+
+
+// A prior installation only has the legacy browser marker. Migrate it to the
+// cookie account, including a lost reply, while leaving its other progress intact.
+store.set('hanahakuCurrentUser', JSON.stringify({id:4}));
+store.set('hanahaku.battle-tutorial.v1:4', 'done');
+offline=true;
+api=load();
+assert.equal((await api.loadStageProgress()).battleTutorialCompleted, true);
+assert.equal(api.getProgressSyncStatus().pending, 1);
+offline=false; loseResponse=true;
+await api.syncStageProgress();
+assert.equal(server.get(4).battleTutorialCompleted, true);
+assert.equal(api.getProgressSyncStatus().pending, 1);
+await api.syncStageProgress();
+assert.equal(api.getProgressSyncStatus().pending, 0);
+assert.equal(api.getCachedStageProgress().coins, 400);
+assert.equal(api.getCachedStageProgress().heroExperience, 150);
+assert.deepEqual([...api.getCachedStageProgress().completedStageIds], [2]);
+
+// Delete all site data, open a fresh page and log in as the same account.
+store.clear();
+api=load();
+store.set('hanahakuCurrentUser', JSON.stringify({id:4}));
+assert.equal((await api.loadStageProgress()).battleTutorialCompleted, true);
+
+store.set('hanahakuCurrentUser', JSON.stringify({id:5}));
+assert.equal((await api.loadStageProgress()).battleTutorialCompleted, false);
+api.completeBattleTutorial(4);
+assert.equal(api.getProgressSyncStatus().pending, 0, 'old scene cannot save for the new account');
+cookieAccount=6;
+api.completeBattleTutorial(5);
+await api.syncStageProgress();
+assert.equal(server.has(6), false, 'stale browser identity cannot update another cookie account');
+assert.equal(api.getProgressSyncStatus().pending, 1);
+cookieAccount=5;
+await api.syncStageProgress();
+assert.equal(server.get(5).battleTutorialCompleted, true);
+assert.equal(api.getProgressSyncStatus().pending, 0);
+cookieAccount=undefined;
+
+store.set('hanahakuCurrentUser', JSON.stringify({id:4}));
+let release;
+respondLater=new Promise(resolve=>{ release=resolve; });
+const olderRequest=api.loadStageProgress();
+await new Promise(resolve=>setImmediate(resolve));
+store.set('hanahakuCurrentUser', JSON.stringify({id:6}));
+respondLater=undefined;
+release();
+assert.equal((await olderRequest).battleTutorialCompleted, false, 'late response cannot populate the new session');
+assert.equal((await api.loadStageProgress()).battleTutorialCompleted, false);
+console.log('PASS: tutorial migration, offline and lost reply retry, site data deletion, stale cookie and account switch');

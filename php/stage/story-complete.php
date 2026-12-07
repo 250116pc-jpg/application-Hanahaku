@@ -12,6 +12,7 @@ require_once __DIR__ . '/../flower/starter.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') respond(['ok' => false, 'error' => 'POSTで送信してください。'], 405);
 $userId = requireStageUserId($pdo);
 $body = requestBody();
+checkStageAccount($body, $userId);
 $chapter = filter_var($body['chapter'] ?? null, FILTER_VALIDATE_INT);
 $stage = filter_var($body['stage'] ?? null, FILTER_VALIDATE_INT);
 if ($chapter === false || $chapter < 1 || $stage === false || $stage < 1) {
@@ -43,8 +44,9 @@ try {
     $update = $pdo->prepare('UPDATE users SET stage_data = ? WHERE id = ?');
     $update->execute([json_encode($stageData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $userId]);
     $pdo->commit();
-    respond(['ok' => true, 'progress' => [
+    respond(['ok' => true, 'accountId' => $userId, 'progress' => [
         'completedStageIds' => $completed,
+        'battleTutorialCompleted' => ($stageData['battleTutorialCompleted'] ?? false) === true,
         ...heroExperienceSummary(is_array($stageData) ? $stageData : []),
         'completedStorySceneIds' => $completedStories,
         'coins' => (int)$row['coin'],
