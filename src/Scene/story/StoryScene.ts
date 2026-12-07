@@ -10,6 +10,8 @@ import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
 import { transitionWithLoading } from '../../utils/ui/scene-loading';
 import Phaser from 'phaser';
 
+import { getSelectedPlayerCharacter } from '../../animation/playerCharacter';
+import femaleProtagonistArt from '../../assets/characters/player/player.png';
 import protagonistArt from '../../assets/characters/1001/1001_1.png';
 import zinniaArt from '../../assets/images/pixel_flowers/zinia.png';
 import backImg from '../../assets/images/background/story/1.jpg?inline';
@@ -17,7 +19,9 @@ import fireplaceAudio from '../../assets/audio/story-fireplace.mp3';
 import { loadAudioSettings } from '../../audio/BgmManager';
 import story_data from "../../scenario_data/story_data.json"
 import { createBackground } from '../../background';
-import { getTextStyle } from '../../utils/ui';
+import { getTextStyle, applySmoothDisplay, smoothText } from '../../utils/ui';
+import menuButtonImage from '../../assets/ui/story_button_wood_small.png';
+import activeMenuButtonImage from '../../assets/ui/story_button_wood_small_active.png';
 //debug機能
 import { showDebugSceneName } from '../../debug';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -78,6 +82,7 @@ export class StoryScene extends Phaser.Scene {
   private currentIndex: number = 0;
   // AUTO再生中か
   private isAuto: boolean = false;
+  private autoMenuButton?: Phaser.GameObjects.Text;
   // AUTOのタイマー
   private autoTimer?: Phaser.Time.TimerEvent;
 
@@ -106,11 +111,13 @@ export class StoryScene extends Phaser.Scene {
    * 処理内容 : 使用する画像・音声を読み込む
    * ================================== */
   preload(): void {
+    this.load.image('story-menu-wood', menuButtonImage);
+    this.load.image('story-menu-active', activeMenuButtonImage);
     if (!this.textures.exists('story-background')) {
       this.load.image('story-background', backImg);
     }
     this.load.audio('story-fireplace', fireplaceAudio);
-    this.load.image('story-protagonist', protagonistArt);
+    this.load.image('story-protagonist', getSelectedPlayerCharacter() === 'female' ? femaleProtagonistArt : protagonistArt);
     this.load.image('story-zinnia', zinniaArt);
   }
 
@@ -128,6 +135,7 @@ export class StoryScene extends Phaser.Scene {
     this.isFinishing = false;
     this.currentIndex = 0;
     this.isAuto = false;
+    this.autoMenuButton = undefined;
     this.autoTimer = undefined;
     this.log = [];
 
@@ -147,6 +155,18 @@ export class StoryScene extends Phaser.Scene {
 
     const width = this.scale.width;
     const height = this.scale.height;
+    for (const [key, x, y, frameWidth, frameHeight] of [
+      ['story-menu-wood', 297, 155, 1428, 451],
+      ['story-menu-active', 295, 153, 1432, 454],
+    ] as const) {
+      const texture = this.textures.get(key);
+      if (!texture.has('button')) texture.add('button', 0, x, y, frameWidth, frameHeight);
+    }
+    applySmoothDisplay(this, ['story-menu-wood', 'story-menu-active']);
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this);
+    });
 
     // 背景とカメラ設定
     /* === [ 担当 : 250116 中村伊安 ] ===
@@ -207,15 +227,16 @@ export class StoryScene extends Phaser.Scene {
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : スキップ・自動送り・終了のメニューボタンを配置する
      * ================================== */
-    const skipButton = this.createMenuButton(width - 552, 48, 'スキップ');
-    const logButton = this.createMenuButton(width - 400, 48, 'ログ');
-    const autoButton = this.createMenuButton(width - 248, 48, '自動送り');
-    const exitButton = this.createMenuButton(width - 88, 48, this.townEvent ? '会話を終える' : '街へ戻る');
+    const skipButton = this.createMenuButton(width - 484, 48, 'スキップ', 112);
+    const logButton = this.createMenuButton(width - 368, 48, 'ログ', 96);
+    const autoButton = this.createMenuButton(width - 246, 48, '自動送り', 124);
+    this.autoMenuButton = autoButton;
+    const exitButton = this.createMenuButton(width - 98, 48, this.townEvent ? '会話を終える' : '街へ戻る', 148);
 
     // ボタン処理
     skipButton.on('pointerdown', () => this.openSkipPopup());
     logButton.on('pointerdown', () => this.openLogPopup());
-    autoButton.on('pointerdown', () => { this.toggleAuto(); autoButton.setText(this.isAuto ? '自動送り中' : '自動送り'); });
+    autoButton.on('pointerdown', () => this.toggleAuto());
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 会話送り・ログ表示・終了操作のイベントを接続する
      * ================================== */
@@ -285,28 +306,57 @@ export class StoryScene extends Phaser.Scene {
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 会話画面のメニューボタンを作る
    * ================================== */
-  private createMenuButton(x: number, y: number, label: string): Phaser.GameObjects.Text {
-    const frame = this.add.graphics().setScrollFactor(0).setDepth(199).setData('story-menu',true);
-    const button = this.add.text(x, y, label, getTextStyle(20, {
-      color:'#ffffff', backgroundColor:'#101d24dd', align:'center',
-      padding:{left:8,right:8,top:12,bottom:12},
-    })).setOrigin(.5).setScrollFactor(0).setDepth(200).setResolution(2).setData('story-menu',true).setInteractive({useHandCursor:true});
-    let hovered = false;
+  private createMenuButton(x: number, y: number, label: string, width: number): Phaser.GameObjects.Text {
+    const background = this.add.image(x, y, 'story-menu-wood', 'button')
+      .setScrollFactor(0).setDepth(199).setData('story-menu', true);
+    const button = this.add.text(x, y, label, getTextStyle(18, {
+      color: '#fff3d5', fontStyle: 'bold', align: 'center',
+      padding: { left: 8, right: 8, top: 8, bottom: 4 },
+      shadow: { offsetX: 0, offsetY: 1, color: '#000000', blur: 2, fill: true },
+    })).setOrigin(.5).setScrollFactor(0).setDepth(200).setResolution(2)
+      .setData('story-menu', true).setData('story-menu-background', background)
+      .setInteractive({ useHandCursor: true });
     const refresh = (): void => {
-      const size = getMenuButtonDimensions(label.length > 5 ? 160 : 144, 52, 68);
-      const font = 20 * size.fontScale;
-      button.setFontSize(font).setFixedSize(size.width,size.height)
-        .setPadding({left:8,right:8,top:Math.max(8,(size.height-font*1.2)/2),bottom:4});
-      frame.clear().lineStyle(1.5,0xe5efef,hovered ? 1 : .65).strokeRect(x-size.width/2,y-size.height/2,size.width,size.height);
-      button.setBackgroundColor(hovered ? '#354b55ee' : '#101d24dd');
+      const size = getMenuButtonDimensions(width, 44, 60);
+      const font = 18 * size.fontScale;
+      button.setFontSize(font).setFixedSize(size.width, size.height)
+        .setPadding({ left: 8, right: 8, top: Math.max(4, (size.height - font * 1.2) / 2), bottom: 4 });
+      background.setDisplaySize(size.width, size.height);
+      smoothText(button);
     };
-    button.on('pointerover',()=>{hovered=true;refresh();});
-    button.on('pointerout',()=>{hovered=false;refresh();});
-    window.addEventListener('hanahaku-display-settings-changed',refresh);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>window.removeEventListener('hanahaku-display-settings-changed',refresh));
+    button.on('pointerover', () => background.setTint(0xffe4b5));
+    button.on('pointerout', () => background.clearTint());
+    window.addEventListener('hanahaku-display-settings-changed', refresh);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('hanahaku-display-settings-changed', refresh));
     refresh();
-    registerButton(this, `StoryScene.${label}`, [button,frame], {x,y});
+    registerButton(this, `StoryScene.${label}`, [button, background], { x, y });
     return button;
+  }
+
+  // 自動送りの状態表示と、文字更新後の滑らかな描画を保つ。
+  private refreshTextDisplay(): void {
+    if (this.autoMenuButton?.scene) {
+      const label = this.isAuto ? '自動送り中' : '自動送り';
+      if (this.autoMenuButton.text !== label) this.autoMenuButton.setText(label);
+      const background = this.autoMenuButton.getData('story-menu-background') as Phaser.GameObjects.Image;
+      const key = this.isAuto ? 'story-menu-active' : 'story-menu-wood';
+      if (background.texture.key !== key) {
+        const { displayWidth, displayHeight } = background;
+        background.setTexture(key, 'button').setDisplaySize(displayWidth, displayHeight);
+      }
+    }
+    const renderer = this.game.renderer;
+    const resolution = Math.max(2, window.devicePixelRatio || 1);
+    const visit = (object: Phaser.GameObjects.GameObject): void => {
+      if (object instanceof Phaser.GameObjects.Text) {
+        const source = object.texture.source[0];
+        const nearest = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer
+          ? source.glTexture && source.glTexture.magFilter !== renderer.gl.LINEAR
+          : source.scaleMode !== Phaser.Textures.FilterMode.LINEAR;
+        if (object.style.resolution < resolution || nearest) smoothText(object);
+      } else if (object instanceof Phaser.GameObjects.Container) object.list.forEach(visit);
+    };
+    this.children.list.forEach(visit);
   }
 
   // ==================================================

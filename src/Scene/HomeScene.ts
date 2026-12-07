@@ -15,12 +15,11 @@ import { TOWN_ZOOM } from './HomeScene/townScale'
 import { createSceneFade } from '../utils/ui/scene-fade'
 import Phaser from 'phaser'
 
-// アセットのインポート（実際のファイルパスに合わせて調整してください）
-import btn1Img from '../assets/ui/button1.png'
-import { loadCharacterAnimation, createCharacterSprite } from '../animation/animation'
+import { loadCharacterAnimation, createCharacterSprite, playPlayerMovement } from '../animation/animation'
 import { homeAnimationData, homeAttackCombos, homeAnimationNames, homeClickActions, type HomeAttackName } from '../animation/homeAnimationData'
 
-import { createButton } from './HomeScene/buttons'
+import { createButton, createHomeButtonImage } from './HomeScene/buttons'
+import { applySmoothDisplay, smoothText } from '../utils/ui/display-quality'
 import { createVillage, setupVillageScroll } from './HomeScene/village'
 import { getTownArea, townAreas, townArrivalX, type TownAreaId, type TownMapDestination, type VillageStop, type TownExit } from './HomeScene/townAreas'
 import { createTownMap, preloadTownMap } from './HomeScene/townMap'
@@ -60,8 +59,6 @@ export class HomeScene extends Phaser.Scene {
       loadCharacterAnimation(this, 'home-player-' + action, homeAnimationData[action])
     })
 
-    // ボタン画像
-    this.load.image('button1', btn1Img)
   }
 
   create(): void {
@@ -69,6 +66,12 @@ export class HomeScene extends Phaser.Scene {
      * 処理内容 : 入力を有効にし、町の現在エリアと位置の保存先を取得する
      * ================================== */
     this.input.enabled = true
+    // 画像のドット用フィルターは保ち、縮小表示される文字を読みやすくする。
+    applySmoothDisplay(this, [])
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this)
+    })
     this.navigate = createSceneFade(this)
     showDebugSceneName(this);
 
@@ -212,12 +215,13 @@ export class HomeScene extends Phaser.Scene {
       const startFlipX = player.flipX
       const finish = (): void => {
         player.setPosition(startX, startY).setFlipX(startFlipX)
-        player.play('home-player-idle')
+        playPlayerMovement(player, 'home-player-', 'idle')
         isActing = false
         resetIdleTime()
       }
       if (action.kind === 'move') {
-        player.setFlipX(false).play('home-player-run')
+        player.setFlipX(false)
+        playPlayerMovement(player, 'home-player-', 'run')
         this.tweens.add({
           targets: player, x: startX + 120, duration: 900, ease: 'Linear', yoyo: true,
           onYoyo: () => player.setFlipX(true), onComplete: finish
@@ -357,11 +361,12 @@ export class HomeScene extends Phaser.Scene {
       }
       travelling = player.x !== oldX || targetX !== null || entering
       if (player.x !== oldX) {
-        player.setFlipX(player.x < oldX).play('home-player-run', true)
+        player.setFlipX(player.x < oldX)
+        if (!entering) playPlayerMovement(player, 'home-player-', 'run')
         this.registry.set(positionKey, player.x / townScaleX)
         resetIdleTime()
       }
-      if (!travelling || entering) player.play('home-player-idle', true)
+      if (!travelling || entering) playPlayerMovement(player, 'home-player-', 'idle')
     }
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 画面外へフォーカスが移ったときに移動を中断する
@@ -371,16 +376,17 @@ export class HomeScene extends Phaser.Scene {
       clearTarget()
       travelling = false
       Object.values(keys ?? {}).forEach(key => key.reset())
-      player.play('home-player-idle', true)
+      playPlayerMovement(player, 'home-player-', 'idle')
     }
     this.input.on('pointerup', groundTap)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 移動更新と入力監視を登録し、終了時に解除する
      * ================================== */
-    const softenRunPose = (): void => {
+    const softenRunPose = (_time: number, delta: number): void => {
       // A slight counter-rotation around the feet softens the running lean.
       const running = player.anims.currentAnim?.key === 'home-player-run'
-      player.setAngle(running ? (player.flipX ? 4 : -4) : 0)
+      const target = running ? (player.flipX ? 4 : -4) : 0
+      player.setAngle(Phaser.Math.Linear(player.angle, target, 1 - Math.exp(-delta / 65)))
     }
     this.events.on(Phaser.Scenes.Events.UPDATE, movePlayer)
     this.events.on(Phaser.Scenes.Events.UPDATE, softenRunPose)
@@ -424,8 +430,10 @@ export class HomeScene extends Phaser.Scene {
     // Edge travel is explicit: reaching an edge reveals a button; it never warps automatically.
     let edgeExit: TownExit | undefined
     const edgePanel = this.add.container(width / 2, 610 * scaleY).setName('town-edge-prompt').setScrollFactor(0).setVisible(false)
-    const edgeButton = this.add.rectangle(0, 0, 350 * scaleX, 72 * scaleY, 0x29251f, .94)
-      .setStrokeStyle(1, 0xbca77c).setInteractive({ useHandCursor: true }).setName('town-edge-travel').setScrollFactor(0)
+    const edgeButton = createHomeButtonImage(this, 0, 0, 350 * scaleX, 72 * scaleY)
+      .setInteractive({ useHandCursor: true }).setName('town-edge-travel').setScrollFactor(0)
+    edgeButton.on('pointerover', () => edgeButton.setTint(0xffe4b5))
+    edgeButton.on('pointerout', () => edgeButton.clearTint())
     const edgeCaption = this.add.text(0, 0, '', { fontFamily: '"Yu Gothic", sans-serif', fontSize: '23px', color: '#fff2d2' }).setOrigin(.5).setScrollFactor(0)
     edgePanel.add([edgeButton, edgeCaption])
     ui.add(edgePanel)
@@ -456,7 +464,11 @@ export class HomeScene extends Phaser.Scene {
       edgePanel.setVisible(visible)
       edgeButton.input!.enabled = visible
       if (visible) {
-        edgeCaption.setText((side === 'left' ? '← ' : '') + edgeExit!.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : '') + '  [E]')
+        const caption = (side === 'left' ? '← ' : '') + edgeExit!.label + (side === 'right' ? ' →' : side === 'branch' ? ' ↑' : '') + '  [E]'
+        if (edgeCaption.text !== caption) {
+          edgeCaption.setText(caption)
+          smoothText(edgeCaption)
+        }
       }
     }
     this.events.on(Phaser.Scenes.Events.UPDATE, updateExit)
@@ -480,7 +492,7 @@ export class HomeScene extends Phaser.Scene {
       isActing = false
       player.setY(568 * scaleY)
       player.anims.timeScale = 1
-      player.play('home-player-idle', true)
+      playPlayerMovement(player, 'home-player-', 'idle')
       Object.values(keys ?? {}).forEach(key => key.reset())
       mapOpen = true
       this.registry.set('home-town-map-open', true)
@@ -520,18 +532,16 @@ export class HomeScene extends Phaser.Scene {
       travelling = false
       padAxis = 0
       Object.values(keys ?? {}).forEach(key => key.reset())
-      player.play('home-player-idle', true)
+      playPlayerMovement(player, 'home-player-', 'idle')
       this.townPad?.setEnabled(!open)
       resetIdleTime()
     })
-    ui.add(createButton(this, 790 * scaleX, 65 * scaleY, 175, '街の手帳', townEvents.openJournal,
-      { key: 'button1', width: 175, height: 64 }))
+    ui.add(createButton(this, 790 * scaleX, 65 * scaleY, 175, '街の手帳', townEvents.openJournal))
     setupVillageScroll(this, player, () => travelling, area.width, () => eventOpen || mapOpen || entering)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 街マップ・設定のボタンを配置し、指定時に街マップを開く
      * ================================== */
-    ui.add(createButton(this, 990 * scaleX, 65 * scaleY, 175, '街マップ', toggleMap,
-      { key: 'button1', width: 175, height: 64 }))
+    ui.add(createButton(this, 990 * scaleX, 65 * scaleY, 175, '街マップ', toggleMap))
     ui.add(createButton(this, 1180 * scaleX, 65 * scaleY, 140, '設定', () => {
       if (eventOpen || mapOpen || entering || this.scene.isActive('SettingsScene')) return
       blur()
@@ -539,12 +549,32 @@ export class HomeScene extends Phaser.Scene {
       this.scene.launch('SettingsScene', { returnScene: 'HomeScene', resumeOnClose: true })
       this.scene.bringToTop('SettingsScene')
       this.scene.pause()
-    }, { key: 'button1', width: 140, height: 64 }))
+    }))
     ui.list.forEach(child => (child as Phaser.GameObjects.Container).setScrollFactor(0))
     if (this.registry.get('home-open-town-map') === true) {
       this.registry.set('home-open-town-map', false)
       toggleMap()
     }
+  }
+
+  // 街マップやNPC名も含め、ホーム内の文字だけを滑らかにする。
+  private refreshTextDisplay(): void {
+    // 画質を切り替えて戻った後も、文字の縮小補間を保つ。
+    const canvas = this.game.canvas
+    if (canvas.style.imageRendering !== 'auto') canvas.style.imageRendering = 'auto'
+    const renderer = this.game.renderer
+    const resolution = Math.max(2, window.devicePixelRatio || 1)
+    const visit = (object: Phaser.GameObjects.GameObject): void => {
+      if (object instanceof Phaser.GameObjects.Text) {
+        const source = object.texture.source[0]
+        const nearest = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer
+          ? source.glTexture && source.glTexture.magFilter !== renderer.gl.LINEAR
+          : source.scaleMode !== Phaser.Textures.FilterMode.LINEAR
+        // setText・setColorで描き直された文字も、描画前にフィルターを戻す。
+        if (object.style.resolution < resolution || nearest) smoothText(object)
+      } else if (object instanceof Phaser.GameObjects.Container) object.list.forEach(visit)
+    }
+    this.children.list.forEach(visit)
   }
 
   // 単発・コンボ共通。回転攻撃だけ上昇→落下→着地を追加する。

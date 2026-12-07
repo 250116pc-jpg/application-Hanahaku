@@ -106,9 +106,18 @@ export function changeCharacterAnimation(
   player: Phaser.GameObjects.Sprite,
   action: 'run' | 'idle' | 'jump' | 'fall' | 'land'
 ): void {
-  const animationKey = `player-${action}`;
-
-  if (player.anims.currentAnim?.key !== animationKey) {
-    player.play(animationKey)
+  if (action === 'idle' || action === 'run') {
+    playPlayerMovement(player, 'player-', action);
+  } else if (player.anims.currentAnim?.key !== `player-${action}`) {
+    player.play(`player-${action}`);
   }
+}
+
+// Both protagonists share the same motion atlas layout and transitions.
+export function playPlayerMovement(
+  player: Phaser.GameObjects.Sprite,
+  prefix: string,
+  action: 'run' | 'idle'
+): void {
+  player.play(prefix + action, true);
 }
