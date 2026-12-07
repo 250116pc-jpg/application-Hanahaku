@@ -112,3 +112,15 @@ function loadPlaySlot(PDO $pdo,int $userId,stdClass $data,stdClass $state,stdCla
     $insert=$pdo->prepare('INSERT INTO player_flowers(user_id,flower_id,level,exp,skill_level,skill_exp,contracted_at) VALUES(?,?,?,?,?,?,?)');
     foreach($snapshot->flowers as $flower)$insert->execute([$userId,$flower->flower_id,$flower->level,$flower->exp,$flower->skill_level,$flower->skill_exp,$flower->contracted_at]);
 }
+
+function playAdventureStarted(stdClass $data,stdClass $state): bool {
+    if(isset($state->startedAt) || ($state->reason??'initial')!=='initial' || !empty((array)($state->slots??[])))return true;
+    foreach(['completed','completedStories','metPeople','heroClearReceipts'] as $key)if(!empty((array)($data->$key??[])))return true;
+    if(($data->battleTutorialCompleted??false) || ($data->heroReplayExperience??0)>0 || count($data->unlockedAreas??[])>1)return true;
+    $town=$data->townProgress??null;
+    if($town && (($town->petals??false)||($town->delivery??false)||($town->restored??false)||($town->delivered??false)))return true;
+    if(($state->snapshot->coin??0)>0 || count($state->snapshot->flowers??[])>1)return true;
+    foreach((array)json_decode($state->snapshot->items??'{}') as $quantity)if((int)$quantity>0)return true;
+    foreach($state->snapshot->flowers??[] as $flower)if(($flower->level??1)>1 || ($flower->skill_level??1)>1 || (int)($flower->exp??0)>0)return true;
+    return false;
+}

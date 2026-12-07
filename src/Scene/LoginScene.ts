@@ -76,8 +76,10 @@ export class LoginScene extends Phaser.Scene {
     const submitButton = formElement.querySelector<HTMLButtonElement>('button[type="submit"]');
     const { googleButton, googleMessage } = layout;
 
+    let completingLogin=false;
     const finishLogin = (user: AuthenticatedUser): void => {
-      if (!message || !submitButton) return;
+      if (!message || !submitButton || completingLogin) return;
+      completingLogin=true;
       saveCurrentUser(user);
       this.setMessage(message, `${user.name}さん、ようこそ！`, false, true);
       submitButton.disabled = true;
@@ -85,7 +87,7 @@ export class LoginScene extends Phaser.Scene {
       this.time.delayedCall(700, () => {
 
         openStartupRecords(this,user.id,()=>navigate('HomeScene'),()=>{
-          submitButton.disabled=false;submitButton.textContent='ログイン';
+          completingLogin=false;submitButton.disabled=false;submitButton.textContent='ログイン';
           this.setMessage(message,'記録の読み込みを取り消しました。',false);
         });
       });

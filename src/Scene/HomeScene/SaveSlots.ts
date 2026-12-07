@@ -3,8 +3,8 @@ import { requestPhpJson } from '../../auth/PhpApi'
 import { currentFormationForSave, currentPlayAccount } from '../../auth/PlaySession'
 import './save-slots.css'
 type Slot = { id:number; savedAt:string|null; revision:string|null; coin:number|null; userName?:string|null }
-type Result = { ok:true; slots:Slot[] }
-export function openSaveSlots(scene:Phaser.Scene, accountId:number, beforeWrite:()=>Promise<void>, onLoad:()=>Promise<void>, onClose:()=>void, options:{loadOnly?:boolean; continueLatest?:boolean; onContinue?:()=>void}={}):void {
+type Result = { ok:true; slots:Slot[]; firstAdventure?:boolean }
+export function openSaveSlots(scene:Phaser.Scene, accountId:number, beforeWrite:()=>Promise<void>, onLoad:()=>Promise<void>, onClose:()=>void, options:{loadOnly?:boolean; continueLatest?:boolean; onContinue?:()=>void; autoStartFirst?:boolean}={}):void {
   const dialog=document.createElement('dialog');dialog.className='save-slots';dialog.setAttribute('aria-label','冒険の記録')
   dialog.innerHTML='<section><header><h2>冒険の記録</h2><button class="slots-close" type="button">戻る</button></header><nav><button data-mode="save" type="button">セーブ</button><button data-mode="load" type="button">ロード</button></nav><p class="slots-guide"></p><div class="slots-list"></div><div class="slots-confirm" hidden></div><p class="slots-message" role="status"></p></section>'
   const list=dialog.querySelector<HTMLElement>('.slots-list')!,confirm=dialog.querySelector<HTMLElement>('.slots-confirm')!,message=dialog.querySelector<HTMLElement>('.slots-message')!,guide=dialog.querySelector<HTMLElement>('.slots-guide')!
@@ -64,8 +64,33 @@ export function openSaveSlots(scene:Phaser.Scene, accountId:number, beforeWrite:
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(busy)return;if(!confirm.hidden)confirm.hidden=true;else close()})
   for(const event of ['pointerdown','pointerup','click','keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation())
   scene.scale.on('resize',position);window.addEventListener('resize',position);scene.events.once('shutdown',shutdown)
-  if(options.continueLatest){const latest=button('最新の記録で始める',()=>{options.onContinue?.();close()});latest.className='slots-continue';dialog.querySelector('header')!.after(latest)}
-  document.body.append(dialog);position();dialog.showModal()
-  const loadList=async()=>{busy=true;render();message.textContent='記録を確認しています…';try{slots=(await api({action:'list'})).slots;message.textContent=''}catch(e){message.textContent=errorText(e);const retry=button('もう一度確認',()=>void loadList());list.replaceChildren(retry)}finally{busy=false;if(slots.length)render();else dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false)}}
+  const continueAdventure=async()=>{
+    if(busy||closed)return
+    busy=true;render();message.textContent='冒険の準備をしています…'
+    try { await api({action:'start'});if(!closed){busy=false;options.onContinue?.();close()} }
+    catch(error){message.textContent=errorText(error)}
+    finally{busy=false;if(!closed)render()}
+  }
+  if(options.continueLatest){const latest=button('最新の記録で始める',()=>void continueAdventure());latest.className='slots-continue';dialog.querySelector('header')!.after(latest)}
+  document.body.append(dialog);position();if(!options.autoStartFirst)dialog.showModal()
+  const loadList=async()=>{
+    busy=true;render();message.textContent='記録を確認しています…'
+    try {
+      const result=await api({action:'list'});if(closed)return
+      slots=result.slots;message.textContent=''
+      if(options.autoStartFirst && result.firstAdventure===true){
+        await api({action:'start'});if(closed)return
+        busy=false;options.onContinue?.();close();return
+      }
+      if(!dialog.open)dialog.showModal()
+    }catch(e){
+      if(closed)return
+      if(!dialog.open)dialog.showModal()
+      message.textContent=errorText(e);const retry=button('もう一度確認',()=>void loadList());list.replaceChildren(retry)
+    }finally{
+      busy=false
+      if(!closed){if(slots.length)render();else dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false)}
+    }
+  }
   void loadList()
 }

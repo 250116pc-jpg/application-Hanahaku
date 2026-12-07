@@ -14,3 +14,5 @@
 
 .save-slots { scrollbar-width:none; }
 .save-slots::-webkit-scrollbar { display:none; }
+
+.save-slots .slots-list[hidden] { display:none; }

@@ -20,5 +20,5 @@ export function openStartupRecords(scene:Phaser.Scene,accountId:number,enter:()=
     if(getProgressSyncStatus().pending)throw new Error('未同期の記録があります。接続を確認してください。')
   },async()=>{await prepareLoadedRecord(accountId);begin()},()=>{
     if(!entering && scene.scene.isActive()){scene.input.enabled=true;cancel()}
-  },{loadOnly:true,continueLatest:true,onContinue:begin})
+  },{loadOnly:true,continueLatest:true,onContinue:begin,autoStartFirst:true})
 }

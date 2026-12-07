@@ -110,6 +110,18 @@ try {
     expect($bcall(['action'=>'load','slot'=>1,'revision'=>$bRevision])[0]===200,'second account can load its own record');
     expect(gameApi('stage/save-slots.php')[0]===200 && state()['coin']===$secondCoin,'loading second account does not invalidate or modify first account');
 
+
+    $cEmail='new-adventure-'.bin2hex(random_bytes(8)).'@example.invalid';$cPassword=bin2hex(random_bytes(12));
+    $reg=api('register.php',['name'=>'First adventure','email'=>$cEmail,'password'=>$cPassword]);expect($reg[0]===201,'new adventure account registered');$cid=$reg[1]['id'];$ids[]=$cid;
+    $ct=cookie(api('login.php',['email'=>$cEmail,'password'=>$cPassword]));$cp=bin2hex(random_bytes(16));
+    expect(api('stage/play-session.php',['expectedAccountId'=>$cid,'playSessionId'=>$cp],$ct)[0]===200,'new account creates an initial auto save');
+    $cbody=['expectedAccountId'=>$cid,'playSessionId'=>$cp];
+    $cr=api('stage/save-slots.php',$cbody,$ct);expect($cr[1]['firstAdventure']===true && $cr[1]['slots'][0]['savedAt']!==null,'first adventure prompt keeps the initial auto save');
+    $cr=api('stage/save-slots.php',$cbody+['action'=>'start'],$ct);expect($cr[0]===200 && $cr[1]['firstAdventure']===false,'begin action marks only this account started');
+    expect(api('stage/save-slots.php',$cbody+['action'=>'start'],$ct)[0]===200,'retrying begin is idempotent');
+    $cp=bin2hex(random_bytes(16));api('stage/play-session.php',['expectedAccountId'=>$cid,'playSessionId'=>$cp],$ct);
+    $cr=api('stage/save-slots.php',['expectedAccountId'=>$cid,'playSessionId'=>$cp],$ct);expect($cr[1]['firstAdventure']===false && $cr[1]['slots'][0]['coin']===0,'started flag survives new session without modifying inventory');
+    expect(gameApi('stage/save-slots.php')[1]['firstAdventure']===false,'existing account with progress still shows record selection');
 }finally{
     $hasAudit=$pdo->query("SHOW TABLES LIKE 'admin_audit_log'")->fetchColumn()!==false;
     foreach($ids as $id){if($hasAudit)$pdo->prepare('DELETE FROM admin_audit_log WHERE target_user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM player_skill_states WHERE user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM player_flowers WHERE user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM auth_sessions WHERE user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM users WHERE id=?')->execute([$id]);}
