@@ -34,7 +34,7 @@ import playerGuardHitSe from '../assets/audio/player-guard-hit.ogg'
  * 処理内容 : 音声共通を定義する
  * ================================== */
 const seAssets = import.meta.glob('../assets/audio/se-lab/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
-export type UiSe = 'confirm' | 'select' | 'cancel' | 'open' | 'purchase' | 'error' | 'recover' | 'confirm-wood'
+export type UiSe = 'confirm' | 'select' | 'cancel' | 'open' | 'purchase' | 'error' | 'recover' | 'confirm-wood' | 'save-success' | 'load-complete'
 // Use ?se-confirm=wood to compare the wooden confirmation sound.
 const lastUiSound = new WeakMap<Phaser.Game, number>()
 /* === [ 担当 : 250056 斎藤永聖 ] ===
