@@ -1,3 +1,4 @@
+import bedImage from '../assets/stage/town/atelier-bed.png'
 import { townSceneryAssets } from './HomeScene/townScenery'
 import { getCachedStageProgress, heroLevel, loadStageProgress, STAGE_PROGRESSION } from './stage/StageProgress'
 import { createTownAtmosphere, createTownDestinationMarker } from './HomeScene/townAtmosphere'
@@ -51,6 +52,7 @@ export class HomeScene extends Phaser.Scene {
   preload(): void {
     preloadTownMap(this)
     preloadTownEvents(this)
+    this.load.image('town-bed', bedImage)
     Object.entries(townSceneryAssets).forEach(([id, url]) => this.load.image('town-scenery-' + id, url))
 
     // ホーム専用データに登録された画像を読み込む（共通の戦闘データは変更しない）。
@@ -286,7 +288,7 @@ export class HomeScene extends Phaser.Scene {
     const { status, openDoor } = createVillage(this, area, (stop: VillageStop) => {
       if (eventOpen || mapOpen || entering || isActing) return
       moveTo(stop.door * townScaleX, stop)
-    })
+    }, () => player.x)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 方向キー・地面タッチによる自由移動を受け付ける
      * ================================== */
@@ -335,8 +337,10 @@ export class HomeScene extends Phaser.Scene {
         if (Math.abs(targetX - player.x) < .01) {
           const arrived = destination
           clearTarget()
-          if (arrived?.label === 'クエスト掲示板') {
-            townEvents.openJournal()
+          if (arrived?.action === 'save') {
+            townEvents.openSavePoint()
+          } else if (arrived?.label === 'クエスト掲示板') {
+            townEvents.openBoard()
           } else if (arrived?.notice) {
             status.setText(arrived.notice)
           } else if (arrived) {

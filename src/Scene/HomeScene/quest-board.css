@@ -1,0 +1,67 @@
+.town-quest-board { position:fixed; inset:auto; margin:0; padding:clamp(10px,2vw,26px); box-sizing:border-box; max-width:none; max-height:none; border:0; color:#e6dcc5; background:#10130fc9; font-family:"Yu Mincho","Meiryo",serif; overflow:hidden; }
+.town-quest-board::backdrop { background:transparent; }
+.town-quest-board > header { width:min(1100px,100%); margin:0 auto 12px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.town-quest-board h2 { font-size:clamp(20px,3vw,28px); letter-spacing:.12em; margin:0; }
+.town-quest-board button { font:inherit; cursor:pointer; touch-action:manipulation; }
+.town-quest-board button:focus-visible { outline:2px dashed #d5c8aa; outline-offset:4px; }
+.quest-board-close { min-height:44px; padding:8px 20px; color:#e6dcc5; background:#34382d; border:1px solid #8c846e; }
+.quest-board-wood { box-sizing:border-box; width:min(1100px,100%); height:calc(100% - 60px); margin:auto; padding:clamp(20px,3vw,36px); border:10px solid #513727; outline:2px solid #2d2119; box-shadow:inset 3px 3px #302219,inset -3px -3px #604734,0 5px #17130e; background-color:#483426; background-image:repeating-linear-gradient(90deg,transparent 0 7px,#a5865d09 8px 9px,transparent 10px 31px,#1a120b22 32px 34px,transparent 35px 63px),repeating-linear-gradient(90deg,#0000 0 116px,#21180f 117px 120px,#74543b40 121px 123px,#0000 124px 240px); overflow:auto; scrollbar-color:#827052 #33271d; }
+.quest-board-notices { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,190px)); justify-content:center; align-items:start; gap:32px 38px; padding:12px 8px 28px; }
+.quest-board-note { --paper-turn:-1deg; position:relative; display:flex; flex-direction:column; align-items:center; gap:7px; box-sizing:border-box; width:100%; padding:0 2px 8px; border:0; color:#514737; background:none; text-align:center; }
+.quest-paper { position:relative; display:flex; flex-direction:column; justify-content:center; gap:12px; box-sizing:border-box; padding:35px 12% 30px; width:90%; min-height:210px; background:var(--quest-paper) center/100% 100% no-repeat; image-rendering:pixelated; transform:rotate(var(--paper-turn)); transition:transform .12s; }
+.quest-paper::before { content:""; position:absolute; top:7%; left:49%; width:5px; height:5px; background:#6c6659; box-shadow:1px 1px #383127,-1px -1px #a4987d; }
+.quest-board-note:nth-child(3n+2) { --paper-turn:1.5deg; padding-top:18px; }
+.quest-board-note:nth-child(3n+2) .quest-paper { min-height:240px; width:97%; }
+.quest-board-note:nth-child(3n) { --paper-turn:-1.7deg; padding-top:9px; }
+.quest-board-note:nth-child(3n) .quest-paper { min-height:198px; width:80%; }
+.quest-board-note:hover .quest-paper,.quest-board-note:focus-visible .quest-paper { transform:translateY(-3px) rotate(var(--paper-turn)); }
+.quest-board-note:active .quest-paper { transform:translateY(1px) rotate(var(--paper-turn)); }
+.quest-board-note strong { font-weight:normal; font-size:15px; line-height:1.6; overflow-wrap:anywhere; }
+.quest-note-giver { font-size:14px; line-height:1.6; color:#75644e; }
+.quest-note-status { align-self:flex-end; margin-top:auto; color:#786d5b; font-family:"Meiryo",sans-serif; font-size:12px; line-height:1.5; padding:1px 4px; border-bottom:1px solid #9a8b70; }
+.quest-board-note.is-done .quest-note-status { color:#526347; border:1px solid #79876d; transform:rotate(-8deg); }
+.quest-board-empty { grid-column:1/-1; text-align:center; margin:60px 0; color:#c5b99c; }
+.has-selection .quest-board-notices { display:none; }
+.quest-board-detail { box-sizing:border-box; width:min(690px,100%); height:100%; min-height:240px; margin:auto; padding:6% 12% 7%; color:#4e4739; background:var(--quest-paper) center/100% 100% no-repeat; image-rendering:pixelated; border:0; }
+.quest-detail-content { height:100%; overflow:auto; padding:0 10px 0 2px; scrollbar-color:#9b9079 transparent; }
+.quest-board-detail[hidden] { display:none; }
+.quest-detail-back { border:0; background:transparent; color:#6f6655; min-height:40px; padding:0 8px 0 0; }
+.quest-detail-status { float:right; border-bottom:1px solid #a19479; padding:8px 2px 3px; font-size:13px; }
+.quest-board-detail h3 { margin:18px 0 8px; font-size:clamp(22px,3vw,28px); line-height:1.5; font-weight:normal; }
+.quest-board-detail h3:focus { outline:none; }
+.quest-detail-giver { margin:0 0 20px; color:#756a58; font-size:14px; }
+.quest-board-detail p { line-height:1.85; white-space:pre-wrap; overflow-wrap:anywhere; }
+.quest-board-detail h4 { margin:20px 0 5px; padding-top:14px; border-top:1px solid #b6aa90; font-size:15px; font-weight:normal; color:#77644b; }
+.quest-detail-progress,.quest-detail-reward { margin:0; }
+@media(max-height:550px) { .town-quest-board { padding:8px 16px; } .town-quest-board > header { margin-bottom:6px; } .quest-board-wood { height:calc(100% - 50px); padding:16px 22px; border-width:8px; } .quest-board-notices { gap:24px 26px; padding:5px 3px 20px; grid-template-columns:repeat(auto-fit,minmax(130px,160px)); } .quest-paper { min-height:180px; padding-top:28px; padding-bottom:25px; gap:8px; } .quest-board-note:nth-child(3n+2) .quest-paper { min-height:200px; } .quest-board-note:nth-child(3n) .quest-paper { min-height:180px; } .quest-board-note strong { font-size:15px; } .quest-board-detail { padding:30px 13% 40px; } }
+@media(max-width:600px) { .quest-board-wood { padding:16px 10px; } .quest-board-notices { grid-template-columns:repeat(2,minmax(0,1fr)); gap:25px 16px; } .quest-board-note strong { font-size:15px; } .quest-note-giver { font-size:13px; } .quest-board-detail { padding-inline:13%; } }
+@media(prefers-reduced-motion:reduce) { .quest-paper { transition:none; } }
+
+/* 一覧の紙をそのまま手に取って読む。画面の高さに合わせ、横に引き延ばさない。 */
+.town-quest-board { font-family:'UD Digi Kyokasho NP-R','Klee','Hiragino Mincho ProN','Yu Mincho',serif; }
+.town-quest-board.is-reading > header { display:none; }
+.quest-board-wood.has-selection { position:absolute; inset:0; width:100%; height:100%; padding:4px; border:0; outline:0; box-shadow:none; background:none; overflow:hidden; }
+.has-selection .quest-board-detail { position:relative; width:min(100%,calc((var(--quest-view-height) - 8px) * .78)); max-width:none; height:100%; min-height:0; padding:0; }
+.has-selection .quest-detail-content { position:absolute; inset:9% 14% 10%; height:auto; padding:0 2px; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; font-size:17px; line-height:1.85; }
+.quest-detail-content::-webkit-scrollbar,.quest-board-wood::-webkit-scrollbar { display:none; }
+.quest-board-wood { scrollbar-width:none; }
+.quest-board-detail::before { content:""; position:absolute; top:6.6%; left:49%; width:5px; height:5px; background:#6c6659; box-shadow:1px 1px #383127,-1px -1px #a4987d; }
+.quest-board-detail h3 { font-family:inherit; text-align:center; font-size:clamp(19px,2.3vw,26px); letter-spacing:.045em; line-height:1.65; margin:15px 0 12px; }
+.quest-detail-giver { text-align:right; font-size:16px; margin-bottom:26px; }
+.quest-detail-status { font-family:inherit; color:#647152; border:1px solid #899076; padding:1px 5px; margin-top:9px; transform:rotate(-6deg); }
+.quest-board-detail h4 { border-top:0; padding-top:6px; font-size:16px; }
+.quest-detail-back { font-family:inherit; font-size:15px; }
+.quest-note-status { font-family:inherit; }
+@media(max-height:550px) {
+  .has-selection .quest-detail-content { font-size:15px; inset:9% 13% 10%; }
+  .quest-board-detail h3 { font-size:19px; margin:10px 0; }
+  .quest-detail-giver { font-size:14px; margin-bottom:18px; }
+  .quest-board-detail p { line-height:1.8; }
+  .quest-board-detail h4 { margin-top:16px; }
+}
+
+/* 完了した依頼には、紙へ押した朱色の印を載せる。 */
+.quest-completed-stamp { display:block; object-fit:contain; image-rendering:pixelated; pointer-events:none; user-select:none; }
+.quest-board-note.is-done .quest-note-status.quest-completed-stamp { width:43px; height:53px; padding:0; border:0; transform:rotate(-9deg); opacity:.83; }
+.quest-detail-stamp { width:96px; height:116px; margin:24px 8px 8px auto; transform:rotate(-8deg); opacity:.84; }
+@media(max-height:550px) { .quest-detail-stamp { width:72px; height:87px; margin-top:20px; } }

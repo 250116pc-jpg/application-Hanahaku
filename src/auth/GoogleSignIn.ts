@@ -1,3 +1,4 @@
+import { resetPlaySession } from './PlaySession';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250056
@@ -127,6 +128,7 @@ async function authenticateWithGoogle(credential: string, remember: boolean): Pr
  * 処理内容 : ログイン中のユーザー情報をブラウザに保存する
  * ================================== */
 export function saveCurrentUser(user: AuthenticatedUser): void {
+  resetPlaySession();
   try {
     localStorage.setItem('hanahakuCurrentUser', JSON.stringify(user));
   } catch {

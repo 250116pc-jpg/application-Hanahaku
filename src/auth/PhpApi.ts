@@ -1,3 +1,4 @@
+import { currentPlayAccount, currentFormationForSave, ensurePlaySession } from './PlaySession';
 import { getPhpBaseUrl } from './PhpBaseUrl';
 
 export type PhpApiOptions = {
@@ -17,6 +18,16 @@ export async function requestPhpJson<T extends PhpApiEnvelope>(
   endpoint: string,
   options: PhpApiOptions = {}
 ): Promise<T> {
+  const protectedRequest = /^(stage|shop|flower|skill|town)\//.test(endpoint.replace(/^\/+/, ''));
+  const account = currentPlayAccount();
+  const playSessionId = protectedRequest ? await ensurePlaySession() : '';
+  if (protectedRequest && currentPlayAccount() !== account) throw new Error('アカウントが切り替わりました。');
+  const body: Record<string, unknown> = { ...options.body };
+  if (playSessionId) {
+    body.playSessionId = playSessionId;
+    body.expectedAccountId ??= account;
+    if (endpoint.replace(/^\/+/, '') === 'stage/savepoint.php') body.formation ??= currentFormationForSave();
+  }
   const controller = new AbortController();
   const abortFromParent = (): void => controller.abort();
   if (options.signal) {
@@ -30,7 +41,7 @@ export async function requestPhpJson<T extends PhpApiEnvelope>(
       credentials: 'include',
       cache: options.cache ?? 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(options.body ?? {}),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
     const result = await response.json();

@@ -85,6 +85,7 @@ try {
         $update = $pdo->prepare('UPDATE users SET coin = ?, stage_data = ? WHERE id = ?');
         $update->execute([$coins, json_encode($stageData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $userId]);
     }
+    if ($receipt === null) writePlayCheckpoint($pdo,$userId,'clear');
     $pdo->commit();
     respond(['ok' => true, 'accountId' => $userId, 'reward' => $reward, 'experienceAward' => $experienceAward, 'progress' => [
         'completedStageIds' => $completed,

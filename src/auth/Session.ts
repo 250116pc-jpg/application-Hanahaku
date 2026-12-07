@@ -1,3 +1,4 @@
+import { resetPlaySession } from './PlaySession';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250056
@@ -44,5 +45,6 @@ export async function restoreSession(): Promise<boolean> {
  * ================================== */
 export async function logout(): Promise<void> {
   await request('logout');
+  resetPlaySession();
   clearUser();
 }

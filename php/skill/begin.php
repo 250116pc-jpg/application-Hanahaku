@@ -72,6 +72,7 @@ try {
         $states[] = ['flowerId' => $flower['flowerId'], 'mp' => $maximumMp, 'maxMp' => $maximumMp,
             'cooldownUntil' => 0, 'skill' => buildFlowerSkill($skillId, $flower['skillLevel'], (int)round($flower['stats']['atk']))];
     }
+    writePlayCheckpoint($pdo,$userId,'departure',$formation);
     $pdo->commit();
 
     respond(['ok' => true, 'flowers' => $states, 'ownedFlowers' => $battleFlowers, 'formation' => $formation]);

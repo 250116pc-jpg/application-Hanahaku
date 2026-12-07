@@ -316,6 +316,7 @@ if ($action === 'saveChanges') {
 }
 
 try {
+    playLock($pdo, $userId);
     $pdo->beginTransaction();
     $added = true;
     $reset = false;
@@ -497,6 +498,7 @@ try {
     if ($shouldAudit && ($action !== 'addFlower' || $added)) {
         recordAdminAction($pdo, $adminId, $userId, $action, $auditDetails);
     }
+    writePlayCheckpoint($pdo, $userId, 'admin');
     $state = adminUserState($pdo, $userId);
     $pdo->commit();
     respond([

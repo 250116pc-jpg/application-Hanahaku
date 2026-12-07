@@ -35,6 +35,7 @@ function requireSkillUserId(PDO $pdo): int
         respond(['ok' => false, 'error' => 'ログインの有効期限が切れました。ログインし直してください。'], 401);
     }
 
+    guardPlaySession($pdo,(int)$userId);
     return (int)$userId;
 }
 
