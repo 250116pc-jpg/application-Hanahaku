@@ -4,7 +4,7 @@ import { getCachedStageProgress, heroLevel } from './StageProgress';
  * 学籍番号：250116
  * 氏名：中村伊安
  * ================================== */
-import { getPlayerAttackTiming, getSelectedPlayerCharacter } from '../../animation/playerCharacter';
+import { getPlayerAttackTiming } from '../../animation/playerCharacter';
 import { showBattleNumber } from './BattleFeedback';
 import { PLAYER_RUN_STEP_KEYS, playSe } from '../../audio/BgmManager';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -109,7 +109,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private queuedBasicAttack: readonly CombatTarget[] | null = null;
   private basicAttackDirection = 1;
   private airAttackTargets: readonly CombatTarget[] | null = null;
-  private airAttackPreviousY = 0;
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 最大HPの取得
    * ================================== */
@@ -290,7 +289,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         return;
       }
       // 空中でも振り下ろしに合わせて前方へ一度だけ判定する。
-      if (animation.key === 'player-airAttack' && getSelectedPlayerCharacter() === 'male' &&
+      if (animation.key === 'player-airAttack' &&
           frame.index >= getPlayerAttackTiming().impactFrame && this.airAttackTargets) {
         const targets = this.airAttackTargets;
         this.airAttackTargets = null;
@@ -325,7 +324,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (animation.key === 'player-land') {
         this.landingAnimationPlaying = false;
       }
-      if (animation.key === 'player-airAttack' && getSelectedPlayerCharacter() === 'male') {
+      if (animation.key === 'player-airAttack') {
         this.airAttackTargets = null;
         if (this.action === 'airAttack') this.action = null;
       }
@@ -424,7 +423,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   public update(): void {
-    if (this.action === 'airAttack') this.updateAirAttack();
     // 攻撃よりジャンプを優先
     if (this.cursors?.up?.isDown && (this.action === 'attack' || this.queuedBasicAttack)) this.jump();
     // 予約した攻撃を実行
@@ -457,7 +455,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // 行動中は移動を制限
     if (this.action === 'attack') {
       // 踏み込みは上で処理済み
-    } else if ((this.action !== null && !(this.action === 'airAttack' && getSelectedPlayerCharacter() === 'male')) || this.isGuarding() || battleNow(this.scene) < Math.max(this.chargeUntil, this.comboUntil)) {
+    } else if ((this.action !== null && this.action !== 'airAttack') || this.isGuarding() || battleNow(this.scene) < Math.max(this.chargeUntil, this.comboUntil)) {
       this.setVelocityX(0);
     } else if (this.cursors.left?.isDown || this.touchDirection < 0) {
       this.setVelocityX(-this.PLAYER_SPEED * this.stats.agility / 100 * (this.cursors.left?.isDown ? 1 : Math.abs(this.touchDirection)));
@@ -596,47 +594,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.basicComboStep = -1;
     this.airAttackTargets = targets;
     this.emit('battle-swing');
-    this.airAttackPreviousY = this.y;
     this.nextBasicAttackAt = now + this.stats.attackIntervalMs / (1 + (now < this.continuousUntil ? this.attackSpeedBonusPercent : 0) / 100);
     playSe(this.scene, 'player-sword-swing');
   }
 
-  private updateAirAttack(): void {
-    // 男主人公は急降下せず、着地しても振り下ろしを最後まで再生する。
-    if (getSelectedPlayerCharacter() === 'male') return;
-    const body = this.body as Phaser.Physics.Arcade.Body;
-    const ready = (this.anims.currentFrame?.index ?? 0) >= 3;
-    const swordX = this.x;
-    if (ready && !(body.blocked.down || body.touching.down)) this.setVelocityY(Math.max(body.velocity.y, 420));
-    // 落下攻撃のすり抜け防止
-    if (ready && body.velocity.y >= 0 && this.airAttackTargets) {
-      const top = Math.min(this.airAttackPreviousY, this.y) - 24;
-      const bottom = Math.max(this.airAttackPreviousY, this.y) + 40;
-      const target = this.airAttackTargets.find(enemy => !enemy.isDefeated &&
-        Math.abs(enemy.x - swordX) <= 44 && enemy.y - 40 >= top && enemy.y - 40 <= bottom);
-      if (target) {
-        this.airAttackTargets = null;
-        target.receiveDamage(this.applyPlayerCritical(this.applyAttackBonus(this.stats.physicalAttack)));
-        this.emit('battle-hit');
-        this.tryBasicPoison(target);
-        playSe(this.scene, 'player-sword-hit', 0.65);
-        this.showHit(target.x, target.y - 40);
-      }
-    }
-    this.airAttackPreviousY = this.y;
-    if ((body.blocked.down || body.touching.down) && body.velocity.y >= 0) {
-      this.airAttackTargets = null;
-      this.action = null;
-      this.setVelocityX(0);
-      this.landingAnimationPlaying = true;
-      this.wasGrounded = true;
-      this.showHit(swordX, this.y - 4);
-      this.play('player-land');
-    }
-  }
-  /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
-   * 処理内容 : 通常攻撃の当たり判定
-   * ================================== */
   private landBasicAttack(targets: readonly CombatTarget[]): void {
     this.showSlash();
     const hits = this.getTargetsInRange(targets, getPlayerAttackTiming().range, false);
@@ -670,8 +631,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       [new Phaser.Math.Vector2(24, -96), new Phaser.Math.Vector2(range * 1.75, -72), new Phaser.Math.Vector2(36, -38)],
       [new Phaser.Math.Vector2(24, -65), new Phaser.Math.Vector2(range * 0.6, -65), new Phaser.Math.Vector2(range, -65)],
     ];
-    const [start, control, end] = paths[Math.max(0, this.basicComboStep)];
+    const step = Math.max(0, this.basicComboStep);
+    const [start, control, end] = paths[step];
     const curve = new Phaser.Curves.QuadraticBezier(start, control, end);
+    const trailWidth = step === 2 ? 0.45 : 1;
     // 斬撃の残光
     for (const [width, color, alpha] of [[22, 0xff982b, 0.22], [11, 0xffca5c, 0.8], [3.5, 0xfff9df, 1]]) {
       const outside: Phaser.Math.Vector2[] = [];
@@ -680,7 +643,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         const t = i / 24;
         const point = curve.getPoint(t);
         const tangent = curve.getTangent(t);
-        const thickness = Math.sin(Math.PI * t) * width * (this.basicComboStep === 2 ? 0.45 : 1);
+        const thickness = Math.sin(Math.PI * t) * width * trailWidth;
         outside.push(new Phaser.Math.Vector2(point.x - tangent.y * thickness, point.y + tangent.x * thickness));
         inside.push(new Phaser.Math.Vector2(point.x + tangent.y * thickness, point.y - tangent.x * thickness));
       }

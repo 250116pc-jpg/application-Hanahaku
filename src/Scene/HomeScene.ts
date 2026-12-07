@@ -14,6 +14,8 @@ import { TOWN_ZOOM } from './HomeScene/townScale'
 import { createSceneFade } from '../utils/ui/scene-fade'
 import Phaser from 'phaser'
 
+// アセットのインポート（実際のファイルパスに合わせて調整してください）
+import btn1Img from '../assets/ui/button1.png'
 import { loadCharacterAnimation, createCharacterSprite } from '../animation/animation'
 import { homeAnimationData, homeAttackCombos, homeAnimationNames, homeClickActions, type HomeAttackName } from '../animation/homeAnimationData'
 
@@ -213,12 +215,13 @@ export class HomeScene extends Phaser.Scene {
       const startFlipX = player.flipX
       const finish = (): void => {
         player.setPosition(startX, startY).setFlipX(startFlipX)
-        player.play('home-player-idle')
+        playPlayerMovement(player, 'home-player-', 'idle')
         isActing = false
         resetIdleTime()
       }
       if (action.kind === 'move') {
-        player.setFlipX(false).play('home-player-run')
+        player.setFlipX(false)
+        playPlayerMovement(player, 'home-player-', 'run')
         this.tweens.add({
           targets: player, x: startX + 120, duration: 900, ease: 'Linear', yoyo: true,
           onYoyo: () => player.setFlipX(true), onComplete: finish
@@ -356,11 +359,12 @@ export class HomeScene extends Phaser.Scene {
       }
       travelling = player.x !== oldX || targetX !== null || entering
       if (player.x !== oldX) {
-        player.setFlipX(player.x < oldX).play('home-player-run', true)
+        player.setFlipX(player.x < oldX)
+        if (!entering) playPlayerMovement(player, 'home-player-', 'run')
         this.registry.set(positionKey, player.x / townScaleX)
         resetIdleTime()
       }
-      if (!travelling || entering) player.play('home-player-idle', true)
+      if (!travelling || entering) playPlayerMovement(player, 'home-player-', 'idle')
     }
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 画面外へフォーカスが移ったときに移動を中断する
@@ -370,16 +374,17 @@ export class HomeScene extends Phaser.Scene {
       clearTarget()
       travelling = false
       Object.values(keys ?? {}).forEach(key => key.reset())
-      player.play('home-player-idle', true)
+      playPlayerMovement(player, 'home-player-', 'idle')
     }
     this.input.on('pointerup', groundTap)
     /* === [ 担当 : 250116 中村伊安 ] ===
      * 処理内容 : 移動更新と入力監視を登録し、終了時に解除する
      * ================================== */
-    const softenRunPose = (): void => {
+    const softenRunPose = (_time: number, delta: number): void => {
       // A slight counter-rotation around the feet softens the running lean.
       const running = player.anims.currentAnim?.key === 'home-player-run'
-      player.setAngle(running ? (player.flipX ? 4 : -4) : 0)
+      const target = running ? (player.flipX ? 4 : -4) : 0
+      player.setAngle(Phaser.Math.Linear(player.angle, target, 1 - Math.exp(-delta / 65)))
     }
     this.events.on(Phaser.Scenes.Events.UPDATE, movePlayer)
     this.events.on(Phaser.Scenes.Events.UPDATE, softenRunPose)
@@ -485,7 +490,7 @@ export class HomeScene extends Phaser.Scene {
       isActing = false
       player.setY(568 * scaleY)
       player.anims.timeScale = 1
-      player.play('home-player-idle', true)
+      playPlayerMovement(player, 'home-player-', 'idle')
       Object.values(keys ?? {}).forEach(key => key.reset())
       mapOpen = true
       this.registry.set('home-town-map-open', true)
@@ -525,7 +530,7 @@ export class HomeScene extends Phaser.Scene {
       travelling = false
       padAxis = 0
       Object.values(keys ?? {}).forEach(key => key.reset())
-      player.play('home-player-idle', true)
+      playPlayerMovement(player, 'home-player-', 'idle')
       this.townPad?.setEnabled(!open)
       resetIdleTime()
     })

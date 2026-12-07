@@ -37,7 +37,8 @@ import confirmCard from '../assets/ui/formation_flower_card.png';
 import {
   loadCharacterAnimation,
   createCharacterAnimation,
-  createCharacterSprite
+  createCharacterSprite,
+  playPlayerMovement
 } from '../animation/animation';
 import { characterAnimations } from '../animation/animationData';
 import { getMenuButtonDimensions } from '../display/MenuButtonLayout';
@@ -941,7 +942,7 @@ export class SelectStageScene extends Phaser.Scene {
     }
     this.isMoving = false;
     this.routeTarget = undefined;
-    this.player.play('select-player-idle');
+    playPlayerMovement(this.player, 'select-player-', 'idle');
     this.openStageInfo(this, this.stages[target]);
   }
 
@@ -954,7 +955,8 @@ export class SelectStageScene extends Phaser.Scene {
     this.isMoving = true;
     this.nextRouteIndex = nextIndex;
     this.routeFromIndex = previousIndex;
-    this.player.setFlipX(position.x < this.player.x).play('select-player-run', true);
+    this.player.setFlipX(position.x < this.player.x);
+    playPlayerMovement(this.player, 'select-player-', 'run');
     this.routeTween = this.tweens.add({
       targets: this.player,
       x: position.x,
