@@ -73,6 +73,43 @@ try {
     $r=gameApi('stage/savepoint.php',['formation'=>[999999,null,null,null]]);expect($r[0]===500,'invalid save formation does not replace checkpoint');startPlay();expect(state()['coin']===7900,'failed save leaves previous confirmed state intact');
     $r=api('admin/manage.php',['action'=>'setCoin','userId'=>$id,'quantity'=>9999],$token);expect($r[0]===200,'admin change updates confirmed save');
     startPlay();expect(state()['coin']===9999,'admin grant survives game reload');
+
+    $r=gameApi('stage/save-slots.php');expect($r[0]===200 && count($r[1]['slots'])===4 && $r[1]['slots'][1]['savedAt']===null,'legacy account gets auto plus three empty slots');
+    expect(gameApi('stage/save-slots.php',['action'=>'load','slot'=>3,'revision'=>null])[0]===422,'empty slot cannot be loaded');
+    expect(gameApi('stage/save-slots.php',['action'=>'save','slot'=>0])[0]===422,'auto slot cannot be manually overwritten');
+    expect(gameApi('stage/save-slots.php',['action'=>'save','slot'=>4])[0]===422,'out of range slot rejected');
+    $baseline=state();$baseProgress=gameApi('stage/progress.php')[1]['progress'];$baseLevel=flowerLevel();$r=gameApi('stage/save-slots.php',['action'=>'save','slot'=>1,'revision'=>null]);expect($r[0]===200,'first manual slot saved');$revision=$r[1]['slots'][1]['revision'];expect($r[1]['slots'][1]['userName']==='Save trial','slot records the server-side user name');
+    $pdo->prepare('UPDATE users SET name=? WHERE id=?')->execute(['Renamed save user',$id]);
+    buy(3,2);gameApi('stage/areas.php',['unlock'=>[5]]);
+    $slotRun=bin2hex(random_bytes(16));$r=gameApi('stage/complete.php',['stageId'=>2,'runId'=>$slotRun]);expect($r[0]===200 && $r[1]['reward']===100,'later timeline grants its clear reward once');
+    $pdo->prepare('UPDATE player_flowers SET level=level+1 WHERE user_id=? AND flower_id=1')->execute([$id]);
+    $r=gameApi('stage/save-slots.php',['action'=>'save','slot'=>2,'revision'=>null]);expect($r[0]===200,'second slot saved independently');expect($r[1]['slots'][1]['userName']==='Save trial' && $r[1]['slots'][2]['userName']==='Renamed save user','slots retain the user name at each save');$autoRevision=$r[1]['slots'][0]['revision'];$secondCoin=state()['coin'];
+    expect(gameApi('stage/save-slots.php',['action'=>'save','slot'=>1,'revision'=>null])[0]===409,'stale overwrite confirmation rejected');
+    $beforeLoad=$activePlay;$r=gameApi('stage/save-slots.php',['action'=>'load','slot'=>1,'revision'=>$revision]);expect($r[0]===200,'first slot loaded');
+    expect(gameApi('shop/state.php')[0]===409,'pre-load play session cannot change loaded data');
+    startPlay();$s=state();expect($s['coin']===$baseline['coin'] && $s['items']===$baseline['items'],'slot restores items and coins to the same moment');
+    $loadedProgress=gameApi('stage/progress.php')[1]['progress'];expect($loadedProgress['heroExperience']===$baseProgress['heroExperience'] && flowerLevel()===$baseLevel,'slot restores EXP and flower growth with inventory');
+    $r=gameApi('stage/areas.php');expect(!in_array(5,$r[1]['unlockedAreas'],true),'explicit slot load also restores its stage progress');
+    $r=gameApi('stage/save-slots.php');expect($r[1]['slots'][1]['savedAt']!==null && $r[1]['slots'][2]['savedAt']!==null,'load retains both manual slots');
+    $r=gameApi('stage/save-slots.php',['action'=>'load','slot'=>0,'revision'=>$autoRevision]);expect($r[0]===200,'separate auto save remains loadable');startPlay();expect(state()['coin']===$secondCoin,'auto save restores the later inventory state');
+    $r=gameApi('stage/complete.php',['stageId'=>2,'runId'=>$slotRun]);expect($r[0]===200 && state()['coin']===$secondCoin,'restored auto save retains receipt ledger against duplicate rewards');
+    expect(api('stage/save-slots.php',['expectedAccountId'=>$id+1,'playSessionId'=>$activePlay],$token)[0]===409,'slot access rejects another account');
+    expect(api('stage/save-slots.php',[])[0]===401,'slot access requires authentication');
+    $bEmail='save-other-'.bin2hex(random_bytes(8)).'@example.invalid';
+    $pdo->prepare("INSERT INTO users(name,email,`{$column}`,coin,items,stage_data) VALUES(?,?,?,321,?,?)")->execute(['Other account',$bEmail,password_hash(bin2hex(random_bytes(12)),PASSWORD_DEFAULT),'{}','{}']);$bid=(int)$pdo->lastInsertId();$ids[]=$bid;
+    $bt=bin2hex(random_bytes(32));$bp=bin2hex(random_bytes(16));
+    $pdo->prepare('INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR))')->execute([hash('sha256',$bt),$bid]);
+    $bcall=static fn(array $body=[])=>api('stage/save-slots.php',$body+['expectedAccountId'=>$bid,'playSessionId'=>$bp],$bt);
+    expect(api('stage/play-session.php',['expectedAccountId'=>$bid,'playSessionId'=>$bp],$bt)[0]===200,'second account starts its own play session');
+    $br=$bcall();expect($br[0]===200 && $br[1]['slots'][0]['coin']===321 && $br[1]['slots'][1]['savedAt']===null,'second account never sees first account slots');
+    $br=$bcall(['action'=>'save','slot'=>1,'revision'=>null]);expect($br[0]===200 && $br[1]['slots'][1]['userName']==='Other account','same slot number saves independently for second account');$bRevision=$br[1]['slots'][1]['revision'];
+    foreach(['list','save','load'] as $action)expect(api('stage/save-slots.php',['action'=>$action,'slot'=>1,'revision'=>$revision,'expectedAccountId'=>$id,'playSessionId'=>$bp],$bt)[0]===409,'second cookie rejects first account '.$action);
+    expect($bcall(['action'=>'load','slot'=>1,'revision'=>$revision])[0]===409,'first account slot token cannot load second account slot');
+    expect(gameApi('stage/save-slots.php',['action'=>'load','slot'=>1,'revision'=>$bRevision])[0]===409,'second account slot token cannot load first account slot');
+    $ar=gameApi('stage/save-slots.php');expect($ar[0]===200 && $ar[1]['slots'][1]['coin']===$baseline['coin'] && $ar[1]['slots'][1]['userName']==='Save trial','first account save unchanged after second account operations');
+    expect($bcall(['action'=>'load','slot'=>1,'revision'=>$bRevision])[0]===200,'second account can load its own record');
+    expect(gameApi('stage/save-slots.php')[0]===200 && state()['coin']===$secondCoin,'loading second account does not invalidate or modify first account');
+
 }finally{
     $hasAudit=$pdo->query("SHOW TABLES LIKE 'admin_audit_log'")->fetchColumn()!==false;
     foreach($ids as $id){if($hasAudit)$pdo->prepare('DELETE FROM admin_audit_log WHERE target_user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM player_skill_states WHERE user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM player_flowers WHERE user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM auth_sessions WHERE user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM users WHERE id=?')->execute([$id]);}

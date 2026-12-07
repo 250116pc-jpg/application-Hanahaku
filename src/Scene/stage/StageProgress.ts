@@ -143,3 +143,8 @@ export function completeStoryScene(chapter: number, stage: number): Promise<Stor
   if (!Number.isSafeInteger(chapter) || chapter < 1 || !Number.isSafeInteger(stage) || stage < 1) return Promise.reject(new Error('シナリオが不正です。'));
   return complete({ endpoint: 'story-complete', body: {chapter, stage}, id: 'story:' + chapter + ':' + stage });
 }
+
+/** 明示的なロード後は、以前のページ内キャッシュと送信済み判定を引き継がない。 */
+export function resetProgressAfterLoad(): void {
+  const k=key(); memory.delete(k); queues.delete(k); durable.delete(k); syncErrors.delete(k); verified.delete(k)
+}
