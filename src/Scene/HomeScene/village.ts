@@ -40,13 +40,12 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
   const openDoor = area.id === 'atelier' ? createAtelierDoor(scene, world) : undefined
 
   const proximity: Array<{ caption: Phaser.GameObjects.Container; x: number; nearby: boolean }> = []
-  const addStop = (stop: VillageStop, name: string, y: number, height: number): void => {
-    const caption = createFacilityPlate(scene, stop.x, y, stop.label, stop.action === 'save' ? 'bed' : stop.prop === 'bookshelf' ? 'book' : stop.prop === 'workbench' ? 'party' : 'way', name + '-caption', () => select(stop))
-    caption.setVisible(false).setAlpha(0)
-    proximity.push({ caption, x: stop.x, nearby: false })
+  const addStop = (stop: VillageStop, name: string, y: number, height: number, showCaption=true): void => {
+    const caption = showCaption ? createFacilityPlate(scene, stop.x, y, stop.label, stop.action === 'save' ? 'bed' : stop.prop === 'bookshelf' ? 'book' : stop.prop === 'workbench' ? 'party' : 'way', name + '-caption', () => select(stop)) : undefined
+    if(caption){caption.setVisible(false).setAlpha(0);proximity.push({ caption, x: stop.x, nearby: false })}
     const hit = scene.add.zone(stop.x, 558 + (stop.action === 'save' ? 20 : 0) - height / 2, stop.width, height)
       .setName(name).setInteractive({ useHandCursor: true })
-    const drawState = caption.getData('drawState') as (state: 'idle' | 'hover' | 'pressed') => void
+    const drawState = (caption?.getData('drawState') ?? (()=>{})) as (state: 'idle' | 'hover' | 'pressed') => void
     hit.on('pointerover', (pointer: Phaser.Input.Pointer) => drawState(pointer.isDown ? 'pressed' : 'hover'))
     hit.on('pointerdown', () => drawState('pressed'))
     hit.on('pointerout', () => drawState('idle'))
@@ -55,7 +54,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
       drawState('idle')
       if (pointer.getDistance() < 10) select(stop)
     })
-    world.add([caption, hit])
+    world.add(caption ? [caption,hit] : [hit])
   }
 
   for (const stop of area.stops) {
@@ -63,6 +62,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
     addStop(stop, name, stop.action === 'save' ? 479 : area.id === 'atelier' ? 475 : 500, area.id === 'atelier' ? 112 : 150)
   }
 
+  // 移動先は画面下の大きなボタンで案内する。出口上の看板は重ねない。
   for (const side of ['left', 'right', 'branch'] as const) {
     const exit = area.exits[side]
     if (!exit) continue
@@ -73,7 +73,7 @@ export function createVillage(scene: Phaser.Scene, area: TownArea, select: (stop
     const door = branch || gate || area.walkBounds ? x : side === 'left' ? 60 : area.width - 60
     const label = side === 'left' ? '← ' + exit.label : branch ? '↑ ' + exit.label : exit.label + ' →'
     addStop({ ...exit, x, door, key: '', label, width: branch || gate ? 220 : 140 },
-      'town-landmark-hit-' + (exit.area ?? exit.scene), branch ? 443 : 497, branch || gate ? 150 : 112)
+      'town-landmark-hit-' + (exit.area ?? exit.scene), branch ? 443 : 497, branch || gate ? 150 : 112, false)
   }
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')

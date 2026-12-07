@@ -1,3 +1,4 @@
+import { drawNpcBubble } from './npcBubble'
 import { openSaveSlots } from './SaveSlots'
 import { prepareLoadedRecord } from './StartupRecords'
 import { openQuestBoard, townQuestBoardEntries } from './QuestBoard'
@@ -169,16 +170,19 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     const baseScale = npc.height * Math.min(sx, sy) / art.height
     art.setScale(baseScale).setInteractive({ useHandCursor: true })
     const headY = 568 * sy - art.displayHeight
-    const plate = scene.add.rectangle(0, 0, 1, 1, 0x142d35, .94).setStrokeStyle(1, 0xbab395, .8)
-    const tip = scene.add.triangle(0, 0, 0, 0, 10 * sx, 0, 5 * sx, 5 * sy, 0x142d35, .94)
-    const name = scene.add.text(0, -9 * sy, '', { ...font, fontSize: `${18 * sy}px`, fontStyle: 'bold', align: 'center', wordWrap: { width: 240 * sx, useAdvancedWrap: true } }).setOrigin(.5).setResolution(2)
-    const label = scene.add.container(x, headY - 44 * sy, [plate, tip, name]).setDepth(12).setName('town-npc-label-' + npc.id).setVisible(false)
+    const plate = scene.add.graphics().setName('npc-pixel-bubble')
+    const pixel = Math.max(2,Math.round(3*Math.min(sx,sy)))
+    const name = scene.add.text(0, -9 * sy, '', { ...font, fontFamily: '"MS Gothic","Meiryo",sans-serif', color:'#4a3c2d', fontSize: `${18 * sy}px`, fontStyle: 'bold', align: 'center', wordWrap: { width: 240 * sx, useAdvancedWrap: true } }).setOrigin(.5).setResolution(2)
+    const label = scene.add.container(x, headY - 44 * sy, [plate, name]).setDepth(12).setName('town-npc-label-' + npc.id).setVisible(false)
     let nearby = false
+    let labelBaseY = label.y
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const updateLabel = (): void => {
       const distance = Math.abs(playerX() - art.x)
       // 表示と非表示の距離をずらして、境目でのちらつきを防ぐ。
       nearby = distance <= (nearby ? 210 : 170) * sx * TOWN_ZOOM
       label.setVisible(nearby && !conversationOpen && canOpen())
+      label.y = labelBaseY + (reducedMotion.matches ? 0 : Math.sin(scene.time.now * Math.PI / 1100) * 3 * sy)
       if (label.input) label.input.enabled = label.visible
     }
     // The sheets are ordered front, left, right, back, with three poses per row.
@@ -197,7 +201,6 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     let pause = Phaser.Math.Between(500, 1300)
     let walkDistance = 0
     let idleTime = 0
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const distancePerFrame = walkers[npc.asset].footReach * baseScale / 2
     const patrol = (_time: number, elapsed: number): void => {
       updateLabel()
@@ -260,12 +263,11 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     const refresh = (): void => {
       const status = npc.id === 'priest' ? state.restored ? '✓ ' : '! ' : npc.id === 'marietta' ? state.delivery ? '' : '! ' : state.delivery && !state.delivered ? '! ' : ''
       name.setText(status + npc.name)
-      const height = name.height + 14 * sy
-      const width = Math.max(112 * sx, name.width + 28 * sx)
+      const height = Math.ceil((name.height + 22 * sy)/(2*pixel))*2*pixel
+      const width = Math.ceil(Math.max(112 * sx, name.width + 34 * sx)/(2*pixel))*2*pixel
       name.y = 0
-      plate.setSize(width, height)
-      tip.setPosition(0, height / 2 + 2 * sy)
-      label.y = headY - height / 2 - 13 * sy
+      drawNpcBubble(plate,width,height,pixel)
+      labelBaseY = headY - height / 2 - 6*pixel
       label.setSize(width, height).setInteractive({ useHandCursor: true })
       updateLabel()
     }
