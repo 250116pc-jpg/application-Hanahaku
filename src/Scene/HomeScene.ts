@@ -14,9 +14,7 @@ import { TOWN_ZOOM } from './HomeScene/townScale'
 import { createSceneFade } from '../utils/ui/scene-fade'
 import Phaser from 'phaser'
 
-// アセットのインポート（実際のファイルパスに合わせて調整してください）
-import btn1Img from '../assets/ui/button1.png'
-import { loadCharacterAnimation, createCharacterSprite } from '../animation/animation'
+import { loadCharacterAnimation, createCharacterSprite, playPlayerMovement } from '../animation/animation'
 import { homeAnimationData, homeAttackCombos, homeAnimationNames, homeClickActions, type HomeAttackName } from '../animation/homeAnimationData'
 
 import { createButton, createHomeButtonImage } from './HomeScene/buttons'
