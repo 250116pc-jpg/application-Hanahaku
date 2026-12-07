@@ -6,6 +6,7 @@ import paperTexture from '../../assets/stage/town/quest-paper-worn.png'
 import './quest-board.css'
 
 export interface QuestBoardEntry { id: string; title: string; reward: string; giver: string; description: string; objective: string; done: boolean; status: string }
+/** 依頼1件につき紙1枚。件数・配置を固定せず、進行更新後はrefreshで一覧も更新する。 */
 export function openQuestBoard(scene: Phaser.Scene, getEntries: () => readonly QuestBoardEntry[], onClose: () => void): { close: () => void; refresh: () => void } {
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
   const dialog = document.createElement('dialog')
@@ -47,14 +48,15 @@ export function openQuestBoard(scene: Phaser.Scene, getEntries: () => readonly Q
     dialog.classList.toggle('is-reading', selected !== null)
     detail.hidden = selected === null
     detail.replaceChildren()
+    wood.querySelector('.quest-detail-back')?.remove()
     if (selected) {
       const data = entries.find(entry => entry.id === selected)!
-      const back = node('button', '‹ 掲示板へ', 'quest-detail-back'); back.type = 'button'
+      const back = node('button', '← 掲示板へ', 'quest-detail-back'); back.type = 'button'
       back.onclick = () => { const id = selected; selected = null; refresh(); Array.from(notices.querySelectorAll<HTMLButtonElement>('button')).find(button => button.dataset.quest === id)?.focus() }
       const heading = node('h3', data.title); heading.tabIndex = -1
       const content = node('div', '', 'quest-detail-content')
       detail.append(content)
-      content.append(back)
+      wood.append(back)
       if (!data.done) content.append(node('span', data.status, 'quest-detail-status'))
       content.append(heading, node('p', '依頼主　' + data.giver, 'quest-detail-giver'), node('p', data.description, 'quest-detail-description'), node('h4', '今の状況'), node('p', data.objective, 'quest-detail-progress'), node('h4', 'お礼'), node('p', data.reward + '（記念品）', 'quest-detail-reward'))
       if (data.done) content.append(stamp('quest-detail-stamp'))

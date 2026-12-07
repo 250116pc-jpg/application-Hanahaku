@@ -65,3 +65,9 @@
 .quest-board-note.is-done .quest-note-status.quest-completed-stamp { width:43px; height:53px; padding:0; border:0; transform:rotate(-9deg); opacity:.83; }
 .quest-detail-stamp { width:96px; height:116px; margin:24px 8px 8px auto; transform:rotate(-8deg); opacity:.84; }
 @media(max-height:550px) { .quest-detail-stamp { width:72px; height:87px; margin-top:20px; } }
+
+/* 戻る操作は本文から離し、読み進めても左上に残す。 */
+.has-selection > .quest-detail-back { position:absolute; z-index:2; top:clamp(14px,3vh,26px); left:clamp(14px,3vw,32px); min-width:116px; min-height:46px; padding:8px 14px; color:#e4d9bd; background:#253128e8; border:1px solid #8e8b71; border-radius:2px; font-size:16px; letter-spacing:.025em; }
+.has-selection > .quest-detail-back:hover { background:#354236; border-color:#b3ab8e; }
+.has-selection > .quest-detail-back:active { transform:translateY(1px); background:#1b271f; }
+@media(max-aspect-ratio:1/1) { .has-selection .quest-board-detail { height:calc(100% - 58px); margin-top:58px; } .has-selection > .quest-detail-back { top:8px; } }

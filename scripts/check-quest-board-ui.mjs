@@ -88,6 +88,11 @@ try {
   await evaluate('document.querySelector(".quest-detail-content").scrollTop=10000;true');
   await check('document.querySelector(".quest-detail-content").scrollTop>0 && document.querySelector(".quest-detail-reward").getBoundingClientRect().bottom<=document.querySelector(".quest-detail-content").getBoundingClientRect().bottom+1','hidden scrollbar still permits reading through the reward');
   await evaluate('document.querySelector(".quest-detail-content").scrollTop=0;true');
+  await check('(()=>{const b=document.querySelector(".quest-detail-back"),r=b.getBoundingClientRect(),p=document.querySelector(".quest-board-detail").getBoundingClientRect(),d=document.querySelector(".town-quest-board").getBoundingClientRect();return !b.closest(".quest-detail-content") && r.width>=110 && r.height>=44 && r.left>=d.left && r.right<p.left && r.top>=d.top && document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===b})()','return button remains visible outside the paper after scrolling');
+  await evaluate('document.querySelector(".quest-detail-back").click();true');
+  await check('document.querySelector(".quest-board-detail").hidden && !document.querySelector(".quest-detail-back") && document.activeElement.dataset.quest==="petals"','return button restores the board and selected paper focus');
+  await evaluate('document.querySelector("[data-quest=petals]").click();true');
+
   await check('(()=>{const d=document.querySelector(".town-quest-board"),r=d.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1 && d.scrollWidth<=d.clientWidth+2})()','mobile board stays within game viewport');await shot('hanahaku-quest-board-mobile');
   await evaluate('document.querySelector(".quest-board-close").click();true');
   await check('JSON.parse(localStorage.getItem("hanahakuTownQuests:guest")).found.length===1','reading board does not change quest progress');
@@ -113,6 +118,12 @@ try {
   await evaluate(`(async()=>{window.extraEntries=Array.from({length:14},(_,i)=>({id:'extra-'+i,title:'街からのお願い '+(i+1),giver:i===13?'名前が少し長い依頼主':'村人 '+(i+1),description:'掲示板の表示確認用です。',objective:'依頼主に会う',reward:'記念品',done:false,status:'未受注'}));window.extraBoard=(await import('/src/Scene/HomeScene/QuestBoard.ts')).openQuestBoard(s,()=>extraEntries,()=>{});return true})()`);
   await check('document.querySelectorAll(".quest-board-note").length===14 && (()=>{const w=document.querySelector(".quest-board-wood");return w.scrollHeight>w.clientHeight})()','additional requests wrap and scroll');
   await shot('hanahaku-quest-board-many');
+  await evaluate('extraEntries.push({id:"new-request",title:"新しく届いた依頼",giver:"新しい依頼主",description:"追加された依頼の本文です。",objective:"広場へ向かう",reward:"花のしおり",done:false,status:"未受注"});extraBoard.refresh();true');
+  await check('document.querySelectorAll(".quest-board-note").length===15 && !!document.querySelector("[data-quest=new-request]")','new request adds another paper on refresh');
+  await evaluate('document.querySelector("[data-quest=new-request]").click();true');
+  await check('document.querySelector(".quest-detail-description").textContent==="追加された依頼の本文です。" && document.querySelector(".quest-detail-giver").textContent.includes("新しい依頼主")','new paper opens its own request details');
+  await evaluate('extraEntries.pop();extraBoard.refresh();true');
+
   await evaluate('document.querySelector("[data-quest=extra-13]").click();true');
   await check('document.querySelector(".quest-detail-giver").textContent.includes("名前が少し長い依頼主")','each paper retains the matching giver');
   await evaluate('extraEntries.pop();extraBoard.refresh();true');
