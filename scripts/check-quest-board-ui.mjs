@@ -70,8 +70,11 @@ try {
   const shot=async name=>{const image=await call('Page.captureScreenshot',{format:'png'});writeFileSync(path.join(os.tmpdir(),name+'.png'),Buffer.from(image.data,'base64'));};
   await open();
   await check('s.scene.isPaused() && !game.scene.isActive("StoryScene")','board opens without dialogue scene');
-  await check('document.querySelectorAll(".quest-board-note").length===2 && document.querySelector(".quest-board-detail").hidden','two request papers visible');
+  await check('document.querySelectorAll(".quest-board-note").length===3 && document.querySelector(".quest-board-detail").hidden','two requests and one development preview paper visible');
   await check('Array.from(document.querySelectorAll(".quest-board-note")).every(n=>n.querySelector(".quest-paper strong") && n.querySelector(".quest-paper .quest-note-giver"))','title and giver sit inside each paper');
+  await evaluate('document.querySelector("[data-quest=preview-town-flowers]").click();true');
+  await check('document.querySelector(".quest-detail-giver").textContent.includes("花壇係") && document.querySelector(".quest-detail-progress").textContent.includes("受注・達成はできません") && document.querySelector(".quest-detail-reward").textContent.includes("なし")','third paper opens isolated preview details');
+  await evaluate('document.querySelector(".quest-detail-back").click();true');
   await check('!document.querySelector(".town-quest-board").textContent.includes("タップ")','no tap instructions added');await shot('hanahaku-quest-board');
   await evaluate('document.querySelector("[data-quest=petals]").click();true');
   await check('!document.querySelector(".quest-board-detail").hidden && document.querySelector(".quest-detail-progress").textContent.includes("1/3") && document.querySelector(".quest-detail-reward").textContent.includes("記念品")','paper opens quest progress and reward');await shot('hanahaku-quest-board-detail');
@@ -109,7 +112,7 @@ try {
 
   await evaluate('document.querySelector(".quest-board-close").click();true');await delay(120);
   await evaluate(`localStorage.removeItem('hanahakuTownQuests:guest');s.scene.restart();true`);await delay(350);await open();
-  await check('Array.from(document.querySelectorAll(".quest-note-status")).every(node=>node.textContent==="未受注")','new player sees unaccepted requests');
+  await check('Array.from(document.querySelectorAll(".quest-board-note:not([data-quest=preview-town-flowers]) .quest-note-status")).every(node=>node.textContent==="未受注")','new player sees unaccepted requests');
   await evaluate('document.querySelector("[data-quest=petals]").click();true');
   await check('document.querySelector(".quest-detail-progress").textContent.includes("広場")','unaccepted request points to its giver');
   await evaluate('document.querySelector(".quest-board-close").click();true');await delay(120);

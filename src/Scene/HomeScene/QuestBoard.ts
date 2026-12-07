@@ -58,7 +58,7 @@ export function openQuestBoard(scene: Phaser.Scene, getEntries: () => readonly Q
       detail.append(content)
       wood.append(back)
       if (!data.done) content.append(node('span', data.status, 'quest-detail-status'))
-      content.append(heading, node('p', '依頼主　' + data.giver, 'quest-detail-giver'), node('p', data.description, 'quest-detail-description'), node('h4', '今の状況'), node('p', data.objective, 'quest-detail-progress'), node('h4', 'お礼'), node('p', data.reward + '（記念品）', 'quest-detail-reward'))
+      content.append(heading, node('p', '依頼主　' + data.giver, 'quest-detail-giver'), node('p', data.description, 'quest-detail-description'), node('h4', '今の状況'), node('p', data.objective, 'quest-detail-progress'), node('h4', 'お礼'), node('p', data.reward, 'quest-detail-reward'))
       if (data.done) content.append(stamp('quest-detail-stamp'))
     } else if (focused) Array.from(notices.querySelectorAll<HTMLButtonElement>('button')).find(button => button.dataset.quest === focused)?.focus()
   }
@@ -86,7 +86,7 @@ export function openQuestBoard(scene: Phaser.Scene, getEntries: () => readonly Q
 }
 
 export function townQuestBoardEntries(content: TownContent, state: TownQuestState): QuestBoardEntry[] {
-  return (['petals','delivery'] as const).map(id => {
+  const entries: QuestBoardEntry[] = (['petals','delivery'] as const).map(id => {
     const petals = id === 'petals'
     const done = petals ? state.restored : state.delivered
     const accepted = petals ? state.petals : state.delivery
@@ -97,6 +97,14 @@ export function townQuestBoardEntries(content: TownContent, state: TownQuestStat
     const remaining = [['plaza','広場'],['market','商店街'],['avenue','大通り']].filter(([place]) => !state.found.includes(place)).map(([, label]) => label)
     const objective = done ? '依頼を達成しました。' : !accepted ? (petals ? '広場の' : '商店街の') + giver + 'に話しかける'
       : petals ? ready ? giver + 'に花びらを届ける' : '光る花びら ' + state.found.length + '/3\n探す場所：' + remaining.join('・') : '城門の' + content.npcs.mio.name + 'へ香り袋を届ける'
-    return { id, title: content.quests[id].title, reward: content.quests[id].reward, giver, description, objective, done, status: done ? '達成' : ready ? '報告できます' : accepted ? '進行中' : '未受注' }
+    return { id, title: content.quests[id].title, reward: content.quests[id].reward + '（記念品）', giver, description, objective, done, status: done ? '達成' : ready ? '報告できます' : accepted ? '進行中' : '未受注' }
   })
+  // 開発サーバーだけで増え方を確認する仮の紙。受注・報酬・保存処理には接続しない。
+  if (import.meta.env.DEV) entries.push({
+    id: 'preview-town-flowers', title: '花壇のお手入れ（テスト）', giver: '花壇係',
+    description: '広場の花壇に、新しい花を植える準備をしています。\nお手伝いしてくれる旅人を探しています。',
+    objective: '掲示板の表示確認用です。受注・達成はできません。',
+    reward: 'なし（表示確認のみ）', done: false, status: '表示テスト',
+  })
+  return entries
 }
