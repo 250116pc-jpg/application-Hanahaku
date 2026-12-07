@@ -1,3 +1,5 @@
+import { openSaveSlots } from './SaveSlots'
+import { prepareLoadedRecord } from './StartupRecords'
 import { openQuestBoard, townQuestBoardEntries } from './QuestBoard'
 import { currentProgressAccountId, syncStageProgress, getProgressSyncStatus } from '../stage/StageProgress'
 import { recordTownConversation } from './peopleProgress'
@@ -123,23 +125,21 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
   const openSavePoint = (): void => {
     const accountId = currentProgressAccountId()
     if (!accountId) { show('旅の記録', 'セーブするにはログインしてください。'); return }
-    const save = async (): Promise<void> => {
-      if (saving || currentProgressAccountId() !== accountId) return
-      saving = true
-      show('旅の記録', 'セーブしています…')
-      try {
-        await syncStageProgress()
-        if (currentProgressAccountId() !== accountId || !active) return
-        if (getProgressSyncStatus().pending) throw new Error('未同期の記録があります。通信を確認して、もう一度お試しください。')
-        const result = await requestPhpJson<{ ok: true; savedAt: string }>('stage/savepoint.php', { body: { expectedAccountId: accountId } })
-        if (!active || !conversationOpen || currentProgressAccountId() !== accountId) return
-        show('旅の記録', 'セーブしました。\n' + new Date(result.savedAt).toLocaleString('ja-JP') + '\n\n現在のコイン・所持品・育成・編成を保存しました。出撃・クリア時にも自動保存されます。')
-      } catch (error) {
-        if (active && conversationOpen && currentProgressAccountId() === accountId) show('旅の記録', 'セーブできませんでした。通信を確認して、もう一度お試しください。', undefined, { label: 'もう一度セーブする', icon: 'bed', run: () => { void save() } })
-      } finally { saving = false }
-    }
-    show('旅の記録', '冒険の記録をセーブしますか？\nコイン・所持品・育成・編成を保存します。', undefined, { label: 'セーブする', icon: 'bed', run: () => { void save() } })
+    if (!canOpen()) return
+    lock(true); scene.scene.pause()
+    openSaveSlots(scene, accountId, async () => {
+      await syncStageProgress()
+      if (!active || currentProgressAccountId() !== accountId) throw new Error('アカウントが切り替わりました。')
+      if (getProgressSyncStatus().pending) throw new Error('未同期の記録があります。接続を確認してください。')
+    }, async () => {
+      if (currentProgressAccountId() !== accountId) throw new Error('アカウントが切り替わりました。')
+      await prepareLoadedRecord(accountId)
+      scene.registry.set('home-town-area','atelier')
+      scene.registry.remove('home-town-x-atelier')
+      scene.scene.restart()
+    }, () => { if(active) { lock(false); scene.scene.resume() } })
   }
+
   const talk = (id: TownNpcId): void => {
     talkedNpc = id
     if (id === 'priest') {

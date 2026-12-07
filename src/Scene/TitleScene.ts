@@ -1,3 +1,5 @@
+import { openStartupRecords } from './HomeScene/StartupRecords';
+import { currentPlayAccount } from '../auth/PlaySession';
 import { registerGui, registerButton } from '../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
@@ -149,8 +151,16 @@ export class TitleScene extends Phaser.Scene {
       label.setAlpha(1).clearTint();
       startBgm(this);
       animateScale(1);
-      this.tweens.add({ targets: [prompt, hint], alpha: 0, duration: 240 });
-      transitionWithLoading(this, loggedIn ? SCENE_KEYS.HOME : SCENE_KEYS.LOGIN);
+      const accountId=currentPlayAccount();
+      if(loggedIn && accountId){
+        hint.setText('');
+        openStartupRecords(this,accountId,()=>transitionWithLoading(this,SCENE_KEYS.HOME),()=>{
+          starting=false;pressed=false;prompt.setInteractive({useHandCursor:true});label.setAlpha(1);breathing.resume();
+          hint.setText('クリック / タップ / Enter で開始');
+        });
+      }else{
+        transitionWithLoading(this, loggedIn ? SCENE_KEYS.HOME : SCENE_KEYS.LOGIN);
+      }
     };
     /* === [ 担当 : 250056 斎藤永聖 ] ===
      * 処理内容 : ボタンのホバー・押下・キー操作を設定する

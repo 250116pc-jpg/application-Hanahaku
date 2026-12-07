@@ -81,6 +81,17 @@ try {
   await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.hud?.isReady)','saved reload');
   await evaluate(`(async()=>{window.api=await import('/src/auth/PhpApi.ts');return await api.requestPhpJson('shop/state.php')})()`);
   await check(`(async()=>{const s=await api.requestPhpJson('shop/state.php');return s.coin===8000 && s.items['3']===5})()`,'real bed save survives browser reload');
+
+  await evaluate(`(async()=>{await api.requestPhpJson('stage/save-slots.php',{body:{action:'save',slot:1,revision:null}});await api.requestPhpJson('shop/state.php',{body:{action:'buy',itemId:3,quantity:2}});await api.requestPhpJson('stage/save-slots.php',{body:{action:'save',slot:2,revision:null}});window.game=window.__battlePreviewGame;game.scene.stop('StageScene');game.registry.set('home-town-area','atelier');game.scene.start('HomeScene');window.s=game.scene.getScene('HomeScene');return true})()`);
+  await until('game.scene.isActive("HomeScene") && !!s.townPad','home for slots');await delay(200);
+  await evaluate('s.children.getByName("town-scenery").getByName("town-facility-save").emit("pointerup",{getDistance:()=>0});true');
+  await until('document.querySelectorAll(".save-slot").length===3','real slot list');
+  await evaluate('document.querySelector("[data-mode=load]").click();Array.from(document.querySelectorAll(".save-slot")).find(b=>b.dataset.slot==="1").click();document.querySelectorAll(".slots-confirm button")[1].click();true');
+  await until('!document.querySelector(".save-slots") && game.scene.isActive("HomeScene")','real loaded home');
+  await check(`(async()=>{const s=await api.requestPhpJson('shop/state.php');return s.coin===8000 && s.items['3']===5})()`,'real UI slot load restores matching DB inventory and coins');
+  await evaluate('window.__battlePreviewGame=undefined;true');await call('Page.reload');
+  await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.hud?.isReady)','loaded reload');
+  await check(`(async()=>{const {requestPhpJson}=await import('/src/auth/PhpApi.ts');const s=await requestPhpJson('shop/state.php');return s.coin===8000 && s.items['3']===5})()`,'loaded slot remains confirmed after actual browser reload');
   if(errors.length)throw Error(errors.join('\n'));
 } catch (error) {
   console.error(error); process.exitCode = 1;

@@ -47,7 +47,7 @@ function playFormation(PDO $pdo,int $userId,?array $input=null): array {
 }
 function writePlayCheckpoint(PDO $pdo,int $userId,string $reason,?array $formation=null): ?string {
     if(!$pdo->inTransaction())throw new LogicException('Checkpoint needs a transaction');
-    $q=$pdo->prepare('SELECT coin,items,chara_data,stage_data,form_data1,form_data2,form_data3,form_data4 FROM users WHERE id=? FOR UPDATE');$q->execute([$userId]);$row=$q->fetch(PDO::FETCH_ASSOC);
+    $q=$pdo->prepare('SELECT name,coin,items,chara_data,stage_data,form_data1,form_data2,form_data3,form_data4 FROM users WHERE id=? FOR UPDATE');$q->execute([$userId]);$row=$q->fetch(PDO::FETCH_ASSOC);
     if(!$row)throw new RuntimeException('User not found');
     $data=playData($row['stage_data']);$state=$data->{PLAY_SAVE_KEY}??null;
     if($state===null)return null;
@@ -56,7 +56,8 @@ function writePlayCheckpoint(PDO $pdo,int $userId,string $reason,?array $formati
     unset($data->{PLAY_SAVE_KEY});
     $flowers=$pdo->prepare('SELECT flower_id,level,exp,skill_level,skill_exp,contracted_at FROM player_flowers WHERE user_id=? ORDER BY flower_id');$flowers->execute([$userId]);
     $savedAt=gmdate('Y-m-d\TH:i:s\Z');
-    $state->snapshot=(object)['coin'=>(int)$row['coin'],'items'=>$row['items'],'charaData'=>$row['chara_data'],'formation'=>$formation,'stageData'=>json_encode($data,JSON_THROW_ON_ERROR),'flowers'=>$flowers->fetchAll(PDO::FETCH_ASSOC)];
+    $state->snapshot=(object)['userName'=>(string)$row['name'],'coin'=>(int)$row['coin'],'items'=>$row['items'],'charaData'=>$row['chara_data'],'formation'=>$formation,'stageData'=>json_encode($data,JSON_THROW_ON_ERROR),'flowers'=>$flowers->fetchAll(PDO::FETCH_ASSOC)];
+    $state->autoSnapshot=$state->snapshot;$state->autoSavedAt=$savedAt;
     $state->savedAt=$savedAt;$state->reason=$reason;$state->version=1;
     $data->{PLAY_SAVE_KEY}=$state;
     $pdo->prepare('UPDATE users SET stage_data=? WHERE id=?')->execute([json_encode($data,JSON_THROW_ON_ERROR),$userId]);
@@ -94,4 +95,20 @@ function beginPlaySession(PDO $pdo,int $userId,string $playId,?array $formation)
         $pdo->commit();
         return ['ok'=>true,'accountId'=>$userId,'playSessionId'=>$playId,'formation'=>$state->snapshot->formation,'savedAt'=>$state->savedAt,'reason'=>$state->reason];
     }catch(Throwable $error){if($pdo->inTransaction())$pdo->rollBack();throw $error;}
+}
+
+// 手動ロードは報酬履歴を含めて同じ時点へ戻す。通常のページ再開とは区別する。
+function loadPlaySlot(PDO $pdo,int $userId,stdClass $data,stdClass $state,stdClass $record): void {
+    $snapshot=$record->snapshot;
+    $restored=playData($snapshot->stageData);
+    $state->autoSnapshot ??= $state->snapshot;
+    $state->autoSavedAt ??= $state->savedAt;
+    $state->snapshot=$snapshot;$state->savedAt=$record->savedAt;$state->reason='slot-load';
+    $state->activePlayHash=hash('sha256',bin2hex(random_bytes(16))); // 古い画面からの更新を遮断
+    $restored->{PLAY_SAVE_KEY}=$state;
+    $pdo->prepare('UPDATE users SET coin=?,items=?,chara_data=?,form_data1=?,form_data2=?,form_data3=?,form_data4=?,stage_data=? WHERE id=?')->execute([$snapshot->coin,$snapshot->items,$snapshot->charaData,...$snapshot->formation,json_encode($restored,JSON_THROW_ON_ERROR),$userId]);
+    $pdo->prepare('DELETE FROM player_skill_states WHERE user_id=?')->execute([$userId]);
+    $pdo->prepare('DELETE FROM player_flowers WHERE user_id=?')->execute([$userId]);
+    $insert=$pdo->prepare('INSERT INTO player_flowers(user_id,flower_id,level,exp,skill_level,skill_exp,contracted_at) VALUES(?,?,?,?,?,?,?)');
+    foreach($snapshot->flowers as $flower)$insert->execute([$userId,$flower->flower_id,$flower->level,$flower->exp,$flower->skill_level,$flower->skill_exp,$flower->contracted_at]);
 }

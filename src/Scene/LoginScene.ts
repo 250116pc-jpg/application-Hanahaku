@@ -1,4 +1,5 @@
-﻿/* ==================================
+import { openStartupRecords } from './HomeScene/StartupRecords';
+/* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250056
  * 氏名：武田優人、斎藤永聖
@@ -83,7 +84,10 @@ export class LoginScene extends Phaser.Scene {
       submitButton.textContent = 'ログイン成功';
       this.time.delayedCall(700, () => {
 
-        navigate('HomeScene');
+        openStartupRecords(this,user.id,()=>navigate('HomeScene'),()=>{
+          submitButton.disabled=false;submitButton.textContent='ログイン';
+          this.setMessage(message,'記録の読み込みを取り消しました。',false);
+        });
       });
     };
 
