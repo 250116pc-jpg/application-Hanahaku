@@ -21,7 +21,6 @@ import femaleJump from '../assets/characters/player/heroine/portrait-grounded/ju
 import femaleFall from '../assets/characters/player/heroine/portrait-grounded/fall.png';
 import femaleLand from '../assets/characters/player/heroine/portrait-grounded/land.png';
 import femaleAttack from '../assets/characters/player/heroine/portrait-grounded/attack.png';
-import femaleAirAttack from '../assets/characters/player/heroine/portrait-grounded/attackAir.png';
 import femaleAttack2 from '../assets/characters/player/heroine/portrait-grounded/attack2.png';
 import femaleAttack3 from '../assets/characters/player/heroine/portrait-grounded/attack3.png';
 import femaleSkill from '../assets/characters/player/heroine/portrait-grounded/skill.png';
@@ -81,7 +80,8 @@ const femaleAnimations: PlayerAnimationSet = {
   attack: { ...maleAnimations.attack, image: femaleAttack },
   attack2: { ...maleAnimations.attack2, image: femaleAttack2 },
   attack3: { ...maleAnimations.attack3, image: femaleAttack3 },
-  airAttack: { ...maleAnimations.airAttack, image: femaleAirAttack },
+  // Both characters reuse their first ground-swing artwork in the air.
+  airAttack: { ...maleAnimations.airAttack, image: femaleAttack },
   skill: { ...maleAnimations.skill, image: femaleSkill },
   defend: { ...maleAnimations.defend, image: femaleDefend },
   death: { ...maleAnimations.death, image: femaleDeath },

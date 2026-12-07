@@ -4,7 +4,7 @@ import { getCachedStageProgress, heroLevel } from './StageProgress';
  * 学籍番号：250116
  * 氏名：中村伊安
  * ================================== */
-import { getPlayerAttackTiming } from '../../animation/playerCharacter';
+import { getPlayerAttackTiming, getSelectedPlayerCharacter } from '../../animation/playerCharacter';
 import { showBattleNumber } from './BattleFeedback';
 import { PLAYER_RUN_STEP_KEYS, playSe } from '../../audio/BgmManager';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -326,7 +326,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
       if (animation.key === 'player-airAttack') {
         this.airAttackTargets = null;
-        if (this.action === 'airAttack') this.action = null;
+        if (this.action === 'airAttack') {
+          this.action = null;
+          const body = this.body as Phaser.Physics.Arcade.Body | null;
+          // Preserve the landing pose when a late aerial slash finishes after contact.
+          if (getSelectedPlayerCharacter() === 'female' && this.wasGrounded && body &&
+              (body.blocked.down || body.touching.down) && body.velocity.x === 0) {
+            this.landingAnimationPlaying = true;
+            changeCharacterAnimation(this, 'land');
+          }
+        }
       }
       if ([
         'player-attack',
