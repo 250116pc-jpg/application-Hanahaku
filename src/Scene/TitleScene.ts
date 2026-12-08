@@ -12,9 +12,9 @@ import { restoreSession } from '../auth/Session';
 import { shouldSkipLogin } from '../debug';
 import titleBackground from '../assets/images/background/title_background.png';
 import titleLogo from '../assets/images/background/title_logo.png';
-import settingsButtonImage from '../assets/ui/button1.png';
-import startButtonImage from '../assets/ui/title_stertbtn.png';
-import { createTextImageButton, applySmoothDisplay } from '../utils/ui';
+import startButtonImage from '../assets/ui/title_start_wood.png';
+import { applySmoothDisplay } from '../utils/ui';
+import { preloadHomeButtons, createButton } from './HomeScene/buttons';
 import { initializeAudio, preloadAudio, startBgm } from '../audio/BgmManager';
 import { SCENE_KEYS } from './sceneKeys';
 import { preloadTitlePetals, createTitlePetals } from './title/TitlePetals';
@@ -34,7 +34,7 @@ export class TitleScene extends Phaser.Scene {
   preload(): void {
     this.load.image('title_bg', titleBackground);
     this.load.image('title-logo', titleLogo);
-    this.load.image('title-settings-button', settingsButtonImage);
+    preloadHomeButtons(this);
     this.load.image('title-start-button', startButtonImage);
     preloadTitlePetals(this);
     preloadAudio(this);
@@ -75,13 +75,13 @@ export class TitleScene extends Phaser.Scene {
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 ] ===
      * 処理内容 : 設定・スタートボタンと表示品質を設定する
      * ================================== */
-    const settingsButton = createTextImageButton(this, width - 140, 75, 180, '設定', () => {
+    const settingsButton = createButton(this, width - 140, 75, 180, '設定', () => {
       openSceneWithLoading(this, 'SettingsScene', {
         returnScene: 'TitleScene',
         resumeOnClose: true,
       });
-    }, { key: 'title-settings-button', width: 180, height: 65 });
-    applySmoothDisplay(this, ['title_bg', 'title-logo', 'title-settings-button', 'title-start-button'], [settingsButton]);
+    });
+    applySmoothDisplay(this, ['title_bg', 'title-logo', 'home-button-wood', 'title-start-button'], [settingsButton]);
 
     this.createStartButton(width / 2, height / 2 + 200);
   }
@@ -92,9 +92,9 @@ export class TitleScene extends Phaser.Scene {
      * 処理内容 : スタートボタンの見た目と操作を設定する
      * ================================== */
     const texture = this.textures.get('title-start-button');
-    if (!texture.has('start-button')) texture.add('start-button', 0, 180, 156, 1700, 448);
+    if (!texture.has('start-button')) texture.add('start-button', 0, 42, 99, 2035, 535);
     const label = this.add.image(0, 0, 'title-start-button', 'start-button');
-    label.setScale(320 / label.width);
+    label.setScale(300 / label.width);
     const prompt = this.add.container(x, y, [label]).setSize(label.displayWidth, label.displayHeight);
     prompt.setInteractive({ useHandCursor: true });
     registerButton(this, 'TitleScene.start', [prompt]);
