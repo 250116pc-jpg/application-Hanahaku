@@ -1,167 +1,77 @@
-import { createImageButton } from '../../utils/ui';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250056、250116
  * 氏名：斎藤永聖、中村伊安
  * ================================== */
-import type { ItemDetailView, ShopItem } from './types'
+import Phaser from 'phaser';
 import { loadDisplaySettings } from '../../display/DisplaySettings';
-import { getShopItemImageKey } from './assets'
+import { keyboardAction } from '../../utils/ui/keyboard-action';
+import { getShopItemImageKey } from './assets';
+import { shopButton, shopText } from './ui';
+import type { ItemDetailView, ShopItem } from './types';
 
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 商品詳細・説明ページ表示を定義する
- * ================================== */
-const PANEL_X = 781
-const PANEL_WIDTH = 300
+/* 商品の選択状態だけを受け取り、詳細と購入ボタンを更新する。
+ * 購入通信や所持コインの管理はShopSceneが担当する。
+ */
+export function createItemDetail(scene: Phaser.Scene, root: Phaser.GameObjects.Container,
+  canPurchase: () => boolean, onPurchase: (item: ShopItem) => void): ItemDetailView {
+  let currentItem: ShopItem | null = null;
+  let currentDescription = '';
+  const image = scene.add.image(750, 260, 'shop-flower', 'product');
+  root.add(image);
+  const name = shopText(scene, root, 750, 344, '', 28).setAlign('center');
+  root.add(scene.add.rectangle(750, 383, 244, 2, 0xb8823f, 0.8));
+  const description = shopText(scene, root, 628, 406, '', 19).setOrigin(0).setLineSpacing(6);
+  description.setFontFamily('"Yu Gothic", "Meiryo", sans-serif');
+  const pageButton = shopText(scene, root, 750, 504, '', 15, '#567043').setInteractive({ useHandCursor: true });
+  if (loadDisplaySettings().menuButtonSize === 'large') pageButton.setFontSize(17).setPadding(6, 6, 6, 6);
+  let pages: string[] = [];
+  let page = 0;
+  const showPage = () => {
+    description.setText(pages[page] ?? '');
+    pageButton.setText(pages.length > 1 ? `説明 ${page + 1}/${pages.length}　次へ ›` : '');
+    pageButton.setVisible(pages.length > 1);
+  };
+  const nextPage = () => { if (pages.length > 1) { page = (page + 1) % pages.length; showPage(); } };
+  pageButton.on('pointerup', nextPage);
+  keyboardAction(scene, pageButton, '商品の説明を次へ', nextPage, () => pages.length > 1);
+  const price = shopText(scene, root, 628, 546, '', 25, '#75401c').setOrigin(0, 0.5);
+  const count = shopText(scene, root, 628, 583, '', 19, '#3e5443').setOrigin(0, 0.5);
+  const buy = shopButton(scene, root, 750, 640, 248, 58, '購入する', '購入する',
+    () => { if (currentItem) onPurchase(currentItem); }, true, () => currentItem !== null && canPurchase());
 
-export function createItemDetail(
-  scene: Phaser.Scene,
-  onPurchase: (item: ShopItem) => Promise<void>
-): ItemDetailView {
-  /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
-   * 処理内容 : 画像・文字・パネルを配置する
-   * ================================== */
-  let currentItem: ShopItem | null = null
-
-  // A separate product card beside the display shelves.
-  scene.add.text(PANEL_X, 148, '商品詳細', {
-    fontFamily: '"UD Digi Kyokasho NP-R", "Yu Gothic", "Meiryo", sans-serif',
-    fontSize: '17px',
-    color: '#7b694a',
-    fontStyle: 'bold',
-  }).setOrigin(0.5)
-  /* === [ 担当 : 250116 中村伊安 ] ===
-   * 処理内容 : 画像・文字・パネルを配置する
-   * ================================== */
-  scene.add.image(PANEL_X, 274, 'shop-frame').setDisplaySize(158, 158)
-  const itemImage = scene.add.image(PANEL_X, 274, 'shop-flower').setDisplaySize(96, 96)
-  const nameText = scene.add.text(PANEL_X, 375, '商品を選択してください', {
-    fontFamily: '"UD Digi Kyokasho NP-R", "Yu Gothic", "Meiryo", sans-serif',
-    fontSize: '23px',
-    color: '#263b31',
-    fontStyle: 'bold',
-    align: 'center',
-    wordWrap: { width: PANEL_WIDTH - 48 },
-  }).setOrigin(0.5)
-  scene.add.rectangle(PANEL_X, 415, PANEL_WIDTH - 44, 2, 0xd9c59f)
-  const descriptionText = scene.add.text(PANEL_X - PANEL_WIDTH / 2 + 28, 440, '', {
-    fontFamily: '"UD Digi Kyokasho NP-R", "Yu Gothic", "Meiryo", sans-serif',
-    fontSize: '17px',
-    color: '#47584a',
-    wordWrap: { width: PANEL_WIDTH - 56 },
-    lineSpacing: 7,
-  })
-  // 説明が長い場合は、区切ったページをボタンで最後まで読めるようにする。
-  /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
-   * 処理内容 : 商品説明を表示幅とページに分け、説明ページを切り替える
-   * ================================== */
-  let descriptionPages: string[] = []
-  let descriptionPage = 0
-  const pageButton = scene.add.text(PANEL_X, 510, '', {
-    fontFamily: '"UD Digi Kyokasho NP-R", "Yu Gothic", "Meiryo", sans-serif', fontSize: '13px', color: '#486a4f'
-  }).setOrigin(0.5).setInteractive({ useHandCursor: true })
-  if (loadDisplaySettings().menuButtonSize === 'large') pageButton.setFontSize(15).setPadding(8, 5, 8, 5);
-  pageButton.on('pointerup', () => {
-    if (descriptionPages.length < 2) return
-    descriptionPage = (descriptionPage + 1) % descriptionPages.length
-    showDescriptionPage()
-  })
-  function showDescriptionPage(): void {
-    descriptionText.setText(descriptionPages[descriptionPage] ?? '')
-    pageButton.setText(descriptionPages.length > 1 ? `説明 ${descriptionPage + 1}/${descriptionPages.length}　次へ ›` : '')
-  }
-  function setDescription(value: string): void {
-    // Phaserの実際の折り返し行を使うため、幅や日本語の文字数が変わっても対応できる。
-    const lines: string[] = []
-    let line = ''
-    // 日本語は空白で区切られないため、文字の実幅を測って折り返す。
-    for (const char of Array.from(value)) {
-      if (char === '\n') { lines.push(line); line = ''; continue }
-      if (line && descriptionText.context.measureText(line + char).width > PANEL_WIDTH - 56) {
-        lines.push(line)
-        line = char
-      } else line += char
-    }
-    if (line || !lines.length) lines.push(line)
-    descriptionPages = []
-    for (let i = 0; i < lines.length; i += 2) descriptionPages.push(lines.slice(i, i + 2).join('\n'))
-    descriptionPage = 0
-    showDescriptionPage()
-  }
-  /* === [ 担当 : 250116 中村伊安 ] ===
-   * 処理内容 : 画像・文字・パネルを配置する
-   * ================================== */
-  const priceText = scene.add.text(PANEL_X - PANEL_WIDTH / 2 + 28, 526, '', {
-    fontFamily: '"UD Digi Kyokasho NP-R", "Yu Gothic", "Meiryo", sans-serif',
-    fontSize: '20px',
-    color: '#78521e',
-    fontStyle: 'bold',
-  })
-  const countText = scene.add.text(PANEL_X - PANEL_WIDTH / 2 + 28, 565, '', {
-    fontFamily: '"UD Digi Kyokasho NP-R", "Yu Gothic", "Meiryo", sans-serif',
-    fontSize: '17px',
-    color: '#52685a',
-  })
-  /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
-   * 処理内容 : クリック・キー操作と終了時の後片付けを設定する
-   * ================================== */
-  const buyButton = createTextButton(scene, PANEL_X, 630, '購入する')
-
-  let buying=false
-  buyButton.on('pointerdown', async () => {
-    if (!currentItem || buying) return
-    buying=true
-    buyButton.setText('購入中…')
-    try {
-      await onPurchase(currentItem)
-      if(scene.sys.isActive() && currentItem) countText.setText(formatCount(currentItem))
-    } finally {
-      buying=false
-      if(scene.sys.isActive()) buyButton.setText('購入する')
-    }
-  })
-
-  /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
-   * 処理内容 : 選択商品の画像・名前・説明・価格・所持数を更新する
-   * ================================== */
   return {
-    show(item: ShopItem) {
-      currentItem = item
-      itemImage.setTexture(getShopItemImageKey(item.id))
-      const size = item.id === 13 ? 136 : 96
-      itemImage.setScale(Math.min(size / itemImage.width, size / itemImage.height))
-      nameText.setText(item.name)
-      setDescription(item.description ?? '説明なし')
-      priceText.setText(`価格  ${item.price.toLocaleString()} G`)
-      countText.setText(formatCount(item))
-    }
-  }
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 商品詳細の文字ボタンと押下処理を作る
- * ================================== */
-function createTextButton(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  label: string
-) {
-  const large = loadDisplaySettings().menuButtonSize === 'large';
-  return createImageButton(scene, {
-    x, y, width: 222, height: large ? 92 : 66, texture: 'shop-button', label,
-    layoutId: `ShopScene.${label}`, hitTarget: 'label', hoverTint: 0xffe6ac,
-    textStyle: {
-      fontFamily: '"UD Digi Kyokasho NP-R", "Yu Gothic", "Meiryo", sans-serif',
-      fontSize: large ? '23px' : '20px', color: '#ffffff', fontStyle: 'bold',
-      padding: { left: 42, right: 42, top: large ? 25 : 12, bottom: large ? 25 : 12 },
+    show(item: ShopItem | null) {
+      const nextDescription = item ? item.description ?? '説明はありません。' : '';
+      const descriptionChanged = currentItem?.id !== item?.id || currentDescription !== nextDescription;
+      currentItem = item;
+      currentDescription = nextDescription;
+      image.setVisible(Boolean(item));
+      name.setText(item?.name ?? '商品を選択してください').setFontSize(item ? 28 : 20);
+      price.setText(item ? `価格  ${item.price.toLocaleString()} G` : '');
+      count.setText(item ? `所持数  ${item.count ?? 0}` : '');
+      if (item) {
+        image.setTexture(getShopItemImageKey(item.id), 'product');
+        image.setScale(Math.min(100 / image.width, 100 / image.height));
+      }
+      // 同じ商品の所持数だけが変わった場合は、読んでいた説明ページを残す。
+      if (descriptionChanged) {
+        // 日本語を文字の実幅で折り返し、長い説明も3行ずつ最後まで読めるようにする。
+        const lines: string[] = [];
+        let line = '';
+        for (const char of Array.from(nextDescription)) {
+          if (char === '\n') { lines.push(line); line = ''; continue; }
+          if (line && description.context.measureText(line + char).width > 244) { lines.push(line); line = char; }
+          else line += char;
+        }
+        if (line) lines.push(line);
+        pages = [];
+        for (let i = 0; i < lines.length; i += 3) pages.push(lines.slice(i, i + 3).join('\n'));
+        page = 0;
+        showPage();
+      }
+      buy.image.setAlpha(item && canPurchase() ? 1 : 0.45);
+      buy.label.setAlpha(item && canPurchase() ? 1 : 0.6);
     },
-  }).label
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 商品の所持数を表示用の文字列に整える
- * ================================== */
-function formatCount(item: ShopItem) {
-  return `所持数: ${item.count ?? 0}`
+  };
 }

@@ -18,5 +18,5 @@ export type ShopItem = {
 }
 
 export type ItemDetailView = {
-  show: (item: ShopItem) => void
+  show: (item: ShopItem | null) => void
 }

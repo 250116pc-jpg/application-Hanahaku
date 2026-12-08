@@ -6,7 +6,7 @@
 import recoveryImage from '../../assets/images/items/asset_110.png';
 import powerImage from '../../assets/images/items/asset_090.png';
 import guardImage from '../../assets/images/items/asset_105.png';
-import backgroundImage from '../../assets/images/encyclopedia/encyclopedia-background.png';
+import backgroundImage from '../../assets/ui/shop_background.png';
 import shopkeeperImage from '../../assets/characters/1003/1003_3.png';
 import redPotionImage from '../../assets/images/items/asset_075.png';
 import bluePotionImage from '../../assets/images/items/asset_076.png';
@@ -19,8 +19,10 @@ import seedImage from '../../assets/images/items/asset_088.png';
 import featherImage from '../../assets/images/items/asset_089.png';
 import crystalImage from '../../assets/images/items/asset_091.png';
 
-import frameImage from '../../assets/images/encyclopedia/journal-frame.png';
-import buttonImage from '../../assets/images/encyclopedia/journal-button.png';
+import panelImage from '../../assets/ui/training_panel.png';
+import buttonImage from '../../assets/ui/story_button_wood_small.png';
+import primaryImage from '../../assets/ui/training_tab_wood_selected.png';
+import ornamentImage from '../../assets/ui/training_title_ornament.png';
 
 /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
  * 処理内容 : ショップ画像の読込・参照を定義する
@@ -48,7 +50,9 @@ const itemImages: Record<string, string> = {
  * ================================== */
 export function preloadShopAssets(scene: Phaser.Scene): void {
   scene.load.image(SHOP_BACKGROUND_KEY, backgroundImage);
-  scene.load.image('shop-frame', frameImage);
+  scene.load.image('shop-panel-source', panelImage);
+  scene.load.image('shop-primary', primaryImage);
+  scene.load.image('shop-ornament', ornamentImage);
   scene.load.image('shop-button', buttonImage);
   scene.load.image('shopkeeper', shopkeeperImage);
   for (const [key, image] of Object.entries(itemImages)) {

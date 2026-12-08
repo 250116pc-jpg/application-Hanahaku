@@ -6,7 +6,7 @@ import { bindDomGui } from '../../utils/ui/dom-layout';
  * ================================== */
 import Phaser from 'phaser'
 import { playUiSe } from '../../audio/BgmManager'
-import buttonImage from '../../assets/images/encyclopedia/journal-button.png'
+import buttonImage from '../../assets/ui/story_button_wood_small.png'
 import { getShopItemImageUrl } from './assets'
 import type { ShopItem } from './types'
 import './purchase-confirm.css'
