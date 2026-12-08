@@ -140,13 +140,9 @@ export class TitleScene extends Phaser.Scene {
       }
       await fullscreen;
       if (!active) return;
-      if (document.fullscreenElement) {
-        const viewport = this.game.canvas.parentElement!.getBoundingClientRect();
-        const factor = Math.min(viewport.width / 1280, viewport.height / 720);
-        if (factor > 0) {
-          this.scale.setGameSize(Math.round(viewport.width / factor), Math.round(viewport.height / factor));
-        }
-      }
+      // 全画面化は表示倍率だけを変える（Scale.FIT）。
+      // ここで内部サイズを変えると、記録選択から戻ったタイトルや
+      // 既に生成した画面の配置と座標が一致しなくなる。
 
       label.setAlpha(1).clearTint();
       startBgm(this);
