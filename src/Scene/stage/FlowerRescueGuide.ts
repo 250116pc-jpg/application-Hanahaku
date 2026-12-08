@@ -3,7 +3,7 @@ import type { PrototypeFlower } from '../encyclopedia/contractPreview';
 import zinniaIcon from '../../assets/images/pixel_flowers/zinia.png';
 import './flower-rescue-guide.css';
 
-/** 最奥の花に近づいたときだけ、ジニアが花のアイコンをタップするよう案内する。 */
+/** 最奥の花に近づいたときだけ、花のアイコンの操作を案内する。 */
 export class FlowerRescueGuide {
   private readonly scene: Phaser.Scene;
   private readonly target: Phaser.GameObjects.Arc;
@@ -25,17 +25,17 @@ export class FlowerRescueGuide {
     const portrait = document.createElement('img');
     portrait.src = zinniaIcon;
     portrait.alt = '';
-    const speech = document.createElement('div');
+    const message = document.createElement('div');
     const name = document.createElement('strong');
-    name.textContent = 'ジニア';
+    name.textContent = '花の救出';
     const description = document.createElement('p');
     description.id = 'flower-rescue-description';
-    description.textContent = 'この花のアイコンをタップしてみて！';
+    description.textContent = '花のアイコンをタップ';
     const keyboard = document.createElement('small');
     keyboard.className = 'flower-rescue-keyboard';
     keyboard.textContent = 'PC：クリック / Eキー';
-    speech.append(name, description, keyboard);
-    this.bubble.append(portrait, speech);
+    message.append(name, description, keyboard);
+    this.bubble.append(portrait, message);
 
     // 見えている花アイコンそのものに重なる透明な入力領域。別の操作ボタンは表示しない。
     this.button.type = 'button';

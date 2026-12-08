@@ -4,7 +4,7 @@ import { getCachedStageProgress, heroLevel } from './StageProgress';
  * 学籍番号：250116
  * 氏名：中村伊安
  * ================================== */
-import { getPlayerAttackTiming } from '../../animation/playerCharacter';
+import { getPlayerAttackTiming, getSelectedPlayerCharacter } from '../../animation/playerCharacter';
 import { showBattleNumber } from './BattleFeedback';
 import { PLAYER_RUN_STEP_KEYS, playSe } from '../../audio/BgmManager';
 import { SCENE_KEYS } from '../sceneKeys';
@@ -279,9 +279,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // 破棄時に回復タイマーを解除
     this.once(Phaser.GameObjects.Events.DESTROY, () => this.clearRegeneration());
     this.on(Phaser.Animations.Events.ANIMATION_UPDATE, (animation: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
-      // 足音の再生タイミング
-      if (animation.key === 'player-run' && (frame.index === 3 || frame.index === 7)) {
-        this.playRunStep();
+      // 走りの着地フレームは主人公ごとに異なる。
+      if (animation.key === 'player-run') {
+        const firstContact = getSelectedPlayerCharacter() === 'female' ? 4 : 3;
+        if (frame.index === firstContact || frame.index === firstContact + 4) this.playRunStep();
       }
       // 攻撃中のジャンプ入力
       if (this.action === 'attack' && this.cursors?.up?.isDown) {
@@ -326,7 +327,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
       if (animation.key === 'player-airAttack') {
         this.airAttackTargets = null;
-        if (this.action === 'airAttack') this.action = null;
+        if (this.action === 'airAttack') {
+          this.action = null;
+          const body = this.body as Phaser.Physics.Arcade.Body | null;
+          // Preserve the landing pose when a late aerial slash finishes after contact.
+          if (getSelectedPlayerCharacter() === 'female' && this.wasGrounded && body &&
+              (body.blocked.down || body.touching.down) && body.velocity.x === 0) {
+            this.landingAnimationPlaying = true;
+            changeCharacterAnimation(this, 'land');
+          }
+        }
       }
       if ([
         'player-attack',
