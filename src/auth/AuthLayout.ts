@@ -5,7 +5,7 @@ import { bindDomGui } from '../utils/ui/dom-layout';
  * 氏名：武田優人、斎藤永聖
  * ================================== */
 import Phaser from 'phaser';
-import buttonImage from '../assets/ui/button1.png';
+import buttonImage from '../assets/ui/training_button_wood.png';
 import backgroundImage from '../assets/images/background/auth-meadow.png';
 import './auth-layout.css';
 
