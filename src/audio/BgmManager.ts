@@ -4,7 +4,7 @@
  * 氏名：斎藤永聖、中村伊安
  * ================================== */
 import { DEFAULT_AUDIO_SETTINGS } from './AudioDefaults'
-import titleBgm from '../assets/audio/screens/Peritune_Zephyr_Fields_loop.mp3'
+import titleBgm from '../assets/audio/screens/PerituneMaterial_Daybreak.mp3'
 import homeBgm from '../assets/audio/PathOfAdventure/PeriTune_Harbor_Morning_loop.mp3'
 import houseBgm from '../assets/audio/PathOfAdventure/auau.mp3'
 import stageBgm from '../assets/audio/PathOfAdventure/Peritune_Ancient_Gust_loop.mp3'
