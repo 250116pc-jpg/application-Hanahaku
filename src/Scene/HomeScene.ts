@@ -177,6 +177,18 @@ export class HomeScene extends Phaser.Scene {
       nextPeaceAt = this.time.now + Phaser.Math.Between(8000, 15000)
     }
     resetIdleTime()
+    // 移動を優先する。中断した演出の着地・コンボ・位置復元を後から実行させない。
+    const cancelEmote = (): void => {
+      if (!isActing) return
+      this.tweens.killTweensOf(player)
+      homeAnimationNames.forEach(action => player.removeAllListeners(Phaser.Animations.Events.ANIMATION_COMPLETE_KEY + 'home-player-' + action))
+      player.anims.stop()
+      player.anims.timeScale = 1
+      player.setY(568 * scaleY)
+      isActing = false
+      playPlayerMovement(player, 'home-player-', 'idle')
+      resetIdleTime()
+    }
     /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
      * 処理内容 : 無操作時のピース動作と入力による待機時間リセットを設定する
      * ================================== */
@@ -280,7 +292,8 @@ export class HomeScene extends Phaser.Scene {
      * 処理内容 : 移動先を設定して施設への移動開始と案内を更新する
      * ================================== */
     const moveTo = (x: number, stop: VillageStop | null = null): void => {
-      if (eventOpen || mapOpen || entering || isActing) return
+      if (eventOpen || mapOpen || entering) return
+      cancelEmote()
       clearTarget()
       targetX = clampX(x)
       destination = stop
@@ -290,7 +303,7 @@ export class HomeScene extends Phaser.Scene {
       marker = createTownDestinationMarker(this, targetX, 572 * scaleY)
     }
     const { status, openDoor } = createVillage(this, area, (stop: VillageStop) => {
-      if (eventOpen || mapOpen || entering || isActing) return
+      if (eventOpen || mapOpen || entering) return
       moveTo(stop.door * townScaleX, stop)
     }, () => player.x)
     /* === [ 担当 : 250116 中村伊安 ] ===
@@ -301,13 +314,14 @@ export class HomeScene extends Phaser.Scene {
       setMoveDirection: (direction: number): void => {
         padAxis = direction
         if (direction) {
+          cancelEmote()
           clearTarget()
           status.setText('')
           resetIdleTime()
         }
       },
     }, { y: height * .80, depth: 80,
-      canUse: () => !eventOpen && !mapOpen && !entering && !isActing && this.input.enabled && !document.hidden,
+      canUse: () => !eventOpen && !mapOpen && !entering && this.input.enabled && !document.hidden,
     })
     this.townPad.container.setName('town-virtual-pad')
     registerGui(this, this.townPad.container)
@@ -326,9 +340,11 @@ export class HomeScene extends Phaser.Scene {
     const movePlayer = (_time: number, delta: number): void => {
       const showPad = !eventOpen && !mapOpen && !entering && this.input.enabled && !document.hidden
       this.townPad?.setEnabled(showPad)
-      if (!showPad || isActing) return
+      if (!showPad) return
       const keyboardDirection = Number(!!(keys?.right.isDown || keys?.d.isDown)) - Number(!!(keys?.left.isDown || keys?.a.isDown))
       const direction = keyboardDirection || padAxis
+      if (direction) cancelEmote()
+      if (isActing) return
       const step = 310 * townScaleX * Math.min(delta, 50) / 1000
       const oldX = player.x
       if (direction) {
@@ -485,13 +501,7 @@ export class HomeScene extends Phaser.Scene {
       if (eventOpen || entering || !this.input.enabled) return
       clearTarget()
       travelling = false
-      // アクション途中でもマップを開けるように元の足元へ戻す。
-      this.tweens.killTweensOf(player)
-      player.removeAllListeners(Phaser.Animations.Events.ANIMATION_COMPLETE)
-      homeAnimationNames.forEach(action => player.removeAllListeners(Phaser.Animations.Events.ANIMATION_COMPLETE_KEY + 'home-player-' + action))
-      isActing = false
-      player.setY(568 * scaleY)
-      player.anims.timeScale = 1
+      cancelEmote()
       playPlayerMovement(player, 'home-player-', 'idle')
       Object.values(keys ?? {}).forEach(key => key.reset())
       mapOpen = true

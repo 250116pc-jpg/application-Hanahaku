@@ -1,3 +1,4 @@
+import { openTownJournal } from './TownJournal'
 import { drawNpcBubble } from './npcBubble'
 import { openSaveSlots } from './SaveSlots'
 import { prepareLoadedRecord } from './StartupRecords'
@@ -104,13 +105,12 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       if (active && conversationOpen) show('保存できませんでした', '接続を確認して、もう一度お試しください。')
     } finally { saving = false }
   }
-  const openJournal = (): void => {
-    const objective = state.petals && !state.restored ? state.found.length === 3 ? content.npcs.priest.name + 'に花びらを届けよう' : '広場・商店街・大通りで光る花びらを探そう'
-      : state.delivery && !state.delivered ? content.npcs.mio.name + 'に香り袋を届けよう' : '街の「！」に話しかけよう'
-    const rewards = [state.restored ? content.quests.petals.reward : '', state.delivered ? content.quests.delivery.reward : ''].filter(Boolean)
-    show('街の手帳', objective + '\n\n' + content.quests.petals.title + '：' + (state.restored ? '達成' : state.petals ? state.found.length + '/3' : '未受注')
-      + '\n' + content.quests.delivery.title + '：' + (state.delivered ? '達成' : state.delivery ? '配達中' : '未受注')
-      + '\n\n記念品：' + (rewards.join('・') || 'まだありません'))
+  let journal: ReturnType<typeof openTownJournal> | undefined
+  refreshers.push(()=>journal?.refresh())
+  const openJournal=():void=>{
+    if(!canOpen() || journal)return
+    lock(true);scene.scene.pause()
+    journal=openTownJournal(scene,content,()=>state,()=>{journal=undefined;if(active){lock(false);scene.scene.resume()}})
   }
   let board: ReturnType<typeof openQuestBoard> | undefined
   refreshers.push(() => board?.refresh())

@@ -10,6 +10,10 @@ import houseBgm from '../assets/audio/PathOfAdventure/auau.mp3'
 import stageBgm from '../assets/audio/PathOfAdventure/Peritune_Ancient_Gust_loop.mp3'
 import shopBgm from '../assets/audio/PathOfAdventure/PerituneMaterial_Harvest6_loop.mp3'
 import encyclopediaBgm from '../assets/audio/PathOfAdventure/PerituneMaterial_Glimmering_Woods_loop.mp3'
+import formationBgm from '../assets/audio/screens/Peritune_Gentle_Brew_loop.mp3'
+import trainingBgm from '../assets/audio/screens/Peritune_Hanadoki.mp3'
+import areaSelectBgm from '../assets/audio/screens/Peritune_Winds_Embrace_loop.mp3'
+import stageSelectBgm from '../assets/audio/screens/PeriTune_Emerald_Hill_loop.mp3'
 import clickSe from '../assets/audio/PathOfAdventure/NoLoop/line.wav'
 // CC0: artisticdude (Swishes Sound Pack).
 import playerSwordSwing from '../assets/audio/player-sword-swing.wav'
@@ -34,7 +38,7 @@ import playerGuardHitSe from '../assets/audio/player-guard-hit.ogg'
  * 処理内容 : 音声共通を定義する
  * ================================== */
 const seAssets = import.meta.glob('../assets/audio/se-lab/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
-export type UiSe = 'confirm' | 'select' | 'cancel' | 'open' | 'purchase' | 'error' | 'recover' | 'confirm-wood' | 'save-success' | 'load-complete'
+export type UiSe = 'confirm' | 'select' | 'cancel' | 'open' | 'purchase' | 'error' | 'recover' | 'confirm-wood' | 'save-success' | 'load-complete' | 'page-turn' | 'house-door-open'
 // Use ?se-confirm=wood to compare the wooden confirmation sound.
 const lastUiSound = new WeakMap<Phaser.Game, number>()
 /* === [ 担当 : 250056 斎藤永聖 ] ===
@@ -57,7 +61,11 @@ export const BGM_KEYS = {
   house: 'bgmHouse',
   stage: 'bgmStage',
   shop: 'bgmShop',
-  encyclopedia: 'bgmEncyclopedia'
+  encyclopedia: 'bgmEncyclopedia',
+  formation: 'bgmFormation',
+  training: 'bgmTraining',
+  areaSelect: 'bgmAreaSelect',
+  stageSelect: 'bgmStageSelect'
 } as const
 
 const playerRunSteps = [playerRunStep1, playerRunStep2, playerRunStep3]
@@ -156,6 +164,10 @@ export function preloadAudio(scene: Phaser.Scene): void {
   scene.load.audio(BGM_KEYS.stage, stageBgm)
   scene.load.audio(BGM_KEYS.shop, shopBgm)
   scene.load.audio(BGM_KEYS.encyclopedia, encyclopediaBgm)
+  scene.load.audio(BGM_KEYS.formation, formationBgm)
+  scene.load.audio(BGM_KEYS.training, trainingBgm)
+  scene.load.audio(BGM_KEYS.areaSelect, areaSelectBgm)
+  scene.load.audio(BGM_KEYS.stageSelect, stageSelectBgm)
   scene.load.audio(CLICK_SE_KEY, clickSe)
   scene.load.audio('player-sword-swing', playerSwordSwing)
   scene.load.audio('player-sword-hit', playerSwordHit)
@@ -176,12 +188,18 @@ export function preloadAudio(scene: Phaser.Scene): void {
  * 処理内容 : 現在の画面に対応するBGMキーを返す
  * ================================== */
 function sceneBgmKey(scene: Phaser.Scene): string | null {
-  if (scene.scene.key === 'TitleScene') return BGM_KEYS.title
+  if (scene.scene.key === 'TitleScene' || scene.scene.key === 'LoginScene') return BGM_KEYS.title
   if (scene.scene.key === 'StoryScene') return null
   // Overlays keep the BGM of the scene underneath, including paused battles.
   if (scene.scene.key === 'SettingsScene' || scene.scene.key === 'InventoryScene') return null
   // Contract and result scenes manage their own jingles.
   if (scene.scene.key === 'ContractScene' || scene.scene.key === 'StageResultScene') return null
+  // 花の詳細は編成・育成・図鑑のどこから開いたかを保つ。
+  if (scene.scene.key === 'CharacterDetailScene') return null
+  if (scene.scene.key === 'FormScene') return BGM_KEYS.formation
+  if (scene.scene.key === 'TrainingScene') return BGM_KEYS.training
+  if (scene.scene.key === 'AreaSelectScene') return BGM_KEYS.areaSelect
+  if (scene.scene.key === 'SelectStageScene') return BGM_KEYS.stageSelect
   if (scene.scene.key === 'StageScene') return BGM_KEYS.stage
   if (scene.scene.key === 'ShopScene') return BGM_KEYS.shop
   if (scene.scene.key === 'EncyclopediaScene') return BGM_KEYS.encyclopedia
@@ -213,10 +231,16 @@ export function initializeAudio(scene: Phaser.Scene): void {
   })
 
   for (const target of scene.game.scene.scenes) {
-    target.events.on(Phaser.Scenes.Events.CREATE, () => {
+    const restoreBgm = (): void => {
       const key = sceneBgmKey(target)
       if (target.scene.key === 'StoryScene') stopBgm(target)
       else if (key) playBgm(target, key)
+    }
+    // 編成から出撃選択へ戻るなど、再生成せずに起こす画面でも曲を戻す。
+    target.events.on(Phaser.Scenes.Events.WAKE, restoreBgm)
+    target.events.on(Phaser.Scenes.Events.RESUME, restoreBgm)
+    target.events.on(Phaser.Scenes.Events.CREATE, () => {
+      restoreBgm()
 
       target.input.on(Phaser.Input.Events.GAMEOBJECT_DOWN, (_pointer: Phaser.Input.Pointer, object: Phaser.GameObjects.GameObject) => {
         const webAudio = target.sound as Phaser.Sound.WebAudioSoundManager

@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { playUiSe } from '../../audio/BgmManager'
 import atelier from '../../assets/stage/town/town-atelier.png'
 import plaza from '../../assets/stage/town/town-plaza.png'
 import market from '../../assets/stage/town/town-market.png'
@@ -35,6 +36,7 @@ export function createAtelierDoor(scene: Phaser.Scene, world: Phaser.GameObjects
   world.add([outside, leaf])
 
   return (onOpen): void => {
+    playUiSe(scene, 'house-door-open', .65)
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onOpen()
       return

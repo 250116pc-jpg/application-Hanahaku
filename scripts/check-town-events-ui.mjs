@@ -125,9 +125,9 @@ try {
   await area('plaza');await openNpc('priest');await accept();await close();
   await area('gate');await openNpc('mio');await accept();await close();
   await check('JSON.parse(localStorage.getItem("hanahakuTownQuests:guest")).keepsakes.length===2','both quests complete through story choices');
-  await tap(790,65);await until('game.scene.isActive("StoryScene")','journal');
-  await check('game.scene.getScene("StoryScene").nameText.text==="街の手帳" && game.scene.getScene("StoryScene").scenario.length>1','journal uses paged story text');
-  await close();
+  await tap(790,65);await until('document.querySelector(".town-journal")?.open','journal');
+  await check('document.querySelector(".journal-pagination").textContent==="1–2 / 6 ページ" && document.querySelectorAll(".journal-keepsake").length===2','journal uses the six-page book and completed keepsakes');
+  await evaluate('document.querySelector(".journal-close").click();true');await until('game.scene.isActive("HomeScene")','return from journal');
   await call('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true});await delay(300);
   await evaluate('window.mio=s.children.getByName("town-npc-mio");player.x=mio.x-100*s.scale.width/1280;true');await delay(250);
   await check('s.children.getByName("town-npc-label-mio").visible','mobile approach shows NPC name');
