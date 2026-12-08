@@ -8,4 +8,8 @@ purchase.mp3 = 決定ボタンを押す14
 error.mp3 = ビープ音5
 recover.mp3 = ゲージ回復3
 confirm-wood.mp3 = 決定ボタンを押す29
-area-unlock.mp3 = 決定ボタンを押す41
+
+フラワーリンク用に合成したオリジナル効果音（外部素材なし、クレジット不要）
+save-success.wav = 手帳に記録
+load-complete.wav = 木のスタンプ
+area-unlock.wav = 花の鈴

@@ -65,10 +65,13 @@ try {
   await until('Boolean(window.__battlePreviewGame?.scene.getScene("StageScene")?.hud?.isReady)','game');
   await evaluate(`window.game=window.__battlePreviewGame;game.scene.stop('StageScene');localStorage.setItem('hanahakuCurrentUser',JSON.stringify({id:987654321,name:'ベッド確認'}));window.saves=[];window.offlineSave=false;window.realFetch=fetch;window.fetch=async(url,options)=>{if(String(url).endsWith('/login.php')||String(url).endsWith('/google-login.php'))return new Response(JSON.stringify({ok:true,user:{id:987654321,name:'ベッド確認'}}));if(String(url).endsWith('/session.php'))return new Response(JSON.stringify({ok:true,user:{id:987654321,name:'ベッド確認'}}));if(String(url).includes('/stage/save-slots.php')){const body=JSON.parse(options.body);window.slotRequests??=[];slotRequests.push(body);window.slots??=[{id:0,savedAt:'2026-12-07T03:00:00Z',coin:123,userName:'ベッド確認',revision:'auto'},...[1,2,3].map(id=>({id,savedAt:null,coin:null,revision:null}))];if(offlineSave)throw new TypeError('Failed to fetch');if(body.action==='save'){slots[body.slot]={id:body.slot,savedAt:'2026-12-07T04:00:00Z',coin:123,userName:'ベッド確認',revision:'r'+body.slot};await new Promise(r=>setTimeout(r,100));}if(body.action==='load')window.loadedSlot=body.slot;return new Response(JSON.stringify({ok:true,slots}));}if(String(url).includes('/town/progress.php'))return new Response(JSON.stringify({ok:true,revision:0,progress:{petals:false,found:[],restored:false,delivery:false,delivered:false,keepsakes:[]}}));if(String(url).includes('/stage/play-session.php')){const body=JSON.parse(options.body);return new Response(JSON.stringify({ok:true,accountId:987654321,playSessionId:body.playSessionId,formation:[1,null,null,null]}));}if(String(url).includes('/stage/progress.php'))return new Response(JSON.stringify({ok:true,accountId:987654321,progress:{completedStageIds:[2],completedStorySceneIds:[],coins:123,heroExperience:100,battleTutorialCompleted:true}}));if(String(url).includes('/stage/savepoint.php')){saves.push(JSON.parse(options.body));if(offlineSave)throw new TypeError('Failed to fetch');return new Response(JSON.stringify({ok:true,savedAt:'2026-12-07T03:00:00Z'}));}return realFetch(url,options)};game.registry.set('home-town-area','atelier');game.scene.start('HomeScene');window.s=game.scene.getScene('HomeScene');true`);
   await until('game.scene.isActive("HomeScene") && !!s.townPad','home');await delay(500);
+  await evaluate(`(async()=>{window.audio=await import('/src/audio/BgmManager.ts');await new Promise(resolve=>{s.load.once('complete',resolve);audio.preloadAudio(s);s.load.start()});audio.applyAudioSettings(s,{...audio.loadAudioSettings(s),seVolume:.5,isMuted:false});window.successSounds=[];window.realSoundPlay=game.sound.play;game.sound.play=function(key,config){if(['ui-save-success','ui-load-complete'].includes(key))successSounds.push({key,volume:config.volume});return realSoundPlay.call(this,key,config)};return true})()`);
+  await check('game.cache.audio.exists("ui-save-success") && game.cache.audio.exists("ui-load-complete")','both record sounds decode and preload');
+
   await check('!!s.children.getByName("town-scenery").getByName("town-bed") && !!s.children.getByName("town-scenery").getByName("town-facility-save")','bed and save hit area placed in house');
   const screenshot=async name=>{const shot=await call('Page.captureScreenshot',{format:'png'});writeFileSync(path.join(os.tmpdir(),name+'.png'),Buffer.from(shot.data,'base64'));};
   await check('s.children.getByName("town-scenery").getByName("town-facility-save-caption").type==="Container"','save sign uses icon plate instead of text rectangle');
-  await check('!s.children.getByName("town-scenery").getByName("town-facility-FormScene-caption").visible && !s.children.getByName("town-scenery").getByName("town-landmark-hit-plaza-caption").visible','distant furniture and exit labels hidden');
+  await check('!s.children.getByName("town-scenery").getByName("town-facility-FormScene-caption").visible && !s.children.getByName("town-scenery").getByName("town-landmark-hit-plaza-caption")','distant furniture and exit labels hidden');
   await evaluate('window.player=s.children.getByName("town-player");player.x=269*s.scale.width/1280*1.15;true');await delay(400);
   await check('s.children.getByName("town-scenery").getByName("town-facility-FormScene-caption").visible && !s.children.getByName("town-scenery").getByName("town-facility-save-caption").visible','approaching workbench shows its label and hides bed label');
   await evaluate('player.x=560*s.scale.width/1280*1.15;true');await delay(350);
@@ -93,9 +96,11 @@ try {
   await check('!document.querySelector(".slots-confirm").hidden && document.querySelector(".slots-confirm").textContent.includes("セーブしますか")','save asks for confirmation');
   await evaluate('document.querySelector(".slots-confirm button").click();true');
   await check('!slotRequests.some(r=>r.action==="save")','No does not write a slot');
+  await check('successSounds.length===0','cancel and confirmation do not play success sounds');
   await evaluate('Array.from(document.querySelectorAll(".save-slot")).find(b=>b.dataset.slot==="1").click();document.querySelectorAll(".slots-confirm button")[1].click();document.querySelectorAll(".slots-confirm button")[1].click();true');
   await until('document.querySelector(".slots-message").textContent.includes("セーブしました")','saved');
   await check('document.querySelector(".slot-owner").textContent==="ベッド確認"','saved slot displays the returned user name');
+  await check('successSounds.filter(x=>x.key==="ui-save-success").length===1 && Math.abs(successSounds[0].volume-.325)<.0001','save success plays once at configured SE volume');
   await check('slotRequests.filter(r=>r.action==="save").length===1 && slotRequests.find(r=>r.action==="save").expectedAccountId===987654321','double click saves just once for current account');
   await evaluate('Array.from(document.querySelectorAll(".save-slot")).find(b=>b.dataset.slot==="1").click();true');
   await check('document.querySelector(".slots-confirm").textContent.includes("上書き")','occupied slot asks before overwrite');
@@ -107,13 +112,20 @@ try {
   await evaluate('document.querySelectorAll(".slots-confirm button")[1].click();true');
   await until('loadedSlot===1 && !document.querySelector(".save-slots") && game.scene.isActive("HomeScene")','loaded home');await delay(300);
   await check('!!s.children.getByName("town-scenery").getByName("town-bed")','load returns to the home room');
+  await check('successSounds.filter(x=>x.key==="ui-load-complete").length===1','load completion plays after restoring the home');
   await openBed();await evaluate('offlineSave=true;Array.from(document.querySelectorAll(".save-slot")).find(b=>b.dataset.slot==="2").click();document.querySelectorAll(".slots-confirm button")[1].click();true');
   await until('document.querySelector(".slots-message").textContent.includes("通信結果")','offline error');
+  await check('successSounds.length===2','failed save does not play the success sound');
   await check('!Array.from(document.querySelectorAll(".save-slot")).find(b=>b.dataset.slot==="2").textContent.includes("2026") && !document.querySelector(".slots-close").disabled','failed save leaves slot empty and allows return');
   await evaluate('document.querySelector(".slots-close").click();offlineSave=false;true');await delay(100);
   await call('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true});await delay(300);await openBed();
   await check('(()=>{const d=document.querySelector(".save-slots"),r=d.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+1 && d.scrollWidth<=d.clientWidth+1})()','save slots fit mobile landscape');
   await screenshot('hanahaku-save-slots-mobile');
+  await evaluate('audio.applyAudioSettings(s,{...audio.loadAudioSettings(s),isMuted:true});window.soundCount=successSounds.length;Array.from(document.querySelectorAll(".save-slot")).find(b=>b.dataset.slot==="2").click();document.querySelectorAll(".slots-confirm button")[1].click();true');
+  await until('document.querySelector(".slots-message").textContent.includes("セーブしました")','muted save');
+  await check('successSounds.length===soundCount','mute suppresses save success sound');
+  await evaluate('audio.applyAudioSettings(s,{...audio.loadAudioSettings(s),isMuted:false});true');
+
   const back=await evaluate('(()=>{const r=document.querySelector(".slots-close").getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()');
   await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:back.x,y:back.y,radiusX:10,radiusY:10,force:1}]});await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await until('!document.querySelector(".save-slots") && game.scene.isActive("HomeScene")','mobile return');

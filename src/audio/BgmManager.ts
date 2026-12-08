@@ -33,8 +33,8 @@ import playerGuardHitSe from '../assets/audio/player-guard-hit.ogg'
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : 音声共通を定義する
  * ================================== */
-const seAssets = import.meta.glob('../assets/audio/se-lab/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
-export type UiSe = 'confirm' | 'select' | 'cancel' | 'open' | 'purchase' | 'error' | 'recover' | 'confirm-wood'
+const seAssets = import.meta.glob<string>('../assets/audio/se-lab/*.{mp3,wav}', { eager: true, query: '?url', import: 'default' })
+export type UiSe = 'confirm' | 'select' | 'cancel' | 'open' | 'purchase' | 'error' | 'recover' | 'confirm-wood' | 'save-success' | 'load-complete'
 // Use ?se-confirm=wood to compare the wooden confirmation sound.
 const lastUiSound = new WeakMap<Phaser.Game, number>()
 /* === [ 担当 : 250056 斎藤永聖 ] ===
@@ -169,7 +169,10 @@ export function preloadAudio(scene: Phaser.Scene): void {
   playerRunSteps.forEach((url, index) => scene.load.audio(PLAYER_RUN_STEP_KEYS[index], url))
   scene.load.audio('player-crouch', playerJumpSe)
   scene.load.audio('player-guard-hit', playerGuardHitSe)
-  for (const [path, url] of Object.entries(seAssets)) scene.load.audio(`ui-${path.split('/').pop()!.replace('.mp3', '')}`, url)
+  for (const [path, url] of Object.entries(seAssets)) {
+    const name = path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'))
+    scene.load.audio(`ui-${name}`, url)
+  }
 }
 
 /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
