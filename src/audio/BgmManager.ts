@@ -4,7 +4,7 @@
  * 氏名：斎藤永聖、中村伊安
  * ================================== */
 import { DEFAULT_AUDIO_SETTINGS } from './AudioDefaults'
-import titleBgm from '../assets/audio/PathOfAdventure/PeriTune_Frosylva.mp3'
+import titleBgm from '../assets/audio/screens/Peritune_Zephyr_Fields_loop.mp3'
 import homeBgm from '../assets/audio/PathOfAdventure/PeriTune_Harbor_Morning_loop.mp3'
 import houseBgm from '../assets/audio/PathOfAdventure/auau.mp3'
 import stageBgm from '../assets/audio/PathOfAdventure/Peritune_Ancient_Gust_loop.mp3'
@@ -14,6 +14,7 @@ import formationBgm from '../assets/audio/screens/Peritune_Gentle_Brew_loop.mp3'
 import trainingBgm from '../assets/audio/screens/Peritune_Hanadoki.mp3'
 import areaSelectBgm from '../assets/audio/screens/Peritune_Winds_Embrace_loop.mp3'
 import stageSelectBgm from '../assets/audio/screens/PeriTune_Emerald_Hill_loop.mp3'
+import streetsBgm from '../assets/audio/screens/Peritune_Sunlit_Cafe_loop.mp3'
 import clickSe from '../assets/audio/PathOfAdventure/NoLoop/line.wav'
 // CC0: artisticdude (Swishes Sound Pack).
 import playerSwordSwing from '../assets/audio/player-sword-swing.wav'
@@ -59,6 +60,7 @@ export const BGM_KEYS = {
   title: 'bgmTitle',
   home: 'bgmHome',
   house: 'bgmHouse',
+  streets: 'bgmStreets',
   stage: 'bgmStage',
   shop: 'bgmShop',
   encyclopedia: 'bgmEncyclopedia',
@@ -161,6 +163,7 @@ export function preloadAudio(scene: Phaser.Scene): void {
   scene.load.audio(BGM_KEYS.title, titleBgm)
   scene.load.audio(BGM_KEYS.home, homeBgm)
   scene.load.audio(BGM_KEYS.house, houseBgm)
+  scene.load.audio(BGM_KEYS.streets, streetsBgm)
   scene.load.audio(BGM_KEYS.stage, stageBgm)
   scene.load.audio(BGM_KEYS.shop, shopBgm)
   scene.load.audio(BGM_KEYS.encyclopedia, encyclopediaBgm)
@@ -207,6 +210,7 @@ function sceneBgmKey(scene: Phaser.Scene): string | null {
   if (scene.scene.key === 'ShopScene') return BGM_KEYS.shop
   if (scene.scene.key === 'EncyclopediaScene') return BGM_KEYS.encyclopedia
   if (scene.scene.key === 'HomeScene' && scene.registry.get('home-town-area') === 'atelier') return BGM_KEYS.house
+  if (scene.scene.key === 'HomeScene' && ['plaza', 'market', 'avenue', 'gate'].includes(scene.registry.get('home-town-area'))) return BGM_KEYS.streets
   return BGM_KEYS.home
 }
 

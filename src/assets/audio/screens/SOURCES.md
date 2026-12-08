@@ -18,3 +18,19 @@
 - 公式ZIP内のMP3をそのまま使用。加工なし。Hanadokiは通常版、それ以外は公式ループ版を使用し、ゲーム側で繰り返し再生。
 - ゲームの「設定 → クレジット」に作者・曲名・出典・CC BY 4.0へのリンクを追加。
 - 楽曲単体の再配布・音楽紹介目的のコンテンツには使用しない。
+
+
+## タイトルと広場・商店街・大通り・城門（2026-12-08）
+
+作者: PeriTune / むつき醒 (Sei Mutsuki)。いずれも2026年2月以前の公開作品のため CC BY 4.0 を適用（https://creativecommons.org/licenses/by/4.0/）。公式規約 https://peritune.com/about/ を2026-12-08確認。
+
+- タイトル: Zephyr Fields / `Peritune_Zephyr_Fields_loop.mp3`
+  - 公式ページ: https://peritune.com/zephyr_fields/
+  - 取得元: https://peritune.com/music/Peritune_Zephyr_Fields.zip
+  - 明るいオーケストラ。静かな森の夜の Frosylva から差し替え。
+- 花時計の広場・商店街・大通り・城門共通: Sunlit Café / `Peritune_Sunlit_Cafe_loop.mp3`
+  - 公式ページ: https://peritune.com/blog/2025/03/07/sunlit_cafe/
+  - 取得元: https://peritune.com/music/Peritune_Sunlit_Cafe.zip
+  - 軽快なカフェボサノバ。生活圏の4エリアは同じ曲を途中から継続。家、ショップ、育成などは別曲を維持。
+
+両曲とも公式ループ版を加工せず使用。設定のクレジットに作者・曲名・出典・ライセンスを表示。城門も含め、街の屋外4エリアは Sunlit Café を継続再生。

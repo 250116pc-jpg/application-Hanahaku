@@ -625,8 +625,9 @@ export class SettingsScene extends Phaser.Scene {
       { title: 'サウンド', lines: [
         '音声：VOICEVOX:ずんだもん',
         'BGM：PeriTune',
-        '  Frosylva / Harbor Morning / Ancient Gust / Harvest6 / Glimmering Woods',
+        '  Harbor Morning / Ancient Gust / Harvest6 / Glimmering Woods',
         '  Gentle Brew / Hanadoki / Winds Embrace — CC BY 4.0',
+        '  Zephyr Fields / Sunlit Café — CC BY 4.0',
         '  https://peritune.com/ / https://creativecommons.org/licenses/by/4.0/',
         '  公式ループ版を使用（Hanadoki は通常版）。音源の加工なし。',
         '  Emerald Hill — PeriTune 利用規約',

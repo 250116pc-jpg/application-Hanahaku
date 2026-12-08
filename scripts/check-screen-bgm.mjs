@@ -84,7 +84,14 @@ try {
   await evaluate("game.scene.getScene('FormScene').events.emit('resume');true");await expectBgm('bgmFormation','resume preserves the same track');
   await evaluate("game.scene.getScene('SelectStageScene').events.emit('wake');true");await expectBgm('bgmStageSelect','waking stage selection restores departure music');
   await evaluate("game.registry.set('home-town-area','atelier');s.events.emit('resume');true");await expectBgm('bgmHouse','returning home restores house music');
-  await evaluate("game.registry.set('home-town-area','plaza');s.events.emit('resume');true");await expectBgm('bgmHome','returning outdoors restores town music');
+  await evaluate("game.registry.set('home-town-area','plaza');s.events.emit('resume');true");await expectBgm('bgmStreets','flower-clock plaza uses the shared street music');
+  await evaluate("game.scene.getScene('SettingsScene').events.emit('create');s.events.emit('resume');true");await expectBgm('bgmStreets','settings return preserves plaza music');
+  for(const area of ['market','avenue','gate']){await evaluate(`game.registry.set('home-town-area','${area}');s.events.emit('resume');true`);await expectBgm('bgmStreets',area+' uses its assigned town music');}
+  await evaluate("game.registry.set('home-town-area','market');s.events.emit('resume');window.marketMusic=s.sound.getAllPlaying().find(x=>x.key==='bgmStreets');game.registry.set('home-town-area','avenue');s.events.emit('resume');true");
+  for(const area of ['plaza','market','avenue','gate','plaza']){
+    await evaluate(`game.registry.set('home-town-area','${area}');s.events.emit('resume');true`);
+    await check("s.sound.getAllPlaying().find(x=>x.key==='bgmStreets')===marketMusic && s.sound.getAllPlaying().filter(x=>x.key.startsWith('bgm')).length===1",area+' continues the same shared track without restarting or overlapping');
+  }
   await check("Object.values(audio.BGM_KEYS).every(key=>s.cache.audio.get(key).duration>30)",'all music files decode as full tracks');
   await evaluate("game.scene.getScene('TrainingScene').events.emit('create');audio.applyAudioSettings(s,{...audio.loadAudioSettings(s),bgmVolume:.2,isMuted:true});true");
   await delay(150);
@@ -96,6 +103,9 @@ try {
   await evaluate("game.scene.stop('HomeScene');game.scene.start('FormScene');true");
   await until("game.scene.isActive('FormScene')",'formation open');
   await expectBgm('bgmFormation','actual formation screen plays preparation music');
+  await evaluate("game.scene.stop('FormScene');game.registry.set('home-town-area','plaza');game.scene.start('HomeScene');true");
+  await until("game.scene.isActive('HomeScene') && !!game.scene.getScene('HomeScene').townPad",'plaza open');
+  await expectBgm('bgmStreets','actual plaza entry starts the shared street music');
   if(errors.length)throw Error(errors.join('\n'));
 } catch (error) {
   console.error(error); process.exitCode = 1;
