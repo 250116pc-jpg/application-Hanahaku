@@ -136,6 +136,12 @@
   font-size: 1.875cqw;
   line-height: 1;
 }
+/* ページの外側から少し余白を取り、矢印を左右対称に置く。
+ * 1280px幅を基準に、左右それぞれ12pxずつ内側へ寄せる。
+ */
+.encyclopedia-footer-page .encyclopedia-page-prev { margin-left: .9375cqw; }
+.encyclopedia-footer-page .encyclopedia-page-next { margin-left: auto; margin-right: .9375cqw; }
+
 .encyclopedia-page-prev::before,
 .encyclopedia-page-next::before {
   background-image: url('../assets/ui/training_button_wood_square.png') !important;
