@@ -80,6 +80,11 @@ try {
   }
   await evaluate("game.scene.getScene('FormScene').events.emit('create');game.scene.getScene('CharacterDetailScene').events.emit('create');game.scene.getScene('SettingsScene').events.emit('create');game.scene.getScene('InventoryScene').events.emit('create');true");
   await expectBgm('bgmFormation','details and overlays preserve preparation music');
+  for(const key of ['bgmHouse','bgmStreets','bgmStageSelect']){
+    await evaluate(`audio.playBgm(s,'${key}');window.conversationMusic=s.sound.getAllPlaying().find(x=>x.key==='${key}');for(const event of ['create','resume','wake'])game.scene.getScene('StoryScene').events.emit(event);true`);
+    await check(`conversationMusic.isPlaying && s.sound.getAllPlaying().find(x=>x.key==='${key}')===conversationMusic && s.sound.getAllPlaying().filter(x=>x.key.startsWith('bgm')).length===1`,key+' continues through dialogue lifecycle without restarting');
+  }
+  await evaluate("game.scene.getScene('FormScene').events.emit('create');true");
   const before=await evaluate("s.sound.getAllPlaying().find(sound=>sound.key==='bgmFormation')?.totalPlayed??0");
   await evaluate("game.scene.getScene('FormScene').events.emit('resume');true");await expectBgm('bgmFormation','resume preserves the same track');
   await evaluate("game.scene.getScene('SelectStageScene').events.emit('wake');true");await expectBgm('bgmStageSelect','waking stage selection restores departure music');

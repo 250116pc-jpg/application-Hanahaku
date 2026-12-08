@@ -240,8 +240,8 @@ export function initializeAudio(scene: Phaser.Scene): void {
   for (const target of scene.game.scene.scenes) {
     const restoreBgm = (): void => {
       const key = sceneBgmKey(target)
-      if (target.scene.key === 'StoryScene') stopBgm(target)
-      else if (key) playBgm(target, key)
+      // 会話は元の画面のBGMを継続する。nullの画面では停止・再生し直しをしない。
+      if (key) playBgm(target, key)
     }
     // 編成から出撃選択へ戻るなど、再生成せずに起こす画面でも曲を戻す。
     target.events.on(Phaser.Scenes.Events.WAKE, restoreBgm)

@@ -184,6 +184,8 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
       label.setVisible(nearby && !conversationOpen && canOpen())
       label.y = labelBaseY + (reducedMotion.matches ? 0 : Math.sin(scene.time.now * Math.PI / 1100) * 3 * sy)
       if (label.input) label.input.enabled = label.visible
+      // 名前が見える範囲だけ、キャラクター本体からも話しかけられる。
+      if (art.input) art.input.enabled = label.visible
     }
     // The sheets are ordered front, left, right, back, with three poses per row.
     const standing = texture.get('standing')
@@ -249,7 +251,10 @@ export function createTownEvents(scene: Phaser.Scene, area: TownAreaId, playerX:
     scene.events.on(Phaser.Scenes.Events.UPDATE, patrol)
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, patrol))
     const startTalk = (pointer: Phaser.Input.Pointer): void => {
-      if (pointer.getDistance() >= 10 || !canOpen()) return
+      if (pointer.getDistance() >= 10) return
+      // 押してから離すまでに離れた場合も、最新の距離と会話可否を確認する。
+      updateLabel()
+      if (!label.visible) return
       art.setScale(baseScale)
       face(playerX() < art.x ? -1 : 1)
       pause = 650
