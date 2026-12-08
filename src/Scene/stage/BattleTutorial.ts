@@ -5,11 +5,11 @@ import type { Enemy } from './Enemy';
 import type { StageHUD } from './StageHUD';
 
 const lessons = [
-  { title: '右へ進もう', line: 'あの花を助けに行こう。まずは右へ！', hint: '左下のスティックを右にスライド（← → キーでもOK）', target: 'move', cue: '右へスライド →' },
-  { title: '一度ジャンプしよう', line: '段差も、ジャンプで飛び越えられるよ。', hint: '右下のジャンプボタンを押す（↑ キー）', target: 'stage-jump', cue: 'ここを押してジャンプ' },
-  { title: '盾を長押ししよう', line: '押し続けると、受けるダメージを減らせるよ。', hint: '右側の盾ボタンを少し長押し（↓ キー）', target: 'stage-guard', cue: '盾を長押し' },
-  { title: '影に剣を当てよう', line: '影に近づいて、相手の方を向いて一振り！', hint: '剣ボタンを押す（Z キー）', target: 'stage-attack', cue: '近づいて、この剣を押す' },
-  { title: '花のスキルを使おう', line: '花の右側にある、技のアイコンが目印だよ。', hint: '光っている技アイコンを押す（1〜4 キー）', target: 'skill', cue: 'この技アイコンを押す' },
+  { title: '右へ進もう', line: 'しおれた花を助けるため、右へ進みます。', hint: '左下のスティックを右にスライド（← → キーでもOK）', target: 'move', cue: '右へスライド →' },
+  { title: '一度ジャンプしよう', line: 'ジャンプで段差を飛び越えられます。', hint: '右下のジャンプボタンを押す（↑ キー）', target: 'stage-jump', cue: 'ここを押してジャンプ' },
+  { title: '盾を長押ししよう', line: '押し続けると、受けるダメージを減らせます。', hint: '右側の盾ボタンを少し長押し（↓ キー）', target: 'stage-guard', cue: '盾を長押し' },
+  { title: '影に剣を当てよう', line: '影に近づき、相手の方を向いて剣を振ります。', hint: '剣ボタンを押す（Z キー）', target: 'stage-attack', cue: '近づいて、この剣を押す' },
+  { title: '花のスキルを使おう', line: '花の右側にあるアイコンで技を発動できます。', hint: '光っている技アイコンを押す（1〜4 キー）', target: 'skill', cue: 'この技アイコンを押す' },
 ] as const;
 
 /** 1−1の実操作ガイド。練習中だけ敵を待機させ、終了時・画面終了時に必ず解除する。 */
@@ -64,7 +64,7 @@ export class BattleTutorial {
     paper.lineStyle(1.5, 0xe5cb91, .9).strokeCircle(49, 54, 37);
     const portrait = scene.add.image(49, 54, 'stage-flower-1').setScrollFactor(0);
     portrait.setScale(66 / Math.max(portrait.width, portrait.height));
-    const name = text(49, 96, 'ジニア', 14, '#f3dfa9').setOrigin(.5, 0);
+    const name = text(49, 96, '操作ガイド', 14, '#f3dfa9').setOrigin(.5, 0);
     this.speaker = text(100, 14, '', 14, '#b6cfb6');
     this.title = text(100, 37, '', 23, '#fff0bb');
     this.line = text(100, 73, '', 17, '#f6f2e7').setWordWrapWidth(w - 120);
@@ -110,14 +110,14 @@ export class BattleTutorial {
     this.startX = this.lastX = this.player.x;
     this.walked = 0;
     this.guardSince = 0;
-    this.speaker.setText(`いっしょに練習  ${this.step + 1} / ${lessons.length}`);
+    this.speaker.setText(`操作練習  ${this.step + 1} / ${lessons.length}`);
     this.title.setText(lesson.title);
     this.line.setText(lesson.line);
     this.hint.setText(lesson.hint);
     this.continueButton.setVisible(false);
     if (this.step === 4 && !this.hud.getTutorialSkill().available) {
       this.line.setText(this.hud.getTutorialSkill().reason);
-      this.hint.setText('準備ができたら、この案内で練習できるよ。');
+      this.hint.setText('準備ができたら、操作ガイドで練習できます。');
       this.continueButton.setVisible(true);
     }
   }
@@ -173,7 +173,7 @@ export class BattleTutorial {
     if (this.step !== expected || this.busyUntil) return;
     this.busyUntil = this.scene.time.now + 650;
     this.title.setText(`✓ できた！  ${lessons[this.step].title}`);
-    this.hint.setText('その調子！');
+    this.hint.setText('操作を確認しました。');
     this.targetLabel.setVisible(false);
     this.ring.clear();
   }
@@ -188,10 +188,10 @@ export class BattleTutorial {
     this.continueButton.setVisible(false);
     if (completed) {
       if (persist && this.accountId !== null) completeBattleTutorial(this.accountId);
-      this.speaker.setText('練習できたね！');
-      this.title.setText('さあ、花を助けに行こう！');
-      this.line.setText('困ったらバッグ [I]。回復薬を選んで「使用」できるよ。');
-      this.hint.setText('HPが減ったら、バッグから回復薬を使ってみよう。');
+      this.speaker.setText('操作練習完了');
+      this.title.setText('花の救出へ');
+      this.line.setText('バッグ [I] で回復薬を選び、「使用」を押します。');
+      this.hint.setText('回復薬でHPを回復できます。');
       this.completeAt = this.scene.time.now + 3500;
     } else {
       this.panel.setVisible(false);

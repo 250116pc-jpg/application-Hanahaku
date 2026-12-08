@@ -13,7 +13,6 @@ import Phaser from 'phaser';
 import { getSelectedPlayerCharacter } from '../../animation/playerCharacter';
 import femaleProtagonistArt from '../../assets/characters/player/player.png';
 import protagonistArt from '../../assets/characters/1001/1001_1.png';
-import zinniaArt from '../../assets/images/pixel_flowers/zinia.png';
 import backImg from '../../assets/images/background/story/1.jpg?inline';
 import fireplaceAudio from '../../assets/audio/story-fireplace.mp3';
 import { loadAudioSettings } from '../../audio/BgmManager';
@@ -78,7 +77,6 @@ export class StoryScene extends Phaser.Scene {
   private townChoice?: Phaser.GameObjects.Text | Phaser.GameObjects.Container;
   private popupOpen = false;
   private protagonist?: Phaser.GameObjects.Image;
-  private zinnia?: Phaser.GameObjects.Image;
   private currentIndex: number = 0;
   // AUTO再生中か
   private isAuto: boolean = false;
@@ -118,7 +116,6 @@ export class StoryScene extends Phaser.Scene {
     }
     this.load.audio('story-fireplace', fireplaceAudio);
     this.load.image('story-protagonist', getSelectedPlayerCharacter() === 'female' ? femaleProtagonistArt : protagonistArt);
-    this.load.image('story-zinnia', zinniaArt);
   }
 
   create(data: StorySceneData = { chapter: 1, stage: 1 }): void {
@@ -186,13 +183,9 @@ export class StoryScene extends Phaser.Scene {
     if (!this.townEvent) this.cameras.main.setBackgroundColor('#cfe3f5');
 
     this.protagonist = undefined;
-    this.zinnia = undefined;
     if (!this.townEvent && data.chapter === 1 && (data.stage === 1 || data.stage === 3)) {
       this.protagonist = this.add.image(width * 0.32, height - 35, 'story-protagonist').setOrigin(0.5, 1);
       this.protagonist.setScale(height * 0.79 / this.protagonist.height);
-      this.zinnia = this.add.image(width * 0.68, height - 125, 'story-zinnia').setOrigin(0.5, 1);
-      const size = height * 0.36 / Math.max(this.zinnia.width, this.zinnia.height);
-      this.zinnia.setScale(size);
     }
 
     // =========================
@@ -374,9 +367,6 @@ export class StoryScene extends Phaser.Scene {
     }
 
     this.protagonist?.setVisible(this.currentStoryStage === 3 || this.currentIndex >= 2);
-    this.zinnia?.setVisible(this.currentStoryStage === 3 || this.currentIndex >= 3);
-    this.protagonist?.setAlpha(data.name === 'ジニア' ? 0.68 : 1);
-    this.zinnia?.setAlpha(data.name === '主人公' ? 0.68 : 1);
     this.nameText.setText(data.name);
     this.scenarioText.setText(data.text);
 

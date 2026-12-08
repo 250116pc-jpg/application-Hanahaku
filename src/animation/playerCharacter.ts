@@ -16,7 +16,7 @@ import maleRun from '../assets/characters/1001/sprites/run-polished.png';
 import maleSkill from '../assets/characters/1001/sprites/skill-polished.png';
 import maleWin from '../assets/characters/1001/sprites/win-polished.png';
 import femaleIdle from '../assets/characters/player/heroine/portrait-grounded/idle.png';
-import femaleRun from '../assets/characters/player/heroine/portrait-grounded/run.png';
+import femaleRun from '../assets/characters/player/heroine/portrait-grounded/run-stride.png';
 import femaleJump from '../assets/characters/player/heroine/portrait-grounded/jump.png';
 import femaleFall from '../assets/characters/player/heroine/portrait-grounded/fall.png';
 import femaleLand from '../assets/characters/player/heroine/portrait-grounded/land.png';
@@ -73,7 +73,7 @@ const maleAnimations: PlayerAnimationSet = {
 
 const femaleAnimations: PlayerAnimationSet = {
   idle: { ...maleAnimations.idle, image: femaleIdle },
-  run: { ...maleAnimations.run, image: femaleRun },
+  run: { ...maleAnimations.run, image: femaleRun, frameRate: 13 },
   jump: { ...maleAnimations.jump, image: femaleJump },
   fall: { ...maleAnimations.fall, image: femaleFall },
   land: { ...maleAnimations.land, image: femaleLand },

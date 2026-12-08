@@ -279,9 +279,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // 破棄時に回復タイマーを解除
     this.once(Phaser.GameObjects.Events.DESTROY, () => this.clearRegeneration());
     this.on(Phaser.Animations.Events.ANIMATION_UPDATE, (animation: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
-      // 足音の再生タイミング
-      if (animation.key === 'player-run' && (frame.index === 3 || frame.index === 7)) {
-        this.playRunStep();
+      // 走りの着地フレームは主人公ごとに異なる。
+      if (animation.key === 'player-run') {
+        const firstContact = getSelectedPlayerCharacter() === 'female' ? 4 : 3;
+        if (frame.index === firstContact || frame.index === firstContact + 4) this.playRunStep();
       }
       // 攻撃中のジャンプ入力
       if (this.action === 'attack' && this.cursors?.up?.isDown) {
