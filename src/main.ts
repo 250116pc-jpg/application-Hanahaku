@@ -35,13 +35,11 @@ const displaySettings = loadDisplaySettings();
 
 
 
-// Scenes lay out their controls when created. Keep their coordinate space stable
-// when fullscreen or window resizing changes the display aspect ratio.
-const app = document.getElementById('app')!;
-const initialScale = Math.min(app.clientWidth / 1280, app.clientHeight / 720) || 1;
-const touch = window.matchMedia('(pointer: coarse)').matches;
-const gameWidth = touch ? 1280 : Math.max(1280, Math.round(app.clientWidth / initialScale));
-const gameHeight = touch ? 720 : Math.max(720, Math.round(app.clientHeight / initialScale));
+// 全画面前のブラウザー比率を持ち越さない。全画面・通常表示とも
+// 同じ16:9の座標で配置し、Scale.FITで表示倍率だけを変える。
+// これにより16:9の全画面では余白が消え、既存画面の配置もずれない。
+const gameWidth = 1280;
+const gameHeight = 720;
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
