@@ -1,239 +1,204 @@
 /* ==================================
  * 期末テスト提出プログラム
- * 学籍番号：250056、250116
- * 氏名：斎藤永聖、中村伊安
+ * 学籍番号：250082、250056、250116
+ * 氏名：武田優人、斎藤永聖、中村伊安
  * ================================== */
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.flower-book-screen {
-  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
-  padding: 12px; box-sizing: border-box; overflow: hidden;
-  background: radial-gradient(ellipse at center, #526556ee, #152c25f5);
-  color: #233c45; font-family: "Yu Mincho", "MS PMincho", serif;
+/* 16:9の画面全体を基準に、本と余白の比率を固定する。
+ * 背景は図鑑と共通にし、本の中の長い本文だけをスクロールさせる。
+ */
+.flower-book-screen.flower-detail-screen {
+  position: fixed; inset: 0; margin: auto; z-index: 1100;
+  width: min(100vw, 177.777778dvh); height: min(100dvh, 56.25vw);
+  padding: 0; box-sizing: border-box; overflow: hidden; container-type: size;
+  color: #143447; font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  background: #142433 url('../../assets/images/encyclopedia/encyclopedia-background.png') center / cover no-repeat;
 }
-.flower-book {
-  box-sizing: border-box; width: 100%; height: calc(100dvh - 24px); max-height: calc(100dvh - 24px);
-  display: flex; flex-direction: column; position: relative;
-  border: 9px solid #223a3e; border-radius: 12px 18px 18px 12px;
-  outline: 2px solid #c1974e; box-shadow: 0 18px 55px #0008, inset 0 0 0 3px #c99d57;
-  background: linear-gradient(90deg, #e1c397 0%, #faf0d8 4%, #f7ecd5 47%, #d8bd93 49.4%, #ad8b5d 50%, #e1caa7 50.6%, #fbf1dc 53%, #f5e5c4 96%, #ceab77 100%);
+.flower-detail-screen *, .flower-detail-screen *::before, .flower-detail-screen *::after { box-sizing: border-box; }
+.flower-detail-screen [hidden] { display: none !important; }
+.flower-detail-layout { position: absolute; inset: 0; }
+.flower-detail-screen .book-header { position: absolute; inset: 0 0 auto; height: 17cqh; }
+.flower-detail-screen .book-header h1 {
+  position: absolute; top: 3.9cqh; left: 50%; transform: translateX(-50%);
+  margin: 0; color: #fff3d8; font-size: 3.4cqw; line-height: 1.3; font-weight: normal; letter-spacing: .12em;
+  text-shadow: 0 2px 3px #321607;
 }
-.book-header, .book-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 26px; flex-shrink: 0; }
-.book-header { border-bottom: 1px solid #bca16c88; }
-.book-brand { letter-spacing: .15em; font-weight: bold; color: #23464b; font-size: 22px; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : タブとしおりの位置・選択表示を整える
- * ================================== */
-.book-tabs { display: flex; gap: 6px; }
-.book-tab { border: 1px solid #b39357; border-radius: 4px; background: #fff7e6; padding: 9px 18px; color: #3d4e49; font: bold 16px "Yu Mincho", serif; cursor: pointer; }
-.book-tab[aria-pressed="true"] { color: #fff0cf; background: #234449; border-color: #bd944f; box-shadow: inset 0 0 0 2px #234449, inset 0 0 0 3px #a8864d; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.book-spread { display: grid; grid-template-columns: 1fr 1fr; flex: 1; overflow-y: auto; min-height: 0; scrollbar-color: #b89a68 #f7ecd5; }
-.book-page { box-sizing: border-box; min-width: 0; padding: 12px 36px 10px; position: relative; }
-.book-left { border-right: 1px solid #97744944; }
-.book-flower-name { font-size: 27px; text-align: center; margin: 0 0 12px; letter-spacing: .12em; font-weight: 600; }
-.book-flower-name::before, .book-flower-name::after { content: ' ✧ '; color: #af8241; font-size: 18px; }
-.book-picture { height: clamp(155px, 30vh, 250px); max-width: 350px; margin: 0 auto 14px; padding: 8px; display: grid; place-items: center; border: 3px double #a27b42; outline: 1px solid #dbbd82; outline-offset: 3px; background: radial-gradient(ellipse, #fff9e9aa, #e8d1a733); box-shadow: 0 2px 8px #7c603522; }
-.book-picture img { width: 100%; height: 100%; min-height: 0; max-height: inherit; object-fit: contain; }
-.book-section { margin: 0 0 16px; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : タブとしおりの位置・選択表示を整える
- * ================================== */
-.book-ribbon { display: inline-block; font-size: 16px; font-weight: 500; letter-spacing: .12em; color: #ffedc7; background: #24464a; border: 3px double #c99c50; padding: 3px 18px; margin: 0 0 8px; box-shadow: 2px 2px 0 #bfa16855; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.book-section p { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.65; font-size: 16px; margin: 2px 0 8px; }
-.book-section .book-note { font: 12px/1.5 "Yu Gothic", sans-serif; color: #73634a; }
-.book-stats { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #b99a65; padding: 8px 12px; background: #fff5df55; gap: 8px 14px; }
-.book-stats div { display: flex; justify-content: space-between; gap: 5px; font-size: 17px; }
-.book-stats dt { font-weight: bold; }
-.book-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
-.book-skill-heading { display: flex; align-items: center; gap: 12px; }
-.book-skill-heading h3 { font-size: 19px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
-.book-skill-icon, .book-skill-fallback { width: 56px; height: 56px; flex-shrink: 0; object-fit: contain; border: 2px solid #a17d42; background: #ede0be; padding: 3px; border-radius: 6px; box-sizing: border-box; }
-.book-skill-fallback { display: grid; place-items: center; font-size: 36px; color: #94704a; }
-.book-section .book-skill-meta { font-size: 14px; border-bottom: 1px solid #c4a16a; padding: 10px 0 6px; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 説明文と見出しの表示を整える
- * ================================== */
-.book-section .book-skill-description { font-size: 15px; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.book-footer { justify-content: center; position: relative; border-top: 1px solid #bca16c88; padding-top: 8px; padding-bottom: 8px; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 操作ボタンの外観と反応を整える
- * ================================== */
-.book-button { width: 208px; min-height: 52px; max-width: 100%; aspect-ratio: 798 / 226; border: 0; padding: 0; color: #fff2d6; background: var(--catalog-button) center / contain no-repeat; font: 16px "Yu Mincho", serif; cursor: pointer; text-shadow: 0 1px 2px #000; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.book-folio { display: none; color: #826c4d; font-size: 14px; letter-spacing: .08em; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 操作ボタンの外観と反応を整える
- * ================================== */
-.flower-book-screen button:hover { filter: brightness(1.12); }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.flower-book-screen :focus-visible { outline: 3px solid #598a8d; outline-offset: 3px; }
-.book-empty { color: #78694e; text-align: center; }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 画面サイズなどの条件に合わせて表示を調整する
- * ================================== */
-@media (max-width: 700px) and (orientation: portrait) {
-  .flower-book-screen { padding: 8px; }
-  .flower-book { max-height: calc(100dvh - 16px); border-width: 5px; background: #f8ecd2; }
-  .book-header { padding: 10px 12px; flex-wrap: wrap; }
-  .book-brand { font-size: 18px; }
-  .book-tabs { width: 100%; }
-  .book-tab { flex: 1; padding: 8px; }
-  .book-spread { grid-template-columns: 1fr; }
-  .book-page { padding: 16px 20px; }
-  .book-left { border-right: 0; border-bottom: 1px solid #bca16c88; }
-  .book-picture { height: 220px; }
-  .book-footer { padding: 8px; gap: 8px; }
-  .book-button { width: 150px; font-size: 14px; }
-  .book-folio { display: none; }
+.flower-detail-screen .book-title-ornament {
+  position: absolute; width: 30cqw; height: 3.6cqh; left: 35cqw; top: 12cqh;
+  background: url('../../assets/ui/training_title_ornament.png') 50% 49% / 100% 360% no-repeat;
 }
+.flower-book-screen.flower-detail-screen .flower-book {
+  position: absolute; left: 10.5cqw; top: 18cqh; width: 79cqw; height: 76cqh;
+  min-height: 0; max-height: none; padding: 0; margin: 0; border: 0; outline: 0; border-radius: 0;
+  background: none; box-shadow: none; perspective: 3000px; isolation: isolate;
+}
+.flower-detail-screen .book-paper-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.flower-detail-screen .book-spread {
+  position: absolute; inset: 9% 3.2% 10%; display: grid; grid-template-columns: 1fr 1fr;
+  min-height: 0; padding: 0; gap: 0; overflow: visible;
+}
+.flower-detail-screen .book-page {
+  display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0;
+  padding: .8cqh 1.5cqw 1.1cqh; border: 0; overflow: hidden;
+}
+.flower-detail-screen .book-page-scroll {
+  position: relative; flex: 1 1 0; min-height: 0; overflow: auto;
+  overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin;
+  scrollbar-color: #b68e50 #f7ecd3; padding: 0 .4cqw;
+}
+/* 右ページの見出しは固定し、その下の内容だけをスクロールさせる。
+ * バーを本の枠から内側へ離し、細い金茶色で紙面になじませる。
+ */
+.flower-detail-screen .book-right > .book-page-title { flex: 0 0 auto; margin-inline: .4cqw; }
+.flower-detail-screen .book-right .book-page-scroll {
+  margin: 0 1.5cqw 1.3cqh 0; padding: 0 1.2cqw 1cqh .4cqw;
+  scrollbar-gutter: stable; scrollbar-color: #ac854b #d5b67d33;
+}
+.flower-detail-screen .book-right .book-page-scroll::-webkit-scrollbar { width: 6px; }
+.flower-detail-screen .book-right .book-page-scroll::-webkit-scrollbar-track { background: #d5b67d33; border-radius: 6px; }
+.flower-detail-screen .book-right .book-page-scroll::-webkit-scrollbar-thumb { background: #ac854b; border-radius: 6px; }
+/* 左ページは段ごとに場所を決め、レベル表示が増えても位置を保つ。
+ * 花の画像の大きさで調整し、通常の情報はスクロールせずに収める。
+ */
+.flower-detail-screen .book-left .book-page-scroll {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-content: stretch; gap: 1.1cqh;
+}
+/* 名前より下の内容を少し上げ、本の下の線とカードの間を空ける。
+ * 名前や右ページの位置、画像とカードの大きさは変えない。
+ */
+.flower-detail-screen .book-left .book-page-scroll > :not(.book-flower-heading) { position: relative; top: -1.5cqh; }
+.flower-detail-screen .book-flower-heading { min-height: 10cqh; text-align: center; }
+.flower-detail-screen .book-portrait { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+.flower-detail-screen .book-flower-name {
+  margin: 0; width: 100%; text-align: center; font-size: max(17px, 2.45cqw);
+  letter-spacing: .1em; line-height: 1.3; overflow-wrap: anywhere;
+}
+.flower-detail-screen .book-flower-name::before, .flower-detail-screen .book-flower-name::after { content: ' ✧ '; color: #b88737; font-size: .6em; }
+.flower-detail-screen .book-character-summary { font: bold max(10px, 1.1cqw)/1.5 "Yu Gothic", Meiryo, sans-serif; text-align: center; margin: .5cqh 0 0; color: #79562b; }
+.flower-detail-screen .book-picture {
+  height: 100%; max-height: 31cqh; width: auto; max-width: 100%; aspect-ratio: 1; flex: 0 1 auto; min-width: 0; min-height: 0;
+  display: grid; place-items: center; padding: 1.1cqw; margin: 0 auto;
+  border: 3px double #b68c47; outline: 1px solid #e2c589; outline-offset: 3px;
+  background: radial-gradient(ellipse, #fff9e95c, #e9d1a53b); box-shadow: 0 2px 4px #75502012;
+}
+.flower-detail-screen .book-picture img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; image-rendering: pixelated; }
+.flower-detail-screen .book-picture-variants { display: flex; align-items: stretch; width: 100%; height: 100%; min-height: 0; gap: 1.1cqw; }
+.flower-detail-screen .book-picture-variant { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.flower-detail-screen .book-picture-variant .book-picture { width: 100%; height: auto; flex: 1; min-height: 0; max-height: 27cqh; }
+.flower-detail-screen .book-picture-variant p { margin: .7cqh 0 0; font-size: max(10px, 1.1cqw); }
+.flower-detail-screen .book-flower-meta { margin: .5cqh 0; font-size: max(10px, 1.23cqw); text-align: center; line-height: 1.6; }
+.flower-detail-screen .book-section { margin: 0 0 2cqh; width: 100%; }
+.flower-detail-screen .book-section-title { margin: 0 0 1cqh; font-size: max(13px, 1.55cqw); font-weight: bold; color: #65451f; letter-spacing: .06em; }
+.flower-detail-screen .book-section p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: max(12px, 1.4cqw); line-height: 1.8; }
+.flower-detail-screen .book-status-panel {
+  width: calc(100% - 2.5cqw); margin: 0 auto; padding: 1cqh .5cqw;
+  border: 1px solid #c49b59; border-radius: .4cqw; text-align: center;
+  background: linear-gradient(#fff6e6f2, #fff1d7ed);
+}
+.flower-detail-screen .book-status-panel .book-section-title { margin-bottom: .6cqh; font-size: max(11px, 1.25cqw); line-height: 1.3; }
+.flower-detail-screen .book-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4cqw; margin: 0; padding: 0; border: 0; background: none; }
+.flower-detail-screen .book-stats div { min-width: 0; text-align: center; border-right: 1px solid #d5b375; }
+.flower-detail-screen .book-stats div:last-child { border-right: 0; }
+.flower-detail-screen .book-stats dt { font: bold max(10px, 1.05cqw)/1.5 "Yu Gothic", Meiryo, sans-serif; }
+.flower-detail-screen .book-stats dd { margin: 0; font-size: max(13px, 1.65cqw); color: #286847; font-weight: bold; line-height: 1.25; overflow-wrap: anywhere; }
+.flower-detail-screen .book-language { width: calc(100% - 2.5cqw); margin: 0 auto; padding: 1.1cqh .6cqw; border: 1px solid #c49b59; border-radius: .4cqw; background: #fff3dce8; text-align: center; }
+.flower-detail-screen .book-language .book-section { margin: 0; }
+.flower-detail-screen .book-page-title {
+  position: relative; margin: 0 0 2.8cqh; padding: .7cqh 0 1.2cqh; text-align: center;
+  font-size: max(17px, 2.1cqw); line-height: 1.4; letter-spacing: .15em;
+}
+/* 見出しの線は右端を少し内側にし、本の枠からはみ出さないようにする。
+ * 文字の中央位置はそのままで、線の長さだけを調整する。
+ */
+.flower-detail-screen .book-page-title::after {
+  content: ''; position: absolute; left: 0; right: 1.5cqw; bottom: 0;
+  border-bottom: 1px solid #b98b43; pointer-events: none;
+}
+.flower-detail-screen .book-skill { margin-bottom: 2cqh; }
+/* アイコンとスキル名の下に線を引き、説明文と区切る。
+ * 文字を少し小さくし、見出しと本文の間に余白を取る。
+ */
+.flower-detail-screen .book-skill-heading {
+  display: flex; align-items: center; gap: 1.5cqw;
+  padding-bottom: 1.8cqh; border-bottom: 1px solid #cfad71;
+}
+.flower-detail-screen .book-skill-icon, .flower-detail-screen .book-skill-fallback {
+  width: 6.3cqw; height: 6.3cqw; flex: 0 0 auto; object-fit: contain;
+  border: 2px solid #b38335; border-radius: .55cqw; background: #422e1c; padding: 2px;
+}
+.flower-detail-screen .book-skill-fallback { display: grid; place-items: center; color: #e8c477; font-size: 4cqw; }
+.flower-detail-screen .book-skill-title {
+  flex: 1; min-width: 0; min-height: 6.3cqw; display: flex; align-items: center;
+  padding-left: 1cqw; border-left: 1px solid #c49b59;
+}
+.flower-detail-screen .book-skill-title h3 { margin: 0; font-size: max(15px, 2.2cqw); line-height: 1.4; overflow-wrap: anywhere; }
+.flower-detail-screen .book-skill-description { margin: 2cqh 0; font-size: max(13px, 1.65cqw); line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+.flower-detail-screen .book-skill-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1cqw; margin: 0; padding-block: 1.5cqh; border-block: 1px solid #cfad71; }
+.flower-detail-screen .book-skill-meta-with-element { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.flower-detail-screen .book-skill-meta div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .8cqw; min-width: 0; }
+.flower-detail-screen .book-skill-meta dt { color: #79562b; font-size: max(11px, 1.25cqw); }
+.flower-detail-screen .book-skill-meta dd { margin: 0; color: #286847; font-size: max(15px, 1.9cqw); font-weight: bold; }
+.flower-detail-screen .book-note { margin: 1.5cqh 0 0; color: #76654d; font: max(10px, 1.12cqw)/1.6 "Yu Gothic", Meiryo, sans-serif; }
 
-/* Landscape phones keep the spread, with controls always visible below it. */
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 画面サイズなどの条件に合わせて表示を調整する
- * ================================== */
-@media (orientation: landscape) and (max-height: 600px) {
-  .flower-book-screen { padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
-  .flower-book { height: calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-width: 4px; border-radius: 8px; }
-  .book-header { padding: 4px 14px; gap: 8px; }
-  .book-brand { font-size: 18px; }
-  .book-tab { min-height: 44px; padding: 6px 14px; }
-  .book-page { padding: 10px 18px; }
-  .book-flower-name { font-size: 21px; margin-bottom: 10px; }
-  .book-picture { height: 135px; max-width: 260px; }
-  .book-footer { padding: 2px 12px; gap: 16px; }
-  .book-footer .book-button { width: 188px; min-height: 50px; font-size: 16px; }
-  .book-stats { grid-template-columns: repeat(2, 1fr); }
+/* 操作ボタンには共通の木目画像を使い、見出しとは見分けられるようにする。
+ * 戻るボタンと左右の矢印は、本の大きさに影響されない位置に置く。
+ */
+.flower-book-screen.flower-detail-screen .book-button {
+  position: relative; isolation: isolate; box-sizing: border-box; width: 21cqw; min-height: 0; height: max(36px, 6.8cqh);
+  max-width: 100%; aspect-ratio: auto; padding: 0 1.1cqw; border: 0; border-radius: 0; box-shadow: none;
+  background: transparent url('../../assets/ui/training_button_wood.png') 50% 46.04% / 102.36% 157.73% no-repeat;
+  color: #fff5df; text-shadow: 0 1px 2px #291207; text-align: center;
+  font: bold max(12px, 1.55cqw)/1.4 "Yu Mincho", serif; cursor: pointer; touch-action: manipulation;
 }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 画面サイズなどの条件に合わせて表示を調整する
- * ================================== */
-@media (min-width: 1400px) and (min-height: 700px) {
-  .book-page { padding: 24px clamp(28px, 4vw, 76px); }
-  .book-picture { height: clamp(250px, 38vh, 430px); max-width: 520px; }
-  .book-section p { font-size: 18px; }
-  .book-flower-name { font-size: 32px; }
+.flower-book-screen.flower-detail-screen .book-button::before { content: none; }
+/* 戻るボタンの位置は、leftとtopの数字で調整する。
+ * leftを増やすと右へ、topを増やすと下へ移動する。
+ */
+.flower-book-screen.flower-detail-screen .book-back {position: absolute;left: 3.6cqw;top: 6cqh;width: 14cqw; height: max(36px, 6.1cqh);
 }
-
-/* Browser bars leave very little height on landscape phones. Put navigation
-   beside the content so neither toolbar covers the pages. */
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 画面サイズなどの条件に合わせて表示を調整する
- * ================================== */
-@media (orientation: landscape) and (max-height: 480px) {
-  .flower-book { display: grid; grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; background: #f8ecd2; }
-  .book-header { grid-column: 1; grid-row: 1; padding: 6px; flex-direction: column; justify-content: flex-start; gap: 4px; border-bottom: 0; min-height: 0; overflow-y: auto; }
-  .book-brand { display: none; }
-  .book-tabs { width: 100%; flex-direction: column; gap: 6px; }
-  .book-tab { width: 100%; min-height: 44px; padding: 6px 3px; font-size: 15px; }
-  .book-footer { grid-column: 1; grid-row: 2; flex-direction: column; padding: 4px; gap: 4px; border-top: 0; }
-  .book-footer .book-button { width: 124px; min-height: 44px; aspect-ratio: auto; font-size: 14px; border: 1px solid #b39357; border-radius: 4px; background: #24464a; }
-  .book-spread { grid-column: 2; grid-row: 1 / 3; display: block; border-left: 2px solid #ba9966; overscroll-behavior: contain; touch-action: pan-y; }
-  .book-page { padding: 12px 16px; }
-  .book-left { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 16px; align-items: start; border-right: 0; border-bottom: 1px solid #bca16c88; }
-  .book-flower-name { grid-column: 1 / -1; font-size: 20px; margin: 0; text-align: left; }
-  .book-picture { box-sizing: border-box; width: 112px; height: 112px; padding: 4px; margin: 4px 0; }
-  .book-left .book-section { min-width: 0; margin: 0; }
-  .book-ribbon { font-size: 15px; padding: 3px 8px; letter-spacing: .03em; }
-  .book-section p, .book-section .book-skill-description { font-size: 16px; line-height: 1.6; }
-  .book-stats { padding: 6px; gap: 6px; }
-  .book-stats div { font-size: 16px; }
+.flower-detail-screen .book-page-navigation { position: absolute; top: 54cqh; width: 9.5cqw; display: flex; flex-direction: column; align-items: center; gap: 1.5cqh; }
+.flower-detail-screen .book-page-previous { left: .6cqw; }
+.flower-detail-screen .book-page-next { right: .6cqw; }
+.flower-detail-screen .book-page-navigation > span { color: #fff3d8; font-size: max(10.5px, 1.25cqw); line-height: 1.7; white-space: pre-line; text-align: center; text-shadow: 0 2px 3px #291207; }
+.flower-detail-screen .book-page-arrow {
+  width: max(44px, 4cqw); height: max(44px, 4cqw); display: grid; place-items: center;
+  padding: 0; border: 0; border-radius: 0; color: #fff5df; font: 3.5cqw/1 serif;
+  background: transparent url('../../assets/ui/training_button_wood_square.png') 50% 50% / 116% 117% no-repeat;
+  cursor: pointer; touch-action: manipulation;
 }
+/* 矢印の文字だけを少し上げ、木目のボタンの中央に見えるようにする。
+ * ボタンの位置と押せる範囲は変えない。
+ */
+.flower-detail-screen .book-page-arrow-symbol { display: block; transform: translateY(-.12em); }
+.flower-detail-screen button { transition: filter 70ms ease; }
+.flower-detail-screen button:hover:not(:disabled) { filter: brightness(1.12); }
+.flower-detail-screen button:active:not(:disabled) { filter: brightness(.9); }
+.flower-detail-screen button:disabled { opacity: .5; cursor: default; }
+.flower-detail-screen :focus-visible { outline: 2px solid #d3a553; outline-offset: 3px; }
 
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.book-picture-variants { display: flex; gap: 10px; justify-content: center; }
-.book-picture-variant { min-width: 0; flex: 1; text-align: center; }
-.book-picture-variant .book-picture { width: auto; }
-
-/* Share the journal's hand-drawn portrait frame with the detail pages. */
-.book-picture{border:0;outline:0;box-shadow:none;background:url('../../assets/images/encyclopedia/journal-frame.png') center/contain no-repeat;padding:24px;aspect-ratio:1;max-width:100%;width:clamp(155px,30vh,250px);box-sizing:border-box}
-.book-picture img{width:100%;height:100%;object-fit:contain}
-
-/* The selected flower page uses the same hand-drawn journal theme as the list. */
-.flower-book-screen{font-family:'UD Digi Kyokasho NP-R','Klee','Hiragino Maru Gothic ProN','Yu Gothic',sans-serif}
-.flower-book{border:12px solid transparent;border-image:url('../../assets/images/encyclopedia/journal-frame.png') 100 stretch;border-radius:0;outline:0;box-shadow:0 12px 32px #0006}
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 操作ボタンの外観と反応を整える
- * ================================== */
-.book-tab,.book-ribbon,.book-button{font-family:inherit}
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : タブとしおりの位置・選択表示を整える
- * ================================== */
-.book-tab{background:url('../../assets/images/encyclopedia/journal-tab.png') center/100% 150% no-repeat;border:0;border-radius:0;min-width:120px}
-.book-tab[aria-pressed=true]{color:#233c45;background:url('../../assets/images/encyclopedia/journal-tab.png') center/100% 150% no-repeat;border:0;box-shadow:none;filter:drop-shadow(0 0 3px #bb8d36);text-decoration:underline;text-underline-offset:4px}
-.book-ribbon{border:0;box-shadow:none;background:var(--catalog-button) center/contain no-repeat;padding:15px 28px;color:#ffedc0}
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 操作ボタンの外観と反応を整える
- * ================================== */
-.book-button{aspect-ratio:3;min-height:58px;font-family:inherit}
-/* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
- * 処理内容 : 画面サイズなどの条件に合わせて表示を調整する
- * ================================== */
-@media(min-height:481px){
- .book-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10%;justify-items:center}
- .book-footer .book-button{grid-column:2;max-width:90%}
- .book-left{padding-right:clamp(28px,4vw,76px)}
- .book-right{padding-left:clamp(28px,4vw,76px)}
+/* 本文を載せた紙の表裏を、背表紙の位置で回転させる。
+ * アニメーション用の複製には入力を付けず、終了後に表示先へ置き換える。
+ */
+.flower-detail-screen .book-page-preview { z-index: 1; visibility: hidden; }
+.flower-detail-screen .book-page-preview.reveal-right { visibility: visible; clip-path: inset(0 0 0 50%); }
+.flower-detail-screen .book-page-preview.reveal-left { visibility: visible; clip-path: inset(0 50% 0 0); }
+.flower-detail-screen .book-turn-sheet {
+  position: absolute; top: 9%; bottom: 10%; width: 46.8%; z-index: 3;
+  transform-style: preserve-3d; pointer-events: none;
 }
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 画面サイズなどの条件に合わせて表示を調整する
- * ================================== */
-@media(orientation:landscape) and (max-height:480px){
- .book-footer .book-button{border:0;background:var(--catalog-button) center/contain no-repeat;border-radius:0}
- .book-picture{width:112px;height:112px;padding:12px}
- .book-ribbon{padding:10px 16px}
+.flower-detail-screen .book-turn-sheet.turn-forward { left: 50%; transform-origin: left center; }
+.flower-detail-screen .book-turn-sheet.turn-backward { left: 3.2%; transform-origin: right center; }
+.flower-detail-screen .book-turn-sheet > .book-page {
+  position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden;
+  background: linear-gradient(90deg, #ecd4ac, #fff0d3 12%, #fff4dc 85%, #efdab7);
+  box-shadow: 0 2px 12px #67431a44;
 }
-
-/* Give long section labels room inside the visible part of the button art. */
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : タブとしおりの位置・選択表示を整える
- * ================================== */
-.book-ribbon{display:inline-grid;place-items:center;box-sizing:border-box;width:max-content;max-width:100%;min-width:min(100%,220px);min-height:72px;aspect-ratio:3;padding:18px 36px;text-align:center;line-height:1.4;overflow-wrap:anywhere;letter-spacing:.06em}
-/* === [ 担当 : 250056 斎藤永聖 ] ===
- * 処理内容 : 画面サイズなどの条件に合わせて表示を調整する
- * ================================== */
-@media(orientation:landscape) and (max-height:480px){.book-ribbon{min-width:min(100%,200px);min-height:64px;padding:16px 32px;font-size:14px}}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 本とページの見た目・重なりを整える
- * ================================== */
-.book-header .book-back {
-  width: 140px;
-  max-width: 100%;
-  min-height: 44px;
-  flex-shrink: 0;
-  font-size: 14px;
-}
-
-/* Keep the navigation visible and allow long descriptions to scroll. */
-@media (min-height: 481px) {
-  .flower-book { min-height: 0; overflow: hidden; }
-  .book-header { justify-content: flex-start; }
-  .book-header .book-brand { margin-left: clamp(12px, 3vw, 48px); }
-  .book-header .book-tabs { margin-left: auto; }
-  .book-spread {
-    min-height: 0;
-    flex: 1 1 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    touch-action: pan-y;
-    scrollbar-width: thin;
-    scrollbar-color: #a77d3e #eddbbb;
-  }
-  .book-page { align-self: start; padding-bottom: 32px; }
+.flower-detail-screen .book-turn-back { transform: rotateY(180deg); }
+.flower-detail-screen .book-turn-sheet button:disabled { opacity: 1; }
+@media (max-height: 480px) {
+  .flower-detail-screen .book-page { padding-inline: 1cqw; }
+  .flower-detail-screen .book-page-title { margin-bottom: 1.6cqh; }
+  .flower-detail-screen .book-skill-description { margin-block: 2cqh; }
+  .flower-detail-screen .book-page-arrow { font-size: 28px; }
+  .flower-detail-screen .book-left .book-page-scroll { gap: 1cqh; }
 }

@@ -3,7 +3,7 @@
  * 学籍番号：250082、250056、250116
  * 氏名：武田優人、斎藤永聖、中村伊安
  * ================================== */
-import { deferSceneLoading, waitForSceneReveal, returnWithLoading } from '../utils/ui/scene-loading';
+import { deferSceneLoading, waitForSceneReveal, returnWithLoading, trackSceneLoading } from '../utils/ui/scene-loading';
 import trainingButton from '../assets/ui/training_button_wood.png'
 import pageTurnSound from '../assets/audio/encyclopedia/page-turn-firefly.wav'
 import { playSe } from '../audio/BgmManager'
@@ -19,7 +19,7 @@ import { SCENE_KEYS } from './sceneKeys'
 import { BACK_BUTTON_POSITION, getTextStyle } from '../utils/ui'
 import { prototypeFlowers, contractPreview } from './encyclopedia/contractPreview'
 import type { PrototypeFlower } from './encyclopedia/contractPreview'
-import { mountFlowerDetail } from './encyclopedia/FlowerDetailView'
+import { mountFlowerDetail, prepareFlowerDetailAssets } from './encyclopedia/FlowerDetailView'
 import { navigateToTownOutdoor } from './HomeScene/townMapNavigation'
 import '../display/encyclopedia-buttons.css'
 
@@ -71,7 +71,7 @@ export class EncyclopediaScene extends Phaser.Scene {
   this.returnToTraining = data.returnToTraining === true && (this.scene.isActive(SCENE_KEYS.TRAINING) || this.scene.isPaused(SCENE_KEYS.TRAINING))
   this.trainingFlowerId = this.returnToTraining ? data.flowerId : undefined
   this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.loadToken++; this.closeDetail(); this.closeBook() })
-  void this.loadOwned()
+  trackSceneLoading(this, Promise.all([this.loadOwned(), prepareFlowerDetailAssets()]))
  }
  /* === [ 担当 : 250056 斎藤永聖 ] ===
   * 処理内容 : 位置と文字サイズを指定し、折り返し付きの文字を生成する
@@ -171,7 +171,9 @@ export class EncyclopediaScene extends Phaser.Scene {
  private detail(flower:PrototypeFlower): void {
   this.closeDetail()
   this.input.enabled = false
-  this.detailCleanup = mountFlowerDetail(flower, {
+  const loaded = deferSceneLoading(this)
+  const cleanup = mountFlowerDetail(flower, {
+   onReady: loaded,
    owned: this.visibleOwned.has(flower.id), testMode:this.testMode,
    backLabel: this.returnToTraining ? '‹ 育成に戻る' : undefined,
    unknownUrl: unknownFlowers[flower.season].url,
@@ -180,9 +182,12 @@ export class EncyclopediaScene extends Phaser.Scene {
     if (this.returnToTraining && this.scene.isPaused(SCENE_KEYS.TRAINING)) returnWithLoading(this, SCENE_KEYS.TRAINING)
     else this.list()
    },
-   onHome: () => { this.closeDetail(); this.returnToTownMap() },
    onContract: () => contractPreview.contract(flower.id),
   })
+  /* 画像の読み込み中に閉じた場合も、ロードの待機を解除する。
+   * 表示が終わった後に呼ばれても、同じ完了通知を安全に使える。
+   */
+  this.detailCleanup = () => { cleanup(); loaded() }
  }
  /* === [ 担当 : 250056 斎藤永聖 ] ===
   * 処理内容 : 図鑑の仮契約状態を初期化するか確認する
