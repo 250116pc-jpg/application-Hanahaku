@@ -29,7 +29,7 @@
 .flower-book-screen.flower-detail-screen .flower-book {
   position: absolute; left: 10.5cqw; top: 18cqh; width: 79cqw; height: 76cqh;
   min-height: 0; max-height: none; padding: 0; margin: 0; border: 0; outline: 0; border-radius: 0;
-  background: none; box-shadow: none; perspective: 3000px; isolation: isolate;
+  background: none; box-shadow: none; isolation: isolate;
 }
 .flower-detail-screen .book-paper-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .flower-detail-screen .book-spread {
@@ -176,24 +176,30 @@
 .flower-detail-screen button:disabled { opacity: .5; cursor: default; }
 .flower-detail-screen :focus-visible { outline: 2px solid #d3a553; outline-offset: 3px; }
 
-/* 本文を載せた紙の表裏を、背表紙の位置で回転させる。
+/* 本文を載せた紙を背表紙へ寄せ、裏面を反対側へ広げる。
  * アニメーション用の複製には入力を付けず、終了後に表示先へ置き換える。
  */
 .flower-detail-screen .book-page-preview { z-index: 1; visibility: hidden; }
 .flower-detail-screen .book-page-preview.reveal-right { visibility: visible; clip-path: inset(0 0 0 50%); }
 .flower-detail-screen .book-page-preview.reveal-left { visibility: visible; clip-path: inset(0 50% 0 0); }
+/* 紙は本の内枠に合わせ、背景も同じ本の画像から表示する。
+ * 倍率と位置は紙の幅44.7%・高さ82.5%から求め、文字の元の寸法を保つ。
+ */
 .flower-detail-screen .book-turn-sheet {
-  position: absolute; top: 9%; bottom: 10%; width: 46.8%; z-index: 3;
-  transform-style: preserve-3d; pointer-events: none;
+  position: absolute; top: 5.5%; bottom: 12%; width: 44.7%; z-index: 3;
+  pointer-events: none; overflow: hidden;
+  background: #fff0d3 url('../../assets/ui/flower_detail_book.png') var(--turn-paper-x) 31.428571% / 223.713647% 121.212121% no-repeat;
+  box-shadow: 0 3px 12px #67431a44;
 }
-.flower-detail-screen .book-turn-sheet.turn-forward { left: 50%; transform-origin: left center; }
-.flower-detail-screen .book-turn-sheet.turn-backward { left: 3.2%; transform-origin: right center; }
+.flower-detail-screen .book-turn-sheet.turn-forward { left: 50%; transform-origin: left center; --turn-paper-x: 90.415913%; }
+.flower-detail-screen .book-turn-sheet.turn-backward { left: 5.3%; transform-origin: right center; --turn-paper-x: 9.584087%; }
+.flower-detail-screen .book-turn-sheet.turn-forward.show-back { left: 5.3%; transform-origin: right center; --turn-paper-x: 9.584087%; }
+.flower-detail-screen .book-turn-sheet.turn-backward.show-back { left: 50%; transform-origin: left center; --turn-paper-x: 90.415913%; }
 .flower-detail-screen .book-turn-sheet > .book-page {
-  position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden;
-  background: linear-gradient(90deg, #ecd4ac, #fff0d3 12%, #fff4dc 85%, #efdab7);
-  box-shadow: 0 2px 12px #67431a44;
+  position: absolute; top: 4.242424%; left: 0; width: 104.697987%; height: 98.181818%;
+  background: none; box-shadow: none;
 }
-.flower-detail-screen .book-turn-back { transform: rotateY(180deg); }
+.flower-detail-screen .book-turn-sheet > .book-left { left: -4.697987%; }
 .flower-detail-screen .book-turn-sheet button:disabled { opacity: 1; }
 @media (max-height: 480px) {
   .flower-detail-screen .book-page { padding-inline: 1cqw; }

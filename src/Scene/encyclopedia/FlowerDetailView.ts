@@ -224,7 +224,7 @@ export function mountFlowerDetail(flower: PrototypeFlower, options: DetailOption
     return spread;
   }
 
-  /* めくる紙の表裏と移動先を重ね、背表紙を軸に回転させる。
+  /* 図鑑のように紙をしならせ、背表紙へ寄せてから反対側へ広げる。
    * 描画が揃ってから動かし、連打・画面離脱・動きを抑える設定にも対応する。
    */
   async function turnPage(target: DetailPage): Promise<void> {
@@ -253,6 +253,7 @@ export function mountFlowerDetail(flower: PrototypeFlower, options: DetailOption
         const front = frontSource.cloneNode(true) as HTMLElement;
         const back = backSource.cloneNode(true) as HTMLElement;
         front.classList.add('book-turn-front');back.classList.add('book-turn-back');
+        back.hidden = true;
         for (const face of [front, back]) {
           face.querySelectorAll<HTMLButtonElement>('button').forEach(button => { button.disabled = true; });
           face.querySelectorAll('[tabindex]').forEach(element => element.removeAttribute('tabindex'));
@@ -263,9 +264,30 @@ export function mountFlowerDetail(flower: PrototypeFlower, options: DetailOption
         for (const [source, face] of [[frontSource, front], [backSource, back]]) {
           face.querySelector('.book-page-scroll')!.scrollTop = source.querySelector('.book-page-scroll')!.scrollTop;
         }
-        animation = sheet.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${forward ? -180 : 180}deg)` }], {
-          duration: 560, easing: 'cubic-bezier(.35,.02,.2,1)', fill: 'forwards',
-        });
+        /* 紙の幅を縮めながら端を少し持ち上げ、硬い板のような回転を避ける。
+         * 背表紙で紙の裏面へ切り替え、最後は元の幅と角度に戻す。
+         */
+        const curlDirection = forward ? -1 : 1;
+        animation = sheet.animate([
+          { transform: 'skewY(0deg) scaleX(1)' },
+          { transform: `skewY(${curlDirection * 2}deg) scaleX(.85)` },
+          { transform: `skewY(${curlDirection * 5}deg) scaleX(.55)` },
+          { transform: `skewY(${curlDirection * 10}deg) scaleX(.22)` },
+          { transform: `skewY(${curlDirection * 15}deg) scaleX(0)` },
+        ], { duration: 250, easing: 'ease-in', fill: 'forwards' });
+        await animation.finished;
+        if (disposed) return;
+        animation.cancel();
+        front.hidden = true;
+        back.hidden = false;
+        sheet.classList.add('show-back');
+        animation = sheet.animate([
+          { transform: `skewY(${-curlDirection * 15}deg) scaleX(0)` },
+          { transform: `skewY(${-curlDirection * 10}deg) scaleX(.22)` },
+          { transform: `skewY(${-curlDirection * 5}deg) scaleX(.55)` },
+          { transform: `skewY(${-curlDirection * 2}deg) scaleX(.85)` },
+          { transform: 'skewY(0deg) scaleX(1)' },
+        ], { duration: 250, easing: 'ease-out', fill: 'forwards' });
         await animation.finished;
         sheet.remove();
       }
