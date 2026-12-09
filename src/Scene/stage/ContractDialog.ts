@@ -1,255 +1,363 @@
-import { enableSceneUiLayout, registerButton } from '../../utils/ui/layout';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250056、250116
  * 氏名：武田優人、斎藤永聖、中村伊安
  * ================================== */
-import { transitionWithLoading, trackSceneLoading } from '../../utils/ui/scene-loading';
 import Phaser from 'phaser';
+import { createFittedContainer, createImageButton, applySmoothDisplay, smoothText, FONT_FAMILY, HEADING_FONT_FAMILY } from '../../utils/ui';
+import { enableSceneUiLayout } from '../../utils/ui/layout';
+import { trackSceneLoading } from '../../utils/ui/scene-loading';
 import { playSe, stopBgm } from '../../audio/BgmManager';
 import type { PrototypeFlower } from '../encyclopedia/contractPreview';
-
 import { SCENE_KEYS } from '../sceneKeys';
 import { requestShop } from '../shop/ShopApi';
 import { getShopItemImageUrl } from '../shop/assets';
 import { completeStage } from './StageProgress';
 import { prepareFlowerContract, readFlowerContracts } from './flowerContracts';
-import contractBackground from '../../assets/images/background/auth-meadow.png';
 import { loadFormation } from '../../form/formationStorage';
+import fallbackBackground from '../../assets/stage/flower_ruins/sanctuary-twilight.png';
+import woodButton from '../../assets/ui/training_button_wood.png';
+import smallButton from '../../assets/ui/story_button_wood_small.png';
+import contractButton from '../../assets/ui/contract_button_wood.png';
 
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : 契約操作・消費・結果遷移を定義する
- * ================================== */
 const potionId = 12;
 const potionTexture = 'contract-treatment-potion';
+const stageBackgrounds = import.meta.glob('../../assets/stage/area1/background-*.png', {
+  eager: true, query: '?url', import: 'default',
+}) as Record<string, string>;
+const skillImages = import.meta.glob('../../assets/skill/*.png', {
+  eager: true, query: '?url', import: 'default',
+}) as Record<string, string>;
 
 interface ContractSceneData {
   flower: PrototypeFlower;
   stageId: number;
   stageNumber?: string;
+  rewardRunId?: string;
 }
 
 export class ContractScene extends Phaser.Scene {
-  /* === [ 担当 : 250116 中村伊安 ] ===
-   * 処理内容 : 初期状態と画面キーを設定する
-   * ================================== */
+  private contractData!: ContractSceneData;
+  private backgroundKey = '';
+
   constructor() { super(SCENE_KEYS.CONTRACT); }
 
-  /* === [ 担当 : 250116 中村伊安 ] ===
-   * 処理内容 : 使用する画像・音声を読み込む
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 救出した花と、直前のステージに対応する背景を受け取る
    * ================================== */
-  preload(): void {
-    if (!this.textures.exists(potionTexture)) this.load.image(potionTexture, getShopItemImageUrl(potionId));
-    if (!this.textures.exists('contract-background')) this.load.image('contract-background', contractBackground);
+  init(data: ContractSceneData): void {
+    this.contractData = data;
+    this.backgroundKey = 'contract-background-' + data.stageId;
   }
 
-  create(data: ContractSceneData): void {
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : ステージ背景・花・スキルアイコンと木目ボタンを読み込む
+   * ================================== */
+  preload(): void {
+    const { flower, stageId } = this.contractData;
+    const index = [2, 4, 6, 8, 10].indexOf(stageId) + 1;
+    const background = index === 5 ? fallbackBackground
+      : stageBackgrounds['../../assets/stage/area1/background-' + index + '.png'] ?? fallbackBackground;
+    if (!this.textures.exists(this.backgroundKey)) this.load.image(this.backgroundKey, background);
+    if (!this.textures.exists(flower.key)) this.load.image(flower.key, flower.url);
+    if (!this.textures.exists(potionTexture)) this.load.image(potionTexture, getShopItemImageUrl(potionId));
+    if (!this.textures.exists('contract-wood')) this.load.image('contract-wood', woodButton);
+    if (!this.textures.exists('contract-small')) this.load.image('contract-small', smallButton);
+    if (!this.textures.exists('contract-primary')) this.load.image('contract-primary', contractButton);
+    const icon = flower.skill?.icon;
+    const iconUrl = skillImages['../../assets/skill/' + icon + '.png'];
+    if (iconUrl && !this.textures.exists('contract-skill-' + icon)) this.load.image('contract-skill-' + icon, iconUrl);
+  }
+
+  create(): void {
     enableSceneUiLayout(this);
-    /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
-     * 処理内容 : 救出した花・契約状況・素材所持数の状態を準備する
-     * ================================== */
-    const scene = this;
-    stopBgm(scene);
-    playSe(scene, 'stage-clear', 0.75);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.sound.stopByKey('stage-clear'));
-    const { flower, stageId, stageNumber } = data;
+    const { flower, stageId, stageNumber, rewardRunId } = this.contractData;
     const owned = Boolean(readFlowerContracts()[flower.id]);
     let count: number | undefined;
     let contractMessage: string | undefined;
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 契約画面を覆う背景と表示部品の生成処理を作る
+    let busy = false;
+    let active = true;
+    let detailsOpen = false;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { active = false; });
+    stopBgm(this);
+    playSe(this, 'stage-clear', 0.75);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.sound.stopByKey('stage-clear'));
+
+    /* === [ 担当 : 250082 武田優人 ] ===
+     * 処理内容 : ボタン画像の余白を除き、画面と文字を滑らかに表示する
      * ================================== */
-    const dialog = scene.add.container().setDepth(5000);
-     const { width, height } = scene.scale;
-     dialog.add(scene.add.image(width / 2, height / 2, 'contract-background').setDisplaySize(width, height));
-     dialog.add(scene.add.rectangle(width / 2, height / 2, width, height, 0x08111e, 0.48).setInteractive());
-
-    const panel = (x: number, y: number, width: number, height: number, fill = 0x142235) => {
-      const frame = scene.add.graphics({ x, y });
-      frame.fillStyle(fill, 0.96).fillRoundedRect(0, 0, width, height, 10);
-      frame.lineStyle(2, 0xe0bd7e).strokeRoundedRect(0, 0, width, height, 10);
-      frame.lineStyle(1, 0x997947).strokeRoundedRect(5, 5, width - 10, height - 10, 6);
-      for (const [cx, cy] of [[8, 8], [width - 8, 8], [8, height - 8], [width - 8, height - 8]]) {
-        frame.fillStyle(0xe0bd7e).fillPoints([
-          { x: cx, y: cy - 5 }, { x: cx + 5, y: cy },
-          { x: cx, y: cy + 5 }, { x: cx - 5, y: cy },
-        ], true);
-      }
-      dialog.add(frame);
-      return frame;
-    };
-
-    const text = (x: number, y: number, value: string, size: number, wrap?: number) => {
-      const label = scene.add.text(x, y, value, {
-        fontFamily: '"Yu Mincho", "Meiryo", serif', fontSize: size,
-        color: '#fff1d7', wordWrap: wrap ? { width: wrap, useAdvancedWrap: true } : undefined,
-      });
-      dialog.add(label);
+    const frames: Array<[string, number, number, number, number]> = [
+      ['contract-wood', 25, 122, 2122, 459],
+      ['contract-small', 295, 151, 1433, 461],
+      ['contract-primary', 8, 92, 2156, 502],
+    ];
+    frames.forEach(([key, x, y, width, height]) => {
+      const texture = this.textures.get(key);
+      if (!texture.has('ui')) texture.add('ui', 0, x, y, width, height);
+    });
+    applySmoothDisplay(this, [this.backgroundKey, 'contract-wood', 'contract-small', 'contract-primary']);
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this);
+    });
+    const screen = createFittedContainer(this);
+    const text = (parent: Phaser.GameObjects.Container, x: number, y: number, value: string, size: number, heading = false) => {
+      const label = smoothText(this.add.text(x, y, value, {
+        fontFamily: heading ? HEADING_FONT_FAMILY : FONT_FAMILY, fontSize: size, color: '#fff3d8',
+        padding: { top: 4, bottom: 4, left: 3, right: 3 },
+        shadow: { offsetX: 0, offsetY: 2, color: '#151b1b', blur: 4, fill: true },
+      }).setOrigin(0.5));
+      parent.add(label);
       return label;
     };
 
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 契約画面の見出しと救出した花の画像を配置する
+    /* === [ 担当 : 250082 武田優人 ] ===
+     * 処理内容 : 戦っていた場所を背景に残し、救出した花を中央に見せる
      * ================================== */
-    panel(30, 29, 350, 64);
-    text(55, 43, '✿  花と契約する', 30);
-    const glow = scene.add.graphics({ x: 450, y: 407 });
-    glow.fillStyle(0xffce97, 0.12).fillEllipse(0, 0, 240, 38);
-    glow.lineStyle(2, 0xffdfac, 0.8).strokeEllipse(0, 0, 174, 26);
-    glow.lineStyle(1, 0xffdfac, 0.45).strokeEllipse(0, 0, 216, 34);
-    const flowerArt = scene.add.image(450, 394, flower.key).setOrigin(0.5, 1);
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 花の全身画像と詳細欄の肖像画像を表示枠へ配置する
-     * ================================== */
-    flowerArt.setScale(190 / Math.max(flowerArt.width, flowerArt.height));
-    dialog.add([glow, flowerArt]);
+    screen.add(this.add.image(640, 360, this.backgroundKey).setDisplaySize(1280, 720));
+    screen.add(this.add.rectangle(640, 360, 1280, 720, 0x10191b, 0.35));
+    text(screen, 640, 43, '花との契約', 39, true);
+    const decoration = this.add.graphics().lineStyle(1, 0xd7b676, 0.8);
+    decoration.lineBetween(530, 82, 615, 82).lineBetween(665, 82, 750, 82);
+    decoration.fillStyle(0xd7b676, 0.9).fillEllipse(634, 80, 12, 5).fillEllipse(646, 84, 12, 5);
+    screen.add(decoration);
+    text(screen, 640, 117, flower.name, 36, true);
+    text(screen, 640, 160, flower.season + 'の花 ・ ' + (flower.element ? flower.element + '属性' : '属性未設定'), 18);
 
-    panel(800, 112, 447, 354);
-    panel(822, 134, 112, 112, 0x1c3047);
-    const portrait = scene.add.image(878, 190, flower.key);
-    portrait.setScale(88 / Math.max(portrait.width, portrait.height));
-    dialog.add(portrait);
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 花の名前・説明・スキル情報を表示する
+    const glow = this.add.graphics({ x: 640, y: 420 });
+    glow.fillStyle(0xf5d391, 0.09).fillEllipse(0, 0, 280, 42);
+    glow.lineStyle(1.5, 0xf5d391, 0.7).strokeEllipse(0, 0, 234, 28);
+    glow.lineStyle(1, 0xf5d391, 0.4).strokeEllipse(0, 0, 266, 38);
+    screen.add(glow);
+    const flowerArt = this.add.image(640, 411, flower.key).setOrigin(0.5, 1).setName('contract-flower');
+    flowerArt.setScale(238 / Math.max(flowerArt.width, flowerArt.height));
+    screen.add(flowerArt);
+    this.tweens.add({ targets: flowerArt, y: 405, duration: 1800, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+
+    /* === [ 担当 : 250082 武田優人 ] ===
+     * 処理内容 : スキル名だけを表示し、長い説明は詳細ボタンで開く
      * ================================== */
-    text(951, 136, flower.name, 28);
-    text(951, 181, `${flower.season}の花　${flower.element ?? '属性未設定'}`, 17);
-    text(951, 212, owned ? '契約済み' : '新しい出会い', 16).setColor('#d9bb82');
-    const divider = scene.add.graphics();
-    divider.lineStyle(1, 0xd9bb82).lineBetween(822, 263, 1224, 263);
-    dialog.add(divider);
-    text(824, 277, '契約で得られる力', 20);
     const skill = flower.skill;
-    // スキル名の改行数に合わせて説明を流し、長文でも文字サイズを保つ。
-    const skillInfo = document.createElement('section');
-    skillInfo.setAttribute('aria-label', '契約で得られる力');
-    skillInfo.tabIndex = 0;
-    Object.assign(skillInfo.style, {
-      width: '397px', height: '136px', boxSizing: 'border-box',
-      overflowY: 'auto', overflowX: 'hidden', scrollbarGutter: 'stable',
-      paddingRight: '10px', color: '#fff1d7',
-      fontFamily: '"Yu Mincho", "Meiryo", serif',
-      overflowWrap: 'anywhere', wordBreak: 'normal',
-      touchAction: 'pan-y', overscrollBehavior: 'contain', pointerEvents: 'auto',
-    });
-    const skillName = document.createElement('div');
-    skillName.textContent = skill ? `${skill.name}　〔${skill.category}〕` : 'スキル情報なし';
-    Object.assign(skillName.style, { fontSize: '19px', lineHeight: '1.5', fontWeight: 'bold', whiteSpace: 'pre-wrap' });
-    skillInfo.append(skillName);
-    if (skill) {
+    screen.add(this.add.rectangle(640, 472, 844, 62, 0x18211e, 0.76).setStrokeStyle(1, 0xc7a466, 0.45));
+    const iconKey = 'contract-skill-' + skill?.icon;
+    if (skill && this.textures.exists(iconKey)) {
+      screen.add(this.add.image(264, 472, iconKey).setDisplaySize(42, 42).setName('contract-skill-icon'));
+    } else {
+      screen.add(this.add.rectangle(264, 472, 42, 42, 0x26332b).setStrokeStyle(1, 0xc7a466, 0.7));
+      text(screen, 264, 472, '✦', 25).setColor('#dec18a').setName('contract-skill-placeholder');
+    }
+    const skillName = text(screen, 307, 472, skill?.name ?? 'スキル情報なし', 23);
+    skillName.setOrigin(0, 0.5).setWordWrapWidth(565, true).setLineSpacing(2);
+    if (skillName.height > 60) skillName.setFontSize(19);
+
+    let detailDialog: Phaser.GameObjects.Container | undefined;
+    let detailText: Phaser.GameObjects.DOMElement | undefined;
+    const closeDetails = () => {
+      detailText?.destroy();
+      detailText = undefined;
+      detailDialog?.destroy();
+      detailDialog = undefined;
+      detailsOpen = false;
+    };
+    const openDetails = () => {
+      if (busy || detailsOpen || !skill) return;
+      detailsOpen = true;
+      detailDialog = this.add.container();
+      screen.add(detailDialog);
+      const shade = this.add.rectangle(640, 360, 1280, 720, 0x071013, 0.7).setInteractive();
+      shade.on('pointerup', closeDetails);
+      detailDialog.add(shade);
+      detailDialog.add(this.add.rectangle(640, 358, 840, 434, 0xf8edd7).setStrokeStyle(2, 0xc49b53).setInteractive());
+      text(detailDialog, 640, 179, '契約で得られる力', 26, true).setColor('#25352e').setShadow(0, 0, '#000000', 0);
+      detailDialog.add(this.add.rectangle(640, 211, 744, 1, 0xb88b48, 0.65));
+      /* === [ 担当 : 250082 武田優人 ] ===
+       * 処理内容 : 長い説明はスクロールさせ、読みやすい文字サイズを保つ
+       * ================================== */
+      const content = document.createElement('section');
+      content.setAttribute('aria-label', '契約で得られる力');
+      content.tabIndex = 0;
+      Object.assign(content.style, {
+        width: '728px', height: '246px', overflowY: 'auto', boxSizing: 'border-box',
+        padding: '6px 14px 12px 4px', color: '#25352e', fontFamily: FONT_FAMILY,
+        fontSize: '21px', lineHeight: '1.75', overflowWrap: 'anywhere',
+        touchAction: 'pan-y', overscrollBehavior: 'contain', scrollbarWidth: 'thin',
+        scrollbarColor: '#af8444 #eadeca',
+      });
+      const title = document.createElement('h2');
+      title.textContent = skill.name;
+      Object.assign(title.style, { margin: '0 0 14px', fontSize: '26px', lineHeight: '1.5' });
       const description = document.createElement('p');
       description.textContent = skill.descriptionLevel1 ?? skill.description;
-      Object.assign(description.style, { margin: '10px 0 0', fontSize: '16px', lineHeight: '1.65', whiteSpace: 'pre-wrap' });
-      skillInfo.append(description);
-    }
-    const skillDetails = scene.add.dom(824, 312, skillInfo).setOrigin(0);
-    dialog.add(skillDetails);
+      Object.assign(description.style, { margin: '0 0 12px', whiteSpace: 'pre-wrap' });
+      const metadata = document.createElement('p');
+      metadata.textContent = '消費MP ' + (skill.mp ?? '―') + '　｜　CT ' + (skill.cooldown === null ? '―' : skill.cooldown + '秒');
+      Object.assign(metadata.style, { margin: '0', fontSize: '18px', color: '#6f6049' });
+      content.append(title, description, metadata);
+      detailText = this.add.dom(640, 227, content).setOrigin(0.5, 0);
+      detailDialog.add(detailText);
+      createImageButton(this, {
+        x: 640, y: 527, width: 190, height: 78, imageHeight: 50, texture: 'contract-small', frame: 'ui',
+        label: '閉じる', layoutId: 'ContractScene.details-close', parent: detailDialog,
+        textStyle: { fontSize: 22, resolution: 2 }, onClick: closeDetails,
+      });
+    };
+    this.input.keyboard?.on('keydown-ESC', closeDetails);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown-ESC', closeDetails);
+      closeDetails();
+    });
+    const details = createImageButton(this, {
+      x: 984, y: 472, width: 126, height: 64, imageHeight: 43, texture: 'contract-small', frame: 'ui',
+      label: '詳細 ›', layoutId: 'ContractScene.details', parent: screen, enabled: Boolean(skill),
+      textStyle: { fontSize: 21, resolution: 2 }, hoverTint: 0xffe4ac,
+      canActivate: () => !busy && !detailsOpen, onClick: openDetails,
+    });
 
-    panel(30, 491, 743, 150);
-    text(55, 514, 'この花と契約を結びますか？', 28);
-    const message = text(55, 575, owned
-      ? '治療薬を1つ使い、花片を1つ受け取ります。'
-      : '治療薬を1つ使い、花と契約します。', 18, 685);
-
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : クリック・キー操作と終了時の後片付けを設定する
+    /* === [ 担当 : 250082 武田優人 ] ===
+     * 処理内容 : 治療薬の消費数と契約する・しないの選択肢を下部にまとめる
      * ================================== */
-    const button = (y: number, label: string, primary: boolean, action: () => void) => {
-      const background = panel(822, y, 403, 60, primary ? 0x244a76 : 0x142235);
-      const hit = scene.add.rectangle(1023.5, y + 30, 403, 60, 0xffffff, 0.01)
-        .setInteractive({ useHandCursor: true });
-      dialog.add(hit);
-      const caption = text(1023.5, y + (primary ? 17 : 30), label, primary ? 18 : 23).setOrigin(0.5);
-      hit.on('pointerover', () => hit.setAlpha(0.13));
-      hit.on('pointerout', () => hit.setAlpha(0.01));
-      hit.on('pointerup', action);
-      registerButton(scene, `ContractScene.${primary ? "confirm" : "cancel"}`, [background, hit, caption], { x: 1023.5, y: y + 30 });
-      return { hit, caption };
+    screen.add(this.add.rectangle(640, 618, 1280, 204, 0x17201e, 0.88));
+    screen.add(this.add.rectangle(640, 516, 1280, 1, 0xd7b676, 0.75));
+    text(screen, 640, 544, 'この花と契約しますか？', 26, true);
+    const potion = this.add.image(373, 583, potionTexture);
+    potion.setScale(48 / Math.max(potion.width, potion.height));
+    screen.add(potion);
+    text(screen, 497, 583, '治療薬 ×1 を使用', 20);
+    screen.add(this.add.rectangle(642, 583, 1, 22, 0xd7b676, 0.55));
+    const countLabel = text(screen, 813, 583, '所持数を確認中…', 20).setName('contract-potion-count');
+    const initialMessage = owned ? '契約済みの花は花片 ×1 を獲得します。クリア報酬も受け取れます。'
+      : 'どちらを選んでもクリア報酬を受け取れます';
+    const message = text(screen, 640, 697, initialMessage, 15).setName('contract-message');
+    message.setWordWrapWidth(1120, true);
+
+    /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 / 250116 中村伊安 ] ===
+     * 処理内容 : 契約の有無にかかわらずクリア結果を保存してリザルトへ進む
+     * ================================== */
+    const finish = async (contracted: boolean) => {
+      const completion = await completeStage(stageId, rewardRunId);
+      if (!active) return;
+      this.scene.start(SCENE_KEYS.RESULT, {
+        ...completion, stageId, stageNumber, victory: true,
+        contractMessage: contracted ? contractMessage : undefined,
+        fromContract: true, formation: loadFormation(),
+      });
+    };
+    const yes = createImageButton(this, {
+      x: 840, y: 644, width: 340, height: 84, imageHeight: 62, texture: 'contract-primary', frame: 'ui',
+      label: '契約する', layoutId: 'ContractScene.confirm', parent: screen,
+      textStyle: { fontSize: 27, resolution: 2 }, hoverTint: 0xffe8bc,
+      canActivate: () => !busy && !detailsOpen && ((count ?? 0) > 0 || Boolean(contractMessage)),
+      onClick: () => { void confirm(); },
+    });
+    const no = createImageButton(this, {
+      x: 440, y: 644, width: 340, height: 84, imageHeight: 62, texture: 'contract-wood', frame: 'ui',
+      label: '契約しない', layoutId: 'ContractScene.cancel', parent: screen,
+      textStyle: { fontSize: 27, resolution: 2 }, hoverTint: 0xffe4ac,
+      canActivate: () => !busy && !detailsOpen && !contractMessage,
+      onClick: () => { void decline(); },
+    });
+    yes.hit.setName('flower-contract-confirm');
+    no.hit.setName('flower-contract-decline');
+
+    /* === [ 担当 : 250082 武田優人 ] ===
+     * 処理内容 : 所持数の取得前・治療薬不足・通信中には契約ボタンを無効にする
+     * ================================== */
+    const updateControls = () => {
+      const canConfirm = !busy && ((count ?? 0) > 0 || Boolean(contractMessage));
+      const states = [[yes, canConfirm], [no, !busy && !contractMessage], [details, !busy && Boolean(skill)]] as const;
+      states.forEach(([button, enabled]) => {
+        button.image.clearTint().setAlpha(enabled ? 1 : 0.4);
+        button.label.setAlpha(enabled ? 1 : 0.5);
+        if (enabled) button.hit.setInteractive({ useHandCursor: true });
+        else button.hit.disableInteractive();
+      });
+      countLabel.setText(count === undefined ? '所持数を確認できません'
+        : contractMessage ? '使用後の所持数 ' + count
+        : '所持数 ' + count + ' → ' + Math.max(0, count - 1) + (count === 0 ? '（不足）' : ''));
     };
 
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 / 250116 中村伊安 ] ===
-     * 処理内容 : ボタン操作に応じて画面を切り替える
+     * 処理内容 : 治療薬を消費して契約し、成功後にクリア報酬を受け取る
      * ================================== */
-    let busy = false;
-    const finish = async (contracted: boolean) => {
-      const completion = await completeStage(stageId);
-      if (!contracted) {
-        transitionWithLoading(this, SCENE_KEYS.SELECT_STAGE, { areaId: 1, clearReward: completion.reward });
-        return;
-      }
-      this.scene.start(SCENE_KEYS.RESULT, {
-        ...completion, stageId, stageNumber, victory: true, contractMessage, fromContract: true,
-        formation: loadFormation(),
-      });
-    };
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : 必要なデータを取得して画面へ反映する
-     * ================================== */
-    const yes = button(491, 'はい ・ 治療薬 ×1', true, async () => {
-      if (busy || (contractMessage === undefined && (count ?? 0) < 1)) return;
+    const confirm = async () => {
+      if (busy || detailsOpen || (contractMessage === undefined && (count ?? 0) < 1)) return;
       busy = true;
-      playSe(scene, 'flower-contract-confirm', 0.4);
+      updateControls();
+      playSe(this, 'flower-contract-confirm', 0.4);
       message.setText('契約を確認中…').setColor('#fff1d7');
       try {
         if (!contractMessage) {
           const state = await requestShop('contract', potionId, 1, flower.id);
+          if (!active) return;
           let localOutcome: 'new' | 'duplicate' = 'new';
-          // Keep the existing encyclopedia and duplicate counters in sync after DB success.
+          /* === [ 担当 : 250082 武田優人 ] ===
+           * 処理内容 : DBで契約が成功してから端末側の契約記録も更新する
+           * ================================== */
           try { localOutcome = prepareFlowerContract(flower.id)(); }
-          catch { /* A browser storage failure must not repeat a completed contract. */ }
+          catch {
+            /* 端末保存に失敗しても、
+             * 成功済みの契約を再送しないよう
+             * DBの結果を優先して先へ進む。 */
+          }
           const outcome = state.contractOutcome ?? localOutcome;
           count = state.items[String(potionId)] ?? 0;
-          contractMessage = outcome === 'new'
-            ? `${flower.name}と契約しました`
-            : `${flower.name}の花片 ×1 を獲得しました`;
-          updateCount();
+          contractMessage = outcome === 'new' ? flower.name + 'と契約しました' : flower.name + 'の花片 ×1 を獲得しました';
+          updateControls();
+          message.setText(contractMessage + ' ／ クリア結果を保存中…');
         }
         await finish(true);
       } catch (error) {
+        if (!active) return;
         busy = false;
-        message.setText(error instanceof Error ? error.message : '契約できませんでした。').setColor('#ffbeae');
+        updateControls();
+        message.setText(error instanceof Error ? error.message : '契約できませんでした。').setColor('#ffc1b1');
       }
-    });
-    /* === [ 担当 : 250116 中村伊安 ] ===
-     * 処理内容 : クリック・キー操作と終了時の後片付けを設定する
-     * ================================== */
-    const icon = scene.add.image(855, 521, potionTexture);
-    icon.setScale(36 / Math.max(icon.width, icon.height));
-    dialog.add(icon);
-    const countLabel = text(1023.5, 533, '所持数を確認中…', 15).setOrigin(0.5);
-    registerButton(scene, 'ContractScene.confirm', [icon, countLabel], { x: 1023.5, y: 521 });
-    const updateCount = () => {
-      const canConfirm = (count ?? 0) > 0 || Boolean(contractMessage);
-      countLabel.setText(count === undefined ? '所持数を取得できません'
-        : contractMessage ? `使用後の所持数　${count}`
-        : `所持数　${count} → ${Math.max(0, count - 1)}${count === 0 ? '（不足）' : ''}`);
-      yes.caption.setAlpha(canConfirm ? 1 : 0.5);
-      if (canConfirm) yes.hit.setInteractive({ useHandCursor: true });
-      else yes.hit.disableInteractive();
     };
-    /* === [ 担当 : 250082 武田優人 / 250116 中村伊安 ] ===
-     * 処理内容 : 送信中の操作を無効にし、結果画面への移動を処理する
-     * ================================== */
-    yes.hit.setName('flower-contract-confirm');
-    yes.hit.disableInteractive();
-    yes.caption.setAlpha(0.5);
-    trackSceneLoading(this, requestShop().then(state => {
-      if (!this.sys.isActive()) return;
-      count = state.items[String(potionId)] ?? 0;
-      updateCount();
-    }).catch(() => { if (this.sys.isActive()) updateCount(); }));
-
-    const no = button(572, 'いいえ ・ 報酬だけ受け取る', false, async () => {
-      if (busy || contractMessage) return;
+    const decline = async () => {
+      if (busy || detailsOpen || contractMessage) return;
       busy = true;
-      playSe(scene, 'flower-contract-decline', 0.4);
+      updateControls();
+      playSe(this, 'flower-contract-decline', 0.4);
+      message.setText('クリア結果を保存中…').setColor('#fff1d7');
       try {
         await finish(false);
       } catch {
+        if (!active) return;
         busy = false;
-        message.setText('クリア結果を保存できませんでした。もう一度お試しください。').setColor('#ffbeae');
+        updateControls();
+        message.setText('クリア結果を保存できませんでした。もう一度お試しください。').setColor('#ffc1b1');
       }
-    });
-    no.hit.setName('flower-contract-decline');
+    };
+    updateControls();
+    countLabel.setText('所持数を確認中…');
+    trackSceneLoading(this, requestShop().then(state => {
+      if (!active) return;
+      count = state.items[String(potionId)] ?? 0;
+      updateControls();
+    }).catch(() => {
+      if (!active) return;
+      updateControls();
+      message.setText('所持数を取得できませんでした。契約せずに報酬を受け取ることはできます。').setColor('#ffc1b1');
+    }));
+  }
+
+  /* === [ 担当 : 250082 武田優人 ] ===
+   * 処理内容 : 文字更新後も、本文やボタンの文字を滑らかに描画する
+   * ================================== */
+  private refreshTextDisplay(): void {
+    const canvas = this.game.canvas;
+    if (canvas.style.imageRendering !== 'auto') canvas.style.imageRendering = 'auto';
+    const renderer = this.game.renderer;
+    const resolution = Math.max(2, window.devicePixelRatio || 1);
+    const visit = (object: Phaser.GameObjects.GameObject): void => {
+      if (object instanceof Phaser.GameObjects.Text) {
+        const source = object.texture.source[0];
+        const nearest = renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer
+          ? source.glTexture && source.glTexture.magFilter !== renderer.gl.LINEAR
+          : source.scaleMode !== Phaser.Textures.FilterMode.LINEAR;
+        if (object.style.resolution < resolution || nearest) smoothText(object);
+      } else if (object instanceof Phaser.GameObjects.Container) object.list.forEach(visit);
+    };
+    this.children.list.forEach(visit);
   }
 }

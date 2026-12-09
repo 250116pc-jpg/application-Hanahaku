@@ -326,7 +326,7 @@ export class StageScene extends Phaser.Scene {
     if (!flower || !this.rescued || this.isEnding || !this.canReachRescuePoint() || !this.scene.isActive() || this.physics.world.isPaused) return;
     this.isEnding = true;
     this.rescueGuide?.setPending();
-    transitionWithLoading(this, SCENE_KEYS.CONTRACT, { flower, stageId: this.stageId, stageNumber: this.stageNumber });
+    transitionWithLoading(this, SCENE_KEYS.CONTRACT, { flower, stageId: this.stageId, stageNumber: this.stageNumber, rewardRunId: this.rewardRunId });
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===
