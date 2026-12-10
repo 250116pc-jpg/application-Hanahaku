@@ -246,6 +246,7 @@ export class ContractScene extends Phaser.Scene {
       this.scene.start(SCENE_KEYS.RESULT, {
         ...completion, stageId, stageNumber, victory: true,
         contractMessage: contracted ? contractMessage : undefined,
+        contractFlowerId: flower.id, contracted,
         fromContract: true, formation: loadFormation(),
       });
     };
