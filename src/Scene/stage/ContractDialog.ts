@@ -96,6 +96,7 @@ export class ContractScene extends Phaser.Scene {
       if (!texture.has('ui')) texture.add('ui', 0, x, y, width, height);
     });
     applySmoothDisplay(this, [this.backgroundKey, 'contract-wood', 'contract-small', 'contract-primary']);
+    this.cameras.main.roundPixels = false;
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.refreshTextDisplay, this);
@@ -132,7 +133,13 @@ export class ContractScene extends Phaser.Scene {
     const flowerArt = this.add.image(640, 411, flower.key).setOrigin(0.5, 1).setName('contract-flower');
     flowerArt.setScale(238 / Math.max(flowerArt.width, flowerArt.height));
     screen.add(flowerArt);
-    this.tweens.add({ targets: flowerArt, y: 405, duration: 1800, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+    /* === [ 担当 : 250082 武田優人 ] ===
+     * 処理内容 : 花の小さな移動を滑らかに描き、上下の揺れを4pxに抑える
+     * ================================== */
+    const flowerFilter = flowerArt.texture.source[0].scaleMode;
+    flowerArt.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => flowerArt.texture.setFilter(flowerFilter));
+    this.tweens.add({ targets: flowerArt, y: 407, duration: 1800, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
 
     /* === [ 担当 : 250082 武田優人 ] ===
      * 処理内容 : スキル名だけを表示し、長い説明は詳細ボタンで開く
