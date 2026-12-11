@@ -158,7 +158,7 @@ export class StageScene extends Phaser.Scene {
       skillIcon06, skillIcon07, skillIcon08, skillIcon09, skillIcon10
     ].forEach((icon, index) => this.load.image(`flower-skill-${index + 1}`, icon));
     this.load.tilemapTiledJSON(this.mapKey, area1Maps[`../../assets/stage/area1/stage-1-${this.area1Index}.tmj`] ?? mapUrl);
-    if (isTutorialPreview) {
+    if (isBattlePreview) {
       // 確認用モードはDBやログインなしで試せる。通常プレイは従来のAPIを使用。
       this.cache.json.remove(`stage-data-${this.stageId}`);
       this.cache.json.add(`stage-data-${this.stageId}`, {

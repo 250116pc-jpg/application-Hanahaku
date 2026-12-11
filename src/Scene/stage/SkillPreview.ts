@@ -49,7 +49,7 @@ export function attachPreviewControls(
   const labels = ['炎', '守護', '光線', '追尾', '水', '紅葉', '強化', '弱化', '回復', '回避'];
   const cast = (id: number): void => {
     const skill = skills.get(id);
-    if (skill && player.reserveSkill()) player.useFlowerSkill(skill, targets);
+    if (skill && player.reserveSkill()) player.useFlowerSkill(skill, targets, id);
   };
   labels.forEach((label, index) => {
     scene.add.text(360 + index * 60, 170, `${(index + 1) % 10} ${label}`, {

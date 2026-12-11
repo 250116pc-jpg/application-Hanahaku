@@ -138,7 +138,7 @@ export class StageHUD {
       scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         this.player?.off('health-changed', onHealthChanged);
       });
-      this.player.setSkillVisualHandler((skill, phase, targets, area) => effects.play(skill, phase, targets, area));
+      this.player.setSkillVisualHandler((skill, phase, targets, area, cast) => effects.play(skill, phase, targets, area, cast));
     }
   }
 
@@ -844,7 +844,7 @@ export class StageHUD {
     this.flowerCooldownUntil.set(flower.id, battleNow(this.scene) + skill.cooldownSeconds * 1000);
     this.flowerCooldownDuration.set(flower.id, skill.cooldownSeconds * 1000);
     this.updateFlowerMp(index, flower);
-    if (!this.player.useFlowerSkill(skill, this.enemies)) {
+    if (!this.player.useFlowerSkill(skill, this.enemies, flower.id)) {
       this.player.cancelReservedSkill();
       this.flowerMp.set(flower.id, currentMp);
       this.flowerCooldownUntil.set(flower.id, cooldownUntil);

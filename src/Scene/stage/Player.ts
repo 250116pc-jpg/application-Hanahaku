@@ -46,11 +46,13 @@ export interface CombatTarget {
 }
 
 export type SkillVisualPhase = 'cast' | 'projectile' | 'buff' | 'charge' | 'impact' | 'heal';
+export type SkillCastVisual = { flowerId?: number; mapleRed?: boolean };
 export type SkillVisualHandler = (
   skill: ServerFlowerSkill,
   phase: SkillVisualPhase,
   targets: readonly CombatTarget[],
-  area: readonly (readonly number[])[]
+  area: readonly (readonly number[])[],
+  cast?: SkillCastVisual
 ) => void;
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
@@ -722,9 +724,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     skill: ServerFlowerSkill,
     phase: SkillVisualPhase,
     targets: readonly CombatTarget[] = [],
-    area: readonly (readonly number[])[] = skill.area
+    area: readonly (readonly number[])[] = skill.area,
+    cast?: SkillCastVisual
   ): void {
-    if (this.skillVisualHandler) this.skillVisualHandler(skill, phase, targets, area);
+    if (this.skillVisualHandler) this.skillVisualHandler(skill, phase, targets, area, cast);
     else this.showArea(area, phase === 'impact' ? 0xff5f61 : phase === 'charge' ? 0xffc247 : BUFF_EFFECT_COLOR);
   }
 
@@ -749,12 +752,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /* === [ 担当 : 250116 中村伊安 ] ===
    * 処理内容 : 花のスキル発動
    * ================================== */
-  public useFlowerSkill(skill: ServerFlowerSkill, targets: readonly CombatTarget[] = []): boolean {
+  public useFlowerSkill(skill: ServerFlowerSkill, targets: readonly CombatTarget[] = [], flowerId?: number): boolean {
     // スキルの種類ごとにアニメーションを変更
     if (!this.playSkillAnimation(skill.type === 'heal' ? 'player-drink' :
       ['defensiveRecovery', 'fortify'].includes(skill.type) ? 'player-defend' : 'player-skill')) return false;
 
-    this.emitSkillVisual(skill, 'cast');
+    this.emitSkillVisual(skill, 'cast', [], skill.area, { flowerId, mapleRed: skill.type === 'maple' && this.mapleIsRed });
     const windup = 160;
     // 連続攻撃中は入力を制限
     const sequence = skill.type === 'multiHit' ? Math.max(0, skill.hitCount - 1) * 145
