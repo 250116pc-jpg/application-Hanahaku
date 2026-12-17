@@ -121,6 +121,15 @@ try {
     expect(api('stage/save-slots.php',$cbody+['action'=>'start'],$ct)[0]===200,'retrying begin is idempotent');
     $cp=bin2hex(random_bytes(16));api('stage/play-session.php',['expectedAccountId'=>$cid,'playSessionId'=>$cp],$ct);
     $cr=api('stage/save-slots.php',['expectedAccountId'=>$cid,'playSessionId'=>$cp],$ct);expect($cr[1]['firstAdventure']===false && $cr[1]['slots'][0]['coin']===0,'started flag survives new session without modifying inventory');
+    // Reproduce legacy accounts after an associative JSON round trip in area progress.
+    $q=$pdo->prepare('SELECT stage_data FROM users WHERE id=?');$q->execute([$cid]);
+    $legacy=json_decode($q->fetchColumn(),false,512,JSON_THROW_ON_ERROR);
+    $legacy->saveSystem->slots=new stdClass();
+    $pdo->prepare('UPDATE users SET stage_data=? WHERE id=?')->execute([json_encode($legacy,JSON_THROW_ON_ERROR),$cid]);
+    $cbody=['expectedAccountId'=>$cid,'playSessionId'=>$cp];
+    expect(api('stage/areas.php',$cbody,$ct)[0]===200,'area sync before first manual save');
+    $cr=api('stage/save-slots.php',$cbody+['action'=>'save','slot'=>1,'revision'=>null],$ct);
+    expect($cr[0]===200 && isset($cr[1]['slots'][1]['revision']),'first manual save after empty slot map became an array');
     expect(gameApi('stage/save-slots.php')[1]['firstAdventure']===false,'existing account with progress still shows record selection');
 }finally{
     $hasAudit=$pdo->query("SHOW TABLES LIKE 'admin_audit_log'")->fetchColumn()!==false;
