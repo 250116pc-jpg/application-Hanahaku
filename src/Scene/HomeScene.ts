@@ -1,3 +1,4 @@
+import { preloadAudio } from '../audio/BgmManager';
 import bedImage from '../assets/stage/town/atelier-bed.png'
 import { townSceneryAssets } from './HomeScene/townScenery'
 import { getCachedStageProgress, heroLevel, loadStageProgress, STAGE_PROGRESSION } from './stage/StageProgress'
@@ -49,6 +50,7 @@ export class HomeScene extends Phaser.Scene {
    * 処理内容 : 使用する画像・音声を読み込む
    * ================================== */
   preload(): void {
+    preloadAudio(this);
     preloadTownMap(this)
     preloadTownEvents(this)
     this.load.image('town-bed', bedImage)

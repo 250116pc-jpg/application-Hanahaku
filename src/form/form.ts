@@ -1,3 +1,4 @@
+import { preloadAudio } from '../audio/BgmManager';
 import { keyboardAction } from '../utils/ui/keyboard-action';
 import { createFittedContainer, createImageButton } from '../utils/ui';
 import { enableSceneUiLayout, syncGuiMask } from '../utils/ui/layout';
@@ -79,6 +80,7 @@ export class FormScene extends Phaser.Scene {
    * 処理内容 : 使用する画像・音声を読み込む
    * ================================== */
   preload(): void {
+    preloadAudio(this);
     this.load.image('form-garden', background)
     this.load.image('form-card-artwork', parchment)
     this.load.image('form-flower-card-artwork', flowerCardArtwork)

@@ -3,6 +3,7 @@
  * 学籍番号：250082、250056、250116
  * 氏名：武田優人、斎藤永聖、中村伊安
  * ================================== */
+import { preloadAudio } from '../../audio/BgmManager';
 import { transitionWithLoading } from '../../utils/ui/scene-loading';
 import { battleNow } from './BattleClock';
 import { isBattlePreview, isTutorialPreview } from '../../debug';
@@ -126,6 +127,7 @@ export class StageScene extends Phaser.Scene {
    * 処理内容 : 使用する画像・音声を読み込む
    * ================================== */
   preload(): void {
+    preloadAudio(this);
     preloadStageGimmickAudio(this);
     this.captive = drawContractFlower(this.stageNumber);
     if (this.captive && !this.textures.exists(this.captive.key)) {

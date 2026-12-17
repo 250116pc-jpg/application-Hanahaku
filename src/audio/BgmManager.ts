@@ -70,12 +70,39 @@ export const BGM_KEYS = {
   stageSelect: 'bgmStageSelect'
 } as const
 
+const musicUrls: Record<string, string> = {
+  [BGM_KEYS.title]: titleBgm,
+  [BGM_KEYS.home]: homeBgm,
+  [BGM_KEYS.house]: houseBgm,
+  [BGM_KEYS.streets]: streetsBgm,
+  [BGM_KEYS.stage]: stageBgm,
+  [BGM_KEYS.shop]: shopBgm,
+  [BGM_KEYS.encyclopedia]: encyclopediaBgm,
+  [BGM_KEYS.formation]: formationBgm,
+  [BGM_KEYS.training]: trainingBgm,
+  [BGM_KEYS.areaSelect]: areaSelectBgm,
+  [BGM_KEYS.stageSelect]: stageSelectBgm,
+}
+
 const playerRunSteps = [playerRunStep1, playerRunStep2, playerRunStep3]
 export const PLAYER_RUN_STEP_KEYS = playerRunSteps.map((_, index) => 'player-run-step-' + (index + 1))
 
 const CLICK_SE_KEY = 'seClick'
 const STORAGE_KEY = 'hanahakuAudioSettings'
-const BGM_NORMALIZATION_PEAK = 0.95
+// 各曲のピークと実効値から事前計算。曲を差し替えた場合は再測定する。
+const bgmGain: Record<string, number> = {
+  [BGM_KEYS.title]: 0.97719,
+  [BGM_KEYS.home]: 0.56217,
+  [BGM_KEYS.house]: 6.38626,
+  [BGM_KEYS.stage]: 0.58334,
+  [BGM_KEYS.shop]: 0.51494,
+  [BGM_KEYS.encyclopedia]: 0.53867,
+  [BGM_KEYS.formation]: 0.56597,
+  [BGM_KEYS.training]: 0.92491,
+  [BGM_KEYS.areaSelect]: 0.62227,
+  [BGM_KEYS.stageSelect]: 0.48962,
+  [BGM_KEYS.streets]: 0.94610
+}
 
 export interface AudioSettings {
   bgmVolume: number
@@ -93,7 +120,6 @@ type AudioState = {
   currentKey: string | null
   currentSound: AdjustableSound | null
   currentNormalization: number
-  bgmNormalizations: Map<string, number> | null
   pendingKey: string | null
   pendingClick: boolean
   unlockHooked: boolean
@@ -137,7 +163,6 @@ function stateFor(scene: Phaser.Scene): AudioState {
     currentKey: null,
     currentSound: null,
     currentNormalization: 1,
-    bgmNormalizations: null,
     pendingKey: null,
     pendingClick: false,
     unlockHooked: false,
@@ -154,40 +179,45 @@ export function preloadAudio(scene: Phaser.Scene): void {
   /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
    * 処理内容 : BGMと効果音を読み込む
    * ================================== */
+  const load = (key: string, url: string) => {
+    if (!scene.cache.audio.exists(key)) scene.load.audio(key, url)
+  }
+  const name = scene.scene.key
+  const music = sceneBgmKey(scene)
+  // ホーム内の移動ではシーンが再起動しない。
+  if (name === 'HomeScene') {
+    for (const key of [BGM_KEYS.home, BGM_KEYS.house, BGM_KEYS.streets]) load(key, musicUrls[key])
+  } else if (music) {
+    load(music, musicUrls[music])
+  }
+  if (name === 'TitleScene') {
+    load(CLICK_SE_KEY, clickSe)
+    for (const [path, url] of Object.entries(seAssets)) {
+      const name = path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'))
+      load(`ui-${name}`, url)
+    }
+  }
+  if (name === 'ContractScene') {
+    load('flower-contract-confirm', flowerContractConfirmSe)
+    load('flower-contract-decline', flowerContractDeclineSe)
+  }
+  if (name !== 'StageScene') return
   const skillAudio = import.meta.glob<string>('../assets/audio/skill-preview/*.{wav,ogg,mp3}', {
     eager: true, query: '?url', import: 'default',
   })
   for (const [path, url] of Object.entries(skillAudio)) {
-    scene.load.audio(path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url)
+    load(path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url)
   }
-  scene.load.audio(BGM_KEYS.title, titleBgm)
-  scene.load.audio(BGM_KEYS.home, homeBgm)
-  scene.load.audio(BGM_KEYS.house, houseBgm)
-  scene.load.audio(BGM_KEYS.streets, streetsBgm)
-  scene.load.audio(BGM_KEYS.stage, stageBgm)
-  scene.load.audio(BGM_KEYS.shop, shopBgm)
-  scene.load.audio(BGM_KEYS.encyclopedia, encyclopediaBgm)
-  scene.load.audio(BGM_KEYS.formation, formationBgm)
-  scene.load.audio(BGM_KEYS.training, trainingBgm)
-  scene.load.audio(BGM_KEYS.areaSelect, areaSelectBgm)
-  scene.load.audio(BGM_KEYS.stageSelect, stageSelectBgm)
-  scene.load.audio(CLICK_SE_KEY, clickSe)
-  scene.load.audio('player-sword-swing', playerSwordSwing)
-  scene.load.audio('player-sword-hit', playerSwordHit)
-  scene.load.audio('enemy-vanish', enemyVanishSe)
-  scene.load.audio('player-damage', playerDamage)
-  scene.load.audio('game-over', gameOverSe)
-  scene.load.audio('stage-clear', stageClearSe)
-  scene.load.audio('flower-contract-confirm', flowerContractConfirmSe)
-  scene.load.audio('flower-contract-decline', flowerContractDeclineSe)
-  scene.load.audio('player-jump', playerJumpSe)
-  playerRunSteps.forEach((url, index) => scene.load.audio(PLAYER_RUN_STEP_KEYS[index], url))
-  scene.load.audio('player-crouch', playerJumpSe)
-  scene.load.audio('player-guard-hit', playerGuardHitSe)
-  for (const [path, url] of Object.entries(seAssets)) {
-    const name = path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'))
-    scene.load.audio(`ui-${name}`, url)
-  }
+  load('player-sword-swing', playerSwordSwing)
+  load('player-sword-hit', playerSwordHit)
+  load('enemy-vanish', enemyVanishSe)
+  load('player-damage', playerDamage)
+  load('game-over', gameOverSe)
+  load('stage-clear', stageClearSe)
+  load('player-jump', playerJumpSe)
+  playerRunSteps.forEach((url, index) => load(PLAYER_RUN_STEP_KEYS[index], url))
+  load('player-crouch', playerJumpSe)
+  load('player-guard-hit', playerGuardHitSe)
 }
 
 /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
@@ -274,55 +304,6 @@ export function initializeAudio(scene: Phaser.Scene): void {
  * ================================== */
 function bgmLevel(state: AudioState): number {
   return state.settings.bgmVolume * (state.voiceDucking ? 0.15 : 1)
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : BGM音源の音量を測定する
- * ================================== */
-function measureBgmLevel(buffer: AudioBuffer): { rms: number; peak: number } {
-  const stride = Math.max(1, Math.floor(buffer.sampleRate / 1000))
-  let sumSquares = 0
-  let sampleCount = 0
-  let peak = 0
-
-  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
-    const samples = buffer.getChannelData(channel)
-    for (let index = 0; index < samples.length; index++) {
-      const sample = samples[index]
-      peak = Math.max(peak, Math.abs(sample))
-      if (index % stride === 0) {
-        sumSquares += sample * sample
-        sampleCount++
-      }
-    }
-  }
-
-  return { rms: Math.sqrt(sumSquares / sampleCount), peak }
-}
-
-/* === [ 担当 : 250116 中村伊安 ] ===
- * 処理内容 : BGMの音量補正値を計算する
- * ================================== */
-function getBgmNormalization(scene: Phaser.Scene, state: AudioState, key: string): number {
-  if (!state.bgmNormalizations) {
-    const levels: { key: string; rms: number; peak: number }[] = []
-    for (const bgmKey of Object.values(BGM_KEYS)) {
-      if (!scene.cache.audio.exists(bgmKey)) return 1
-      const sound = scene.sound.add(bgmKey)
-      if (!(sound instanceof Phaser.Sound.WebAudioSound)) {
-        sound.destroy()
-        return 1
-      }
-      const level = measureBgmLevel(sound.audioBuffer)
-      sound.destroy()
-      if (!Number.isFinite(level.rms) || level.rms <= 0 || !Number.isFinite(level.peak) || level.peak <= 0) return 1
-      levels.push({ key: bgmKey, ...level })
-    }
-
-    const targetRms = Math.min(...levels.map(({ rms, peak }) => rms * BGM_NORMALIZATION_PEAK / peak))
-    state.bgmNormalizations = new Map(levels.map(({ key: bgmKey, rms }) => [bgmKey, targetRms / rms]))
-  }
-  return state.bgmNormalizations.get(key) ?? 1
 }
 
 /* === [ 担当 : 250056 斎藤永聖 / 250116 中村伊安 ] ===
@@ -451,7 +432,7 @@ export function playBgm(scene: Phaser.Scene, key: string): void {
     return
   }
 
-  const normalization = getBgmNormalization(scene, state, key)
+  const normalization = bgmGain[key] ?? 1
   const sound = scene.sound.add(key, {
     loop: true,
     volume: bgmLevel(state) * normalization

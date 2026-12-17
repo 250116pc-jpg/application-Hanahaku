@@ -6,7 +6,7 @@
 import { deferSceneLoading, waitForSceneReveal, returnWithLoading, trackSceneLoading } from '../utils/ui/scene-loading';
 import trainingButton from '../assets/ui/training_button_wood.png'
 import pageTurnSound from '../assets/audio/encyclopedia/page-turn-firefly.wav'
-import { playSe } from '../audio/BgmManager'
+import { preloadAudio, playSe } from '../audio/BgmManager'
 import { requestOwnedFlowers } from '../flower/OwnedFlowersApi'
 import { mountEncyclopediaBook } from '../display/EncyclopediaBook'
 import questionSpring from '../assets/images/encyclopedia/unknown-spring.png'
@@ -56,6 +56,7 @@ export class EncyclopediaScene extends Phaser.Scene {
   * 処理内容 : 使用する画像・音声を読み込む
   * ================================== */
  preload(): void {
+  preloadAudio(this);
   this.load.image('encyclopedia-wood-button', trainingButton)
   if (!this.cache.audio.exists('encyclopedia-page-turn')) this.load.audio('encyclopedia-page-turn',pageTurnSound)
   for (const {key,url} of Object.values(unknownFlowers)) if (!this.textures.exists(key)) this.load.image(key,url)

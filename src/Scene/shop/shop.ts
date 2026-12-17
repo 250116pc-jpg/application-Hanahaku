@@ -3,6 +3,7 @@
  * 学籍番号：250082、250056、250116
  * 氏名：武田優人、斎藤永聖、中村伊安
  * ================================== */
+import { preloadAudio } from '../../audio/BgmManager';
 import Phaser from 'phaser';
 import { enableSceneUiLayout } from '../../utils/ui/layout';
 import { createFittedContainer } from '../../utils/ui/fit-layout';
@@ -42,7 +43,10 @@ export class ShopScene extends Phaser.Scene {
 
   constructor() { super({ key: SCENE_KEYS.SHOP }); }
 
-  preload(): void { preloadShopAssets(this); }
+  preload(): void {
+    preloadAudio(this);
+    preloadShopAssets(this);
+  }
 
   /* 画面に入るたびに、ログイン中のユーザーの所持品を読み直す。
    * 前回の通信が遅れて届いても、新しい画面には反映しない。

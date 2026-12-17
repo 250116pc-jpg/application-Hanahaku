@@ -25,7 +25,7 @@ import { requestShop, shopCatalog } from './shop/ShopApi';
 import { getShopItemImageUrl } from './shop/assets';
 import { requestOwnedFlowers } from '../flower/OwnedFlowersApi';
 import { requestPhpJson } from '../auth/PhpApi';
-import { playSe } from '../audio/BgmManager';
+import { preloadAudio, playSe } from '../audio/BgmManager';
 import trainingScrollPreview from '../assets/audio/training-scroll-preview.mp3';
 import trainingLevelPreview from '../assets/audio/training-level-preview.mp3';
 import {
@@ -146,6 +146,7 @@ export class TrainingScene extends Phaser.Scene {
 
   // 使用する画像、音声の読み込み
   preload(): void {
+    preloadAudio(this);
     this.load.audio('training-scroll-preview', trainingScrollPreview);
     this.load.audio('training-level-preview', trainingLevelPreview);
     this.load.image('training-garden', background);

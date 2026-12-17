@@ -1,3 +1,4 @@
+import { preloadAudio } from '../audio/BgmManager';
 import { keyboardAction } from '../utils/ui/keyboard-action';
 import { enableSceneUiLayout, registerButton } from '../utils/ui/layout';
 /* ==================================
@@ -101,6 +102,7 @@ export class SelectStageScene extends Phaser.Scene {
    * 処理内容 : 使用する画像・音声を読み込む
    * ================================== */
   preload(): void {
+    preloadAudio(this);
     for (const { flower } of getContractPool('1-1')) {
       if (!this.textures.exists(flower.key)) this.load.image(flower.key, flower.url);
     }

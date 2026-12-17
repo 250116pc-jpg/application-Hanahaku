@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import { createFittedContainer, createImageButton, applySmoothDisplay, smoothText, FONT_FAMILY, HEADING_FONT_FAMILY } from '../../utils/ui';
 import { enableSceneUiLayout } from '../../utils/ui/layout';
 import { trackSceneLoading } from '../../utils/ui/scene-loading';
-import { playSe, stopBgm } from '../../audio/BgmManager';
+import { preloadAudio, playSe, stopBgm } from '../../audio/BgmManager';
 import type { PrototypeFlower } from '../encyclopedia/contractPreview';
 import { SCENE_KEYS } from '../sceneKeys';
 import { requestShop } from '../shop/ShopApi';
@@ -54,6 +54,7 @@ export class ContractScene extends Phaser.Scene {
    * 処理内容 : ステージ背景・花・スキルアイコンと木目ボタンを読み込む
    * ================================== */
   preload(): void {
+    preloadAudio(this);
     const { flower, stageId } = this.contractData;
     const index = [2, 4, 6, 8, 10].indexOf(stageId) + 1;
     const background = index === 5 ? fallbackBackground
