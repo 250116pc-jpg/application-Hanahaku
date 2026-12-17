@@ -1,0 +1,72 @@
+import ftplib
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from publish_frontend import upload_asset
+
+
+class MemoryFTP:
+    def __init__(self, files=None, corrupt_attempts=0):
+        self.files = dict(files or {})
+        self.corrupt_attempts = corrupt_attempts
+        self.uploads = []
+        self.renames = []
+
+    def size(self, _):
+        return 0  # Simulate SIZE reporting the wrong length for intact bytes.
+
+    def storbinary(self, cmd, stream):
+        name, data = cmd.split(" ", 1)[1], stream.read()
+        self.uploads.append(name)
+        if len(self.uploads) <= self.corrupt_attempts:
+            data = bytes([data[0] ^ 1]) + data[1:]  # Corrupt without altering the length.
+        self.files[name] = data
+
+    def retrbinary(self, cmd, callback):
+        name = cmd.split(" ", 1)[1]
+        if name not in self.files:
+            raise ftplib.error_perm("550 file missing")
+        callback(self.files[name])
+
+    def rename(self, source, target):
+        self.renames.append((source, target))
+        self.files[target] = self.files.pop(source)
+
+    def delete(self, name):
+        self.files.pop(name, None)
+
+
+class TransferTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.file = Path(self.tmp.name) / "effect-test.png"
+        self.payload = bytes(range(256)) * 729
+        self.file.write_bytes(self.payload)
+
+    def test_uses_actual_bytes_instead_of_wrong_size(self):
+        ftp = MemoryFTP({self.file.name: self.payload})
+        upload_asset(ftp, self.file, exists=True)
+        self.assertEqual(ftp.uploads, [])
+
+    @patch("publish_frontend.time.sleep")
+    def test_retries_same_size_corruption_before_installing(self, _):
+        ftp = MemoryFTP(corrupt_attempts=1)
+        upload_asset(ftp, self.file, exists=False)
+        self.assertEqual(len(ftp.uploads), 2)
+        self.assertEqual(len(ftp.renames), 1)
+        self.assertEqual(ftp.files, {self.file.name: self.payload})
+
+    @patch("publish_frontend.time.sleep")
+    def test_never_replaces_public_asset_with_unverified_bytes(self, _):
+        ftp = MemoryFTP({self.file.name: b"previous"}, corrupt_attempts=3)
+        with self.assertRaisesRegex(RuntimeError, "Asset not verified"):
+            upload_asset(ftp, self.file, exists=True)
+        self.assertEqual(ftp.renames, [])
+        self.assertEqual(ftp.files, {self.file.name: b"previous"})
+
+
+if __name__ == "__main__":
+    unittest.main()

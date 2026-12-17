@@ -29,6 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           command -v php >/dev/null || { sudo apt-get update && sudo apt-get install -y php-cli; }
+          python3 -m unittest discover -s scripts/infinityfree -p test_publish_frontend.py
           npm ci
           npm run build:infinityfree
           shopt -s nullglob

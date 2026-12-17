@@ -1,6 +1,6 @@
 
 """Publish only a built Flower Link frontend. Never synchronize or delete remote files."""
-import argparse, ftplib, hashlib, io, os, re, ssl
+import argparse, ftplib, hashlib, io, os, re, ssl, time, uuid
 from pathlib import Path
 
 HOST = "ftpupload.net"
@@ -33,6 +33,61 @@ def read(ftp, name):
     ftp.retrbinary(f"RETR {name}", out.write)
     return out.getvalue()
 
+def upload_asset(ftp, file, exists, attempts=3):
+    """Verify downloaded bytes; FTP SIZE is not proof that an upload is intact."""
+    data = file.read_bytes()
+    expected = hashlib.sha256(data).digest()
+
+    def fingerprint(name):
+        digest = hashlib.sha256()
+        length = 0
+
+        def update(block):
+            nonlocal length
+            length += len(block)
+            digest.update(block)
+
+        ftp.retrbinary(f"RETR {name}", update)
+        return length, digest.digest()
+
+    if exists:
+        try:
+            if fingerprint(file.name) == (len(data), expected):
+                return
+        except ftplib.error_perm as exc:
+            if not str(exc).startswith("550"):
+                raise
+
+    for attempt in range(1, attempts + 1):
+        # Stage the upload under the same extension so host file rules still apply.
+        stage = f"upload-{uuid.uuid4().hex}{file.suffix}"
+        try:
+            ftp.storbinary(f"STOR {stage}", io.BytesIO(data))
+            actual_length, actual_digest = fingerprint(stage)
+            if (actual_length, actual_digest) != (len(data), expected):
+                raise OSError(
+                    f"Transfer verification failed for {file.name}: "
+                    f"expected {len(data)} bytes, got {actual_length}; SHA-256 did not match"
+                )
+            ftp.rename(stage, file.name)
+            stage = None
+            if fingerprint(file.name) != (len(data), expected):
+                raise OSError(f"Published asset content mismatch: {file.name}")
+            return
+        except (ftplib.error_temp, ftplib.error_perm, OSError) as exc:
+            if attempt == attempts:
+                raise RuntimeError(f"Asset not verified after {attempts} attempts: {file.name}") from exc
+            print(f"Retrying asset {file.name} ({attempt + 1}/{attempts}): {exc}", flush=True)
+            time.sleep(attempt)
+        finally:
+            # Only the unique temporary name is removable, never an existing public file.
+            if stage is not None:
+                try:
+                    ftp.delete(stage)
+                except ftplib.all_errors:
+                    pass
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("site", type=Path)
@@ -61,19 +116,7 @@ def main():
         except ftplib.error_perm:
             existing = set()
         for file in goods:
-            # Assets from the release build are content-addressed. Check any reusable file's size.
-            if file.name in existing:
-                try:
-                    ftp.voidcmd("TYPE I")
-                    if ftp.size(file.name) == file.stat().st_size:
-                        continue
-                except ftplib.error_perm:
-                    pass
-            with file.open("rb") as stream:
-                ftp.storbinary(f"STOR {file.name}", stream)
-            ftp.voidcmd("TYPE I")
-            if ftp.size(file.name) != file.stat().st_size:
-                raise IOError(f"Uploaded asset size mismatch: {file.name}")
+            upload_asset(ftp, file, file.name in existing)
         ftp.cwd(ROOT)
         if read(ftp, "index.html") != old:
             raise RuntimeError("Live index changed during the upload. Asset files were added; index left alone.")
