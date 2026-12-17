@@ -1,5 +1,5 @@
 
-"""Publish only a built Flower Link frontend. Never synchronize or delete remote files."""
+"""Publish only the built frontend. Never delete existing public files."""
 import argparse, ftplib, hashlib, io, os, re, ssl, time, uuid
 from pathlib import Path
 
@@ -33,26 +33,37 @@ def read(ftp, name):
     ftp.retrbinary(f"RETR {name}", out.write)
     return out.getvalue()
 
+def same_asset(name, expected, actual):
+    if actual == expected:
+        return True
+    if not name.lower().endswith(".png") or len(actual) >= 10_000_000:
+        return False
+    # This host may re-encode PNGs and round alpha by one level.
+    from PIL import Image, ImageChops, UnidentifiedImageError
+    try:
+        with Image.open(io.BytesIO(expected), formats=["PNG"]) as source, Image.open(
+            io.BytesIO(actual), formats=["PNG"]
+        ) as remote:
+            if source.size != remote.size or source.n_frames != 1 or remote.n_frames != 1:
+                return False
+            if any(source.info.get(k) != remote.info.get(k) for k in (
+                "icc_profile", "gamma", "chromaticity", "srgb", "exif"
+            )):
+                return False
+            diff = ImageChops.difference(source.convert("RGBA"), remote.convert("RGBA"))
+            extrema = diff.getextrema()
+            return all(upper == 0 for _, upper in extrema[:3]) and extrema[3][1] <= 1
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+        return False
+
+
+
 def upload_asset(ftp, file, exists, attempts=3):
     """Verify downloaded bytes; FTP SIZE is not proof that an upload is intact."""
     data = file.read_bytes()
-    expected = hashlib.sha256(data).digest()
-
-    def fingerprint(name):
-        digest = hashlib.sha256()
-        length = 0
-
-        def update(block):
-            nonlocal length
-            length += len(block)
-            digest.update(block)
-
-        ftp.retrbinary(f"RETR {name}", update)
-        return length, digest.digest()
-
     if exists:
         try:
-            if fingerprint(file.name) == (len(data), expected):
+            if same_asset(file.name, data, read(ftp, file.name)):
                 return
         except ftplib.error_perm as exc:
             if not str(exc).startswith("550"):
@@ -63,15 +74,15 @@ def upload_asset(ftp, file, exists, attempts=3):
         stage = f"upload-{uuid.uuid4().hex}{file.suffix}"
         try:
             ftp.storbinary(f"STOR {stage}", io.BytesIO(data))
-            actual_length, actual_digest = fingerprint(stage)
-            if (actual_length, actual_digest) != (len(data), expected):
+            uploaded = read(ftp, stage)
+            if not same_asset(file.name, data, uploaded):
                 raise OSError(
                     f"Transfer verification failed for {file.name}: "
-                    f"expected {len(data)} bytes, got {actual_length}; SHA-256 did not match"
+                    f"expected {len(data)} bytes, got {len(uploaded)}; content did not match"
                 )
             ftp.rename(stage, file.name)
             stage = None
-            if fingerprint(file.name) != (len(data), expected):
+            if not same_asset(file.name, data, read(ftp, file.name)):
                 raise OSError(f"Published asset content mismatch: {file.name}")
             return
         except (ftplib.error_temp, ftplib.error_perm, OSError) as exc:

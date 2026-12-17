@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from publish_frontend import upload_asset
+from publish_frontend import same_asset, upload_asset
 
 
 class MemoryFTP:
@@ -66,6 +66,24 @@ class TransferTests(unittest.TestCase):
             upload_asset(ftp, self.file, exists=True)
         self.assertEqual(ftp.renames, [])
         self.assertEqual(ftp.files, {self.file.name: b"previous"})
+
+
+class PngVerificationTests(unittest.TestCase):
+    @staticmethod
+    def png(rgba, size=(2, 2)):
+        from PIL import Image
+        from io import BytesIO
+        buf = BytesIO()
+        Image.new("RGBA", size, rgba).save(buf, format="PNG")
+        return buf.getvalue()
+
+    def test_png_alpha_rounding_only(self):
+        src = self.png((12, 34, 56, 128))
+        self.assertTrue(same_asset("one.png", src, self.png((12, 34, 56, 129))))
+        self.assertFalse(same_asset("one.png", src, self.png((12, 34, 56, 130))))
+        self.assertFalse(same_asset("one.png", src, self.png((13, 34, 56, 128))))
+        self.assertFalse(same_asset("one.png", src, self.png((12, 34, 56, 128), (3, 2))))
+        self.assertFalse(same_asset("one.js", src, self.png((12, 34, 56, 129))))
 
 
 if __name__ == "__main__":
