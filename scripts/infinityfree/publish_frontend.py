@@ -8,7 +8,7 @@ ROOT = "/htdocs"
 SITE = "https://flowerlink.42web.io/"
 TRANSIENT = (ConnectionError, TimeoutError, EOFError, ssl.SSLEOFError, ftplib.error_temp)
 VALID_ASSET = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]+")
-INDEX_ENTRY = re.compile(rb'assets/index-(?:progress-v1|mobile-v1|fast2|[0-9a-f]{12}-[A-Za-z0-9_-]+)\.js')
+INDEX_ENTRY = re.compile(rb'assets/index-(?:progress-v1|mobile-v1|fast2|version-010|[0-9a-f]{12}-[A-Za-z0-9_-]+)\.js')
 RANGES = {".js": 1_000_000, ".css": 1_000_000}
 def assets_from(site: Path):
     site = site.resolve()
