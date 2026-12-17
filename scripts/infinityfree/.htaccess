@@ -1,0 +1,3 @@
+<FilesMatch "^(connection|db|auth|play-save|google-token)\.php$">
+  Require all denied
+</FilesMatch>

@@ -25,6 +25,7 @@ export function mountAuthLayout(
   const panel = document.createElement('div');
   panel.className = 'flower-auth-panel';
   register.classList.add('flower-auth-register');
+  const enableGoogle = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim());
   const googleSection = document.createElement('details');
   googleSection.className = 'auth-google-option';
   googleSection.open = true;
@@ -61,10 +62,12 @@ export function mountAuthLayout(
   const rememberOption = document.createElement('div');
   rememberOption.className = 'auth-remember-option';
   rememberOption.innerHTML = `<label><input type="checkbox" name="remember" autocomplete="off" aria-describedby="auth-remember-help">ログイン状態を保持する（30日間）</label>
-    <p id="auth-remember-help">メール・Google共通です。共用の端末ではチェックを外してください。</p>`;
+    <p id="auth-remember-help">${enableGoogle ? 'メール・Google共通です。' : ''}共用の端末ではチェックを外してください。</p>`;
   const remember = rememberOption.querySelector<HTMLInputElement>('input')!;
   remember.checked = false;
-  panel.append(rememberOption, loginColumn, registerColumn, googleSection, switchButton);
+  panel.append(rememberOption, loginColumn, registerColumn);
+  if (enableGoogle) panel.append(googleSection);
+  panel.append(switchButton);
   selectForm(false);
   panel.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach((input, index) => {
     input.id = 'auth-password-' + index;
@@ -136,7 +139,7 @@ export function mountAuthLayout(
       selectForm(false);
       login.querySelector<HTMLInputElement>('[name="email"]')?.focus();
     },
-    googleButton, googleMessage, rememberLogin: () => remember.checked,
+    googleButton: enableGoogle ? googleButton : null, googleMessage, rememberLogin: () => remember.checked,
   };
 }
 
