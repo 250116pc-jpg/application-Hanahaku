@@ -1,0 +1,51 @@
+name: 手動セーブの修正を公開
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 本番の save-slots.php を更新する（オフなら検証のみ）
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: flowerlink-infinityfree
+  cancel-in-progress: false
+jobs:
+  save:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: flowerlink-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            php/stage
+            scripts
+      - name: セーブ修正版の構文と内容を確認
+        run: |
+          php -l php/stage/save-slots.php
+          php -w php/stage/save-slots.php > candidate.php
+          php -l candidate.php
+          python3 scripts/check_save_release.py
+      - name: 本番の旧版を確認して保存
+        if: inputs.publish
+        env:
+          FLOWERLINK_FTP_USER: ${{ secrets.FLOWERLINK_FTP_USER }}
+          FLOWERLINK_FTP_PASSWORD: ${{ secrets.FLOWERLINK_FTP_PASSWORD }}
+        run: python3 scripts/check_save_release.py backup
+      - uses: actions/upload-artifact@v4
+        if: inputs.publish
+        with:
+          name: previous-save-slots
+          path: previous.php
+          if-no-files-found: error
+          retention-days: 7
+      - name: セーブ処理だけを更新して再取得
+        if: inputs.publish
+        env:
+          FLOWERLINK_FTP_USER: ${{ secrets.FLOWERLINK_FTP_USER }}
+          FLOWERLINK_FTP_PASSWORD: ${{ secrets.FLOWERLINK_FTP_PASSWORD }}
+        run: python3 scripts/check_save_release.py publish
