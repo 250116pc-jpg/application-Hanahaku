@@ -46,7 +46,7 @@ export interface CombatTarget {
 }
 
 export type SkillVisualPhase = 'cast' | 'projectile' | 'buff' | 'charge' | 'impact' | 'heal';
-export type SkillCastVisual = { flowerId?: number; mapleRed?: boolean };
+export type SkillCastVisual = { flowerId?: number; mapleRed?: boolean; hitIndex?: number; finisher?: boolean };
 export type SkillVisualHandler = (
   skill: ServerFlowerSkill,
   phase: SkillVisualPhase,
@@ -779,7 +779,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
           this.scene.time.delayedCall(hit * 145, () => {
             if (!this.active || this.dead) return;
             const hitTargets = this.damageTargetsInArea(targets, this.skillDamage(skill.damagePercent, skill.attackPower), skill.area, this.getSkillDamageType(skill));
-            this.emitSkillVisual(skill, 'impact', hitTargets);
+            this.emitSkillVisual(skill, 'impact', hitTargets, skill.area, { hitIndex: hit, finisher: hit === skill.hitCount - 1 });
           });
         }
         break;

@@ -26,6 +26,7 @@ import testData, { getFlowerSkill } from '../test_data.ts';
 import type { CharacterData } from '../test_data.ts';
 import { SCENE_KEYS } from '../sceneKeys';
 import type { CombatTarget, Player } from './Player';
+import { bindSkillButtons } from './SkillDetails';
 import { SkillEffects } from './SkillEffects';
 import { beginStageSkillStates, type FlowerSkillState } from './SkillApi.ts';
 import { loadFormation, saveFormation } from '../../form/formationStorage.ts';
@@ -588,15 +589,25 @@ export class StageHUD {
       this.flowerCooldownOverlays.push(cooldownOverlay);
       this.flowerSkillIconCenters.push({ x: skillX, y: skillY });
       const skillTarget = this.scene.add.zone(skillX, skillY, 72, 72).setName('stage-skill')
-        .setScrollFactor(0).setDepth(this.depth + 10).setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => {
-          this.selectFlower(i);
-          this.useSelectedFlowerSkill(i);
-        });
+        .setScrollFactor(0).setDepth(this.depth + 10).setInteractive({ useHandCursor: true });
       this.skillTargets.set(i, skillTarget);
       registerButton(this.scene, `StageScene.skill-${i + 1}`, this.scene.children.getChildren().filter(object => !skillParts.has(object)), { x: skillX, y: skillY });
       this.updateFlowerMp(i, character);
     }
+    bindSkillButtons(this.scene, this.skillTargets, index => {
+      const id = this.formation[index];
+      if (id === null) return;
+      const skill = this.flowerSkills.get(id);
+      const flower = this.flowers.find(character => character.id === id);
+      if (!skill || !flower) return;
+      return {
+        skill, flower: flower.name, mp: this.flowerMp.get(id) ?? 0,
+        cooldownUntil: this.flowerCooldownUntil.get(id) ?? 0, red: !!this.player?.isMapleRed,
+      };
+    }, index => {
+      this.selectFlower(index);
+      this.useSelectedFlowerSkill(index);
+    });
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===
