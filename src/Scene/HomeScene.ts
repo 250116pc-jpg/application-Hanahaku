@@ -1,3 +1,4 @@
+import { mobileTouch } from '../display/MobileViewport';
 import { preloadAudio } from '../audio/BgmManager';
 import bedImage from '../assets/stage/town/atelier-bed.png'
 import { townSceneryAssets } from './HomeScene/townScenery'
@@ -162,7 +163,7 @@ export class HomeScene extends Phaser.Scene {
     const player = createCharacterSprite(this, savedX * townScaleX, 568 * scaleY, 'home-player-idle', 'home-player-idle')
     player.setName('town-player')
     const characterScale = area.id === 'atelier' ? 1.46 : 1.3
-    player.setOrigin(.5, 1).setScale(characterScale * Math.min(scaleX, scaleY) * TOWN_ZOOM).setDepth(10)
+    player.setOrigin(.5, 1).setScale(characterScale * Math.min(scaleX, scaleY) * TOWN_ZOOM * (mobileTouch() ? 1.18 : 1)).setDepth(10)
     // 主人公は建物と道より手前に描画する。
     // スプライトシートの余白が、建物や看板のタッチを遮らないようにする。
     player.setInteractive({

@@ -1,0 +1,75 @@
+name: フラワーリンクを公開
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 本番に反映する（オフならビルドと検証だけ）
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: flowerlink-infinityfree
+  cancel-in-progress: false
+jobs:
+  build:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build and validate without connecting
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v php >/dev/null || { sudo apt-get update && sudo apt-get install -y php-cli; }
+          npm ci
+          npm run build:infinityfree
+          shopt -s nullglob
+          sites=(dist/infinityfree/*/htdocs)
+          test "${#sites[@]}" -eq 1
+          python3 scripts/infinityfree/publish_frontend.py "${sites[0]}"
+          mkdir release-frontend
+          cp -R "${sites[0]}/assets" "${sites[0]}/index.html" release-frontend/
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.publish }}
+        with:
+          name: release-frontend
+          path: release-frontend/
+          retention-days: 1
+  publish:
+    needs: build
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: flowerlink-production
+      url: https://flowerlink.42web.io/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-frontend
+          path: release-frontend
+      - name: Publish site over FTPS
+        env:
+          FLOWERLINK_FTP_USER: ${{ secrets.FLOWERLINK_FTP_USER }}
+          FLOWERLINK_FTP_PASSWORD: ${{ secrets.FLOWERLINK_FTP_PASSWORD }}
+        run: |
+          python3 scripts/infinityfree/publish_frontend.py release-frontend --publish
+          printf '[反映した版を開く](https://flowerlink.42web.io/?v=%s)\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep previous entry for rollback
+        if: ${{ always() && hashFiles('previous-index.html') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: previous-index
+          path: previous-index.html
+          retention-days: 7

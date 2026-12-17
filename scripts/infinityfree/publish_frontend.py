@@ -1,0 +1,91 @@
+
+"""Publish only a built Flower Link frontend. Never synchronize or delete remote files."""
+import argparse, ftplib, hashlib, io, os, re, ssl
+from pathlib import Path
+
+HOST = "ftpupload.net"
+ROOT = "/htdocs"
+SITE = "https://flowerlink.42web.io/"
+VALID_ASSET = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]+")
+INDEX_ENTRY = re.compile(rb'assets/index-(?:progress-v1|mobile-v1|fast2|[0-9a-f]{12}-[A-Za-z0-9_-]+)\.js')
+RANGES = {".js": 1_000_000, ".css": 1_000_000}
+def assets_from(site: Path):
+    site = site.resolve()
+    index = site / "index.html"
+    assets = site / "assets"
+    if not index.is_file() or index.is_symlink() or not assets.is_dir() or assets.is_symlink():
+        raise ValueError("Missing release index/assets")
+    goods = sorted(assets.iterdir())
+    for f in goods:
+        if f.is_symlink() or not f.is_file() or not VALID_ASSET.fullmatch(f.name):
+            raise ValueError(f"Unexpected asset: {f.name}")
+        if not 0 < f.stat().st_size < RANGES.get(f.suffix, 10_000_000):
+            raise ValueError(f"Invalid asset size: {f.name}")
+    text = index.read_bytes()
+    if not INDEX_ENTRY.search(text) or b"viewport-fit=cover" not in text:
+        raise ValueError("Refusing frontend without the mobile release entry")
+    if not any(b"scene-loading-meter" in f.read_bytes() for f in goods if f.suffix == ".js"):
+        raise ValueError("Refusing frontend without the loading progress bar")
+    return text, goods
+
+def read(ftp, name):
+    out = io.BytesIO()
+    ftp.retrbinary(f"RETR {name}", out.write)
+    return out.getvalue()
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("site", type=Path)
+    p.add_argument("--publish", action="store_true")
+    p.add_argument("--backup", type=Path, default=Path("previous-index.html"))
+    args = p.parse_args()
+    html, goods = assets_from(args.site)
+    print(f"Checked {len(goods)} frontend assets; PHP and database excluded.")
+    if not args.publish:
+        return
+    user, password = os.environ.get("FLOWERLINK_FTP_USER", ""), os.environ.get("FLOWERLINK_FTP_PASSWORD", "")
+    if not re.fullmatch(r"if0_\d+", user) or not password or any(c in password for c in "\r\n"):
+        raise ValueError("Set the two FLOWERLINK_FTP_* Actions secrets first.")
+    with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=40) as ftp:
+        ftp.connect(HOST, 21)
+        ftp.login(user, password)
+        ftp.prot_p()
+        ftp.cwd(ROOT)
+        old = read(ftp, "index.html")
+        if not INDEX_ENTRY.search(old) or "フラワーリンク".encode() not in old:
+            raise ValueError("The live index was not recognized; no files were uploaded.")
+        args.backup.write_bytes(old)
+        ftp.cwd("assets")
+        try:
+            existing = {name for name, details in ftp.mlsd() if details.get("type") == "file"}
+        except ftplib.error_perm:
+            existing = set()
+        for file in goods:
+            # Assets from the release build are content-addressed. Check any reusable file's size.
+            if file.name in existing:
+                try:
+                    ftp.voidcmd("TYPE I")
+                    if ftp.size(file.name) == file.stat().st_size:
+                        continue
+                except ftplib.error_perm:
+                    pass
+            with file.open("rb") as stream:
+                ftp.storbinary(f"STOR {file.name}", stream)
+            ftp.voidcmd("TYPE I")
+            if ftp.size(file.name) != file.stat().st_size:
+                raise IOError(f"Uploaded asset size mismatch: {file.name}")
+        ftp.cwd(ROOT)
+        if read(ftp, "index.html") != old:
+            raise RuntimeError("Live index changed during the upload. Asset files were added; index left alone.")
+        candidate = "index-next-" + hashlib.sha256(html).hexdigest()[:16] + ".html"
+        ftp.storbinary(f"STOR {candidate}", io.BytesIO(html))
+        if read(ftp, candidate) != html:
+            raise IOError("Index candidate did not match. The live index was left alone.")
+        # Atomic server rename: if overwrite isn't supported, stop rather than deleting the live file.
+        ftp.rename(candidate, "index.html")
+        if read(ftp, "index.html") != html:
+            raise IOError("Could not verify the deployed index.")
+    print("Verified /htdocs/index.html over FTPS.", SITE)
+
+if __name__ == "__main__":
+    main()

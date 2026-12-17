@@ -1,3 +1,4 @@
+import { mobileGameWidth, installMobileViewport } from './display/MobileViewport';
 import { loadTownContent } from './Scene/HomeScene/townContent';
 import { installAdventureStatus } from './utils/ui/adventure-guide';
 import { installLandscapeGuide } from './display/LandscapeGuide';
@@ -38,7 +39,7 @@ const displaySettings = loadDisplaySettings();
 // 全画面前のブラウザー比率を持ち越さない。全画面・通常表示とも
 // 同じ16:9の座標で配置し、Scale.FITで表示倍率だけを変える。
 // これにより16:9の全画面では余白が消え、既存画面の配置もずれない。
-const gameWidth = 1280;
+const gameWidth = mobileGameWidth();
 const gameHeight = 720;
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -99,6 +100,7 @@ async function startGame(): Promise<void> {
   await Promise.all([loadGlobalPlayerCharacter(), loadTownContent()]);
   document.documentElement.dataset.menuButtonSize = loadDisplaySettings().menuButtonSize;
   const game = new Phaser.Game(config);
+  installMobileViewport(game);
   installLandscapeGuide(game);
   installAdventureStatus(game);
   /* === [ 担当 : 250056 斎藤永聖 ] ===

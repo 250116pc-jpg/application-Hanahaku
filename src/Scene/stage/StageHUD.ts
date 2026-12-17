@@ -1,3 +1,4 @@
+import { mobileTouch } from '../../display/MobileViewport';
 import { getCachedStageProgress, heroLevel, loadStageProgress } from './StageProgress';
 import { keyboardAction } from '../../utils/ui/keyboard-action';
 import { VirtualPad } from './VirtualPad';
@@ -62,14 +63,15 @@ export class StageHUD {
    * ================================== */
   private applyControlLayout(): void {
     const large = loadDisplaySettings().battleButtonSize === 'large';
+    const largePhone = large && mobileTouch();
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
     const layout: Record<string, [number, number, number]> = {
       'stage-bag': [72, 184, large ? 104 : 74],
       'stage-settings-ui': [72, 304, large ? 104 : 74],
-      'stage-attack': [w - 226, h - 94, large ? 160 : 130],
-      'stage-jump': [w - 112, h - 64, large ? 160 : 130],
-      'stage-guard': [w - 162, h - 199, large ? 140 : 106],
+      'stage-attack': [w - (largePhone ? 250 : 226), h - 94, largePhone ? 152 : large ? 160 : 130],
+      'stage-jump': [w - (largePhone ? 88 : 112), h - (largePhone ? 84 : 64), largePhone ? 148 : large ? 160 : 130],
+      'stage-guard': [w - (largePhone ? 132 : 162), h - (largePhone ? 230 : 199), largePhone ? 136 : large ? 140 : 106],
     };
     const custom = loadBattleLayout();
     for (const [key, button] of this.controlButtons) {
@@ -274,7 +276,7 @@ export class StageHUD {
     const boxW = Math.min(300, w * 0.38);
     const x = w - boxW - 22;
     this.panel(x, 20, boxW, 48, 18, 0.9);
-    this.text(x + boxW / 2, 44, label, Math.min(17, boxW / 16), '#fff4e8', 'bold').setOrigin(0.5);
+    this.text(x + boxW / 2, 44, label, mobileTouch() ? 21 : Math.min(17, boxW / 16), '#fff4e8', 'bold').setOrigin(0.5);
   }
 
   /* === [ 担当 : 250116 中村伊安 ] ===

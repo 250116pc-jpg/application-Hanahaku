@@ -1,3 +1,4 @@
+import { mobileTouch } from '../display/MobileViewport';
 import { openStartupRecords } from './HomeScene/StartupRecords';
 import { currentPlayAccount } from '../auth/PlaySession';
 import { registerGui, registerButton } from '../utils/ui/layout';
@@ -94,13 +95,13 @@ export class TitleScene extends Phaser.Scene {
     const texture = this.textures.get('title-start-button');
     if (!texture.has('start-button')) texture.add('start-button', 0, 42, 99, 2035, 535);
     const label = this.add.image(0, 0, 'title-start-button', 'start-button');
-    label.setScale(300 / label.width);
+    label.setScale((mobileTouch() ? 350 : 300) / label.width);
     const prompt = this.add.container(x, y, [label]).setSize(label.displayWidth, label.displayHeight);
     prompt.setInteractive({ useHandCursor: true });
     registerButton(this, 'TitleScene.start', [prompt]);
 
     const hint = this.add.text(x, y + 77, 'クリック / タップ / Enter で開始', {
-      fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: '14px',
+      fontFamily: '"Yu Gothic", "Meiryo", sans-serif', fontSize: mobileTouch() ? '22px' : '14px',
       color: '#fff3dc', resolution: 2,
     }).setOrigin(.5).setShadow(0, 2, '#152238', 4);
     registerGui(this, hint);

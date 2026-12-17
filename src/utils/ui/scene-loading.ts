@@ -103,7 +103,7 @@ function begin(request: Request): void {
   root.setAttribute('role', 'status'); root.setAttribute('aria-live', 'polite'); root.setAttribute('aria-busy', 'true');
   root.innerHTML = '<div class="scene-loading-content"><div class="scene-loading-flower" aria-hidden="true">' +
     Array.from({ length: 6 }, (_, index) => `<i class="scene-loading-petal" style="--petal:${index}"></i>`).join('') +
-    '</div><p class="scene-loading-label">読み込み中…</p><button type="button" class="scene-loading-back" hidden>ホームに戻る</button></div>';
+    '</div><p class="scene-loading-label">読み込み中…</p><div class="scene-loading-meter"><progress aria-label="素材の読み込み状況" max="100"></progress><small aria-hidden="true"></small></div><button type="button" class="scene-loading-back" hidden>ホームに戻る</button></div>';
   const content = root.querySelector<HTMLDivElement>('.scene-loading-content')!;
   /* === [ 担当 : 250082 武田優人 ] ===
    * 処理内容 : ロード内容と入力制御・解除処理を準備する
@@ -116,6 +116,13 @@ function begin(request: Request): void {
   const cancelIndicator = (): void => { clearTimeout(indicatorTimer); indicatorTimer = undefined; };
   const label = root.querySelector<HTMLParagraphElement>('p')!;
   const back = root.querySelector<HTMLButtonElement>('button')!;
+  const meter = root.querySelector<HTMLDivElement>('.scene-loading-meter')!;
+  const progress = meter.querySelector<HTMLProgressElement>('progress')!;
+  const percent = meter.querySelector('small')!;
+  const paint = (value: number | null): void => {
+    if (value === null) { progress.removeAttribute('value'); percent.textContent = ''; }
+    else { progress.value = value; percent.textContent = value + '%'; }
+  };
   const position = (): void => {
     const rect = game.canvas.getBoundingClientRect();
     Object.assign(root.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
@@ -132,26 +139,33 @@ function begin(request: Request): void {
     root.remove();
   };
   const sourceStopped = (): void => { if (!started) cleanup(); };
-  const error = (message: string): void => { cancelIndicator(); showIndicator(); label.textContent = message; root.setAttribute('aria-busy', 'false'); back.hidden = false; };
+  const error = (message: string): void => { cancelIndicator(); showIndicator(); meter.hidden = true; label.textContent = message; root.setAttribute('aria-busy', 'false'); back.hidden = false; };
   /* === [ 担当 : 250082 武田優人 ] ===
    * 処理内容 : クリック・キー操作と終了時の後片付けを設定する
    * ================================== */
   const commit = (route: Request): void => {
     if (disposed) return;
     detach(); clearTimeout(watchdog);
-    assetFailed = false; finishing = false; back.hidden = true; root.setAttribute('aria-busy', 'true');
+    assetFailed = false; finishing = false; back.hidden = true; meter.hidden = false; label.textContent = '読み込み中…'; paint(null); root.setAttribute('aria-busy', 'true');
     const target = route.source.scene.get(route.destination); job.target = target;
     if (!root.classList.contains('show-loading') && indicatorTimer === undefined) {
       indicatorTimer = window.setTimeout(() => { indicatorTimer = undefined; if (!finishing) showIndicator(); }, INDICATOR_DELAY);
     }
     const token = ++version;
+    let highest = 0;
+    const onProgress = (fraction: number): void => {
+      if (disposed || token !== version || destinationCreated || !Number.isFinite(fraction)) return;
+      highest = Math.max(highest, Math.floor(100 * Math.max(0, Math.min(1, fraction)))); paint(highest);
+    };
     const ready = async (): Promise<void> => {
+      if (pending.get(target)?.size) { paint(null); label.textContent = '画面を準備中…'; }
       // create完了後に登録済みの初期通信を待つ。処理の中で追加された待機も拾う。
       while (!disposed && token === version && pending.get(target)?.size) await Promise.allSettled([...pending.get(target)!]);
       if (disposed || token !== version || finishing) return;
       if (job.next) { const next = job.next; job.next = undefined; commit(next); return; }
       finishing = true; clearTimeout(watchdog); cancelIndicator();
       if (assetFailed) { error('画像を読み込めませんでした。通信状態を確認してください。'); return; }
+      if (!meter.hidden) paint(100);
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (disposed || token !== version) return;
         if (job.next) { const next = job.next; job.next = undefined; commit(next); return; }
@@ -191,8 +205,8 @@ function begin(request: Request): void {
       else mode = 'start';
     }
     const event = mode === 'resume' ? Phaser.Scenes.Events.RESUME : mode === 'wake' ? Phaser.Scenes.Events.WAKE : Phaser.Scenes.Events.CREATE;
-    target.events.once(event, onReady); target.events.on(Phaser.Scenes.Events.SHUTDOWN, onStop); target.load.on('loaderror', onAssetError);
-    detach = () => { releaseSimulation(); target.events.off(event, onReady); target.events.off(Phaser.Scenes.Events.SHUTDOWN, onStop); target.load.off('loaderror', onAssetError); };
+    target.events.once(event, onReady); target.events.on(Phaser.Scenes.Events.SHUTDOWN, onStop); target.load.on('loaderror', onAssetError); target.load.on('progress', onProgress);
+    detach = () => { releaseSimulation(); target.events.off(event, onReady); target.events.off(Phaser.Scenes.Events.SHUTDOWN, onStop); target.load.off('loaderror', onAssetError); target.load.off('progress', onProgress); };
     watchdog = window.setTimeout(() => { if (!disposed) error('読み込みに時間がかかっています。'); }, 20000);
     started = true;
     route.source.input.keyboard?.resetKeys();

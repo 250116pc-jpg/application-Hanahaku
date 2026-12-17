@@ -1,3 +1,4 @@
+import { mobileTouch } from './MobileViewport';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250056
@@ -25,11 +26,11 @@ export function loadDisplaySettings(): DisplaySettings {
       maxFps: [30, 60, 120].includes(value?.maxFps) ? value.maxFps : 60,
       quality: value?.quality === 'smooth' ? 'smooth' : 'crisp',
       borderless: value?.borderless === true,
-      battleButtonSize: value?.battleButtonSize === 'large' ? 'large' : 'standard',
-      menuButtonSize: value?.menuButtonSize === 'large' ? 'large' : 'standard',
-      virtualPadSize: value?.virtualPadSize === 'small' || value?.virtualPadSize === 'large' ? value.virtualPadSize : 'standard',
+      battleButtonSize: value?.battleButtonSize === 'large' || (value?.battleButtonSize !== 'standard' && mobileTouch()) ? 'large' : 'standard',
+      menuButtonSize: value?.menuButtonSize === 'large' || (value?.menuButtonSize !== 'standard' && mobileTouch()) ? 'large' : 'standard',
+      virtualPadSize: value?.virtualPadSize === 'small' || value?.virtualPadSize === 'large' || value?.virtualPadSize === 'standard' ? value.virtualPadSize : mobileTouch() ? 'large' : 'standard',
     };
-  } catch { return { maxFps: 60, quality: 'crisp', borderless: false, battleButtonSize: 'standard', menuButtonSize: 'standard', virtualPadSize: 'standard' }; }
+  } catch { return { maxFps: 60, quality: 'crisp', borderless: false, battleButtonSize: mobileTouch() ? 'large' : 'standard', menuButtonSize: mobileTouch() ? 'large' : 'standard', virtualPadSize: mobileTouch() ? 'large' : 'standard' }; }
 }
 /* === [ 担当 : 250056 斎藤永聖 ] ===
  * 処理内容 : 画質と最大FPSをブラウザに保存する

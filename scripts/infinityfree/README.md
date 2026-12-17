@@ -19,3 +19,8 @@ Node.js 24、Git、PHP 8.2 CLI を使用。PHP は C:/xampp/php/php.exe また�
 - 未追跡の素材は含まれない。ビルド元は現在のコミット。PHP やゲーム用 JSON を追加したら files.txt も更新する。admin 配下は設定読み込み用の PHP 2件のみ。
 - DB 接続は公開用コピーで settings.php に切り替える。テーブル変更時は空の DB 用の schema.sql も更新する。
 - 画像圧縮は scripts/optimize-images.mjs で行う。固定座標で切り出すボタンの画像サイズは変更しない。
+
+## GitHub から公開
+Actions →「フラワーリンクを公開」→ Run workflow。初回は「本番に反映する」をオフにして検証し、準備後はオンにする。
+この仕組みは main の押しボタンのみで動き、push では本番へ送らない。GitHub Settings → Environments で flowerlink-production を作成し、公開元は main のみに制限し、必要な承認者を設定する。その環境の Environment secrets に FLOWERLINK_FTP_USER と FLOWERLINK_FTP_PASSWORD を一度登録する。値はコード・コミット・チャットへ記載しない。
+フロントエンドのみを FTPS で更新する。PHP・DB・認証情報・既存ファイルは同期削除しない。PHP の変更は別途手順を確認する。失敗時は公開 index を削除しない。

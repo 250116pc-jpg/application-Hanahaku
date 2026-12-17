@@ -1,3 +1,4 @@
+import { enhanceActorRender } from '../../display/MobileViewport';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250056、250116
@@ -243,6 +244,7 @@ export class StageScene extends Phaser.Scene {
       this.player.adjustPosition(spawnObject);
     }
 
+    enhanceActorRender(this.player, 1.22);
     this.enemies = this.createEnemies(this.stageId);
     this.setupWorld(map);
     createStageGimmicks(this, map, this.player, this.enemies);
