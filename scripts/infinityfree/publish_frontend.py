@@ -6,6 +6,7 @@ from pathlib import Path
 HOST = "ftpupload.net"
 ROOT = "/htdocs"
 SITE = "https://flowerlink.42web.io/"
+TRANSIENT = (ConnectionError, TimeoutError, EOFError, ssl.SSLEOFError, ftplib.error_temp)
 VALID_ASSET = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]+")
 INDEX_ENTRY = re.compile(rb'assets/index-(?:progress-v1|mobile-v1|fast2|[0-9a-f]{12}-[A-Za-z0-9_-]+)\.js')
 RANGES = {".js": 1_000_000, ".css": 1_000_000}
@@ -85,7 +86,9 @@ def upload_asset(ftp, file, exists, attempts=3):
             if not same_asset(file.name, data, read(ftp, file.name)):
                 raise OSError(f"Published asset content mismatch: {file.name}")
             return
-        except (ftplib.error_temp, ftplib.error_perm, OSError) as exc:
+        except TRANSIENT:
+            raise
+        except (ftplib.error_perm, OSError) as exc:
             if attempt == attempts:
                 raise RuntimeError(f"Asset not verified after {attempts} attempts: {file.name}") from exc
             print(f"Retrying asset {file.name} ({attempt + 1}/{attempts}): {exc}", flush=True)
@@ -97,6 +100,19 @@ def upload_asset(ftp, file, exists, attempts=3):
                     ftp.delete(stage)
                 except ftplib.all_errors:
                     pass
+
+
+def retry_connection(operation, attempts=4):
+    """Restart the FTP session after a transient transport failure only."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return operation()
+        except TRANSIENT as exc:
+            if attempt == attempts:
+                raise
+            print(f"FTPS connection interrupted ({type(exc).__name__}); reconnecting {attempt + 1}/{attempts}.", flush=True)
+            time.sleep(2 ** attempt)
+
 
 
 def main():
@@ -112,33 +128,45 @@ def main():
     user, password = os.environ.get("FLOWERLINK_FTP_USER", ""), os.environ.get("FLOWERLINK_FTP_PASSWORD", "")
     if not re.fullmatch(r"if0_\d+", user) or not password or any(c in password for c in "\r\n"):
         raise ValueError("Set the two FLOWERLINK_FTP_* Actions secrets first.")
-    with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=40) as ftp:
-        ftp.connect(HOST, 21)
-        ftp.login(user, password)
-        ftp.prot_p()
-        ftp.cwd(ROOT)
-        old = read(ftp, "index.html")
-        if not INDEX_ENTRY.search(old) or "フラワーリンク".encode() not in old:
-            raise ValueError("The live index was not recognized; no files were uploaded.")
-        args.backup.write_bytes(old)
-        ftp.cwd("assets")
-        try:
-            existing = {name for name, details in ftp.mlsd() if details.get("type") == "file"}
-        except ftplib.error_perm:
-            existing = set()
-        for file in goods:
-            upload_asset(ftp, file, file.name in existing)
-        ftp.cwd(ROOT)
-        if read(ftp, "index.html") != old:
-            raise RuntimeError("Live index changed during the upload. Asset files were added; index left alone.")
-        candidate = "index-next-" + hashlib.sha256(html).hexdigest()[:16] + ".html"
-        ftp.storbinary(f"STOR {candidate}", io.BytesIO(html))
-        if read(ftp, candidate) != html:
-            raise IOError("Index candidate did not match. The live index was left alone.")
-        # Atomic server rename: if overwrite isn't supported, stop rather than deleting the live file.
-        ftp.rename(candidate, "index.html")
-        if read(ftp, "index.html") != html:
-            raise IOError("Could not verify the deployed index.")
+    original = None
+
+    def publish_session():
+        nonlocal original
+        with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=40) as ftp:
+            ftp.connect(HOST, 21)
+            ftp.login(user, password)
+            ftp.prot_p()
+            ftp.cwd(ROOT)
+            old = read(ftp, "index.html")
+            if not INDEX_ENTRY.search(old) or "フラワーリンク".encode() not in old:
+                raise ValueError("The live index was not recognized; no files were uploaded.")
+            if original is None:
+                original = old
+                args.backup.write_bytes(original)
+            elif old != original and old != html:
+                raise RuntimeError("Live index changed between connections; refusing to replace it.")
+            if old == html:
+                return  # A reset may have interrupted verification after the atomic rename.
+            ftp.cwd("assets")
+            try:
+                existing = {name for name, details in ftp.mlsd() if details.get("type") == "file"}
+            except ftplib.error_perm:
+                existing = set()
+            for file in goods:
+                upload_asset(ftp, file, file.name in existing)
+            ftp.cwd(ROOT)
+            if read(ftp, "index.html") != old:
+                raise RuntimeError("Live index changed during the upload. Asset files were added; index left alone.")
+            candidate = "index-next-" + hashlib.sha256(html).hexdigest()[:16] + ".html"
+            ftp.storbinary(f"STOR {candidate}", io.BytesIO(html))
+            if read(ftp, candidate) != html:
+                raise IOError("Index candidate did not match. The live index was left alone.")
+            # Atomic server rename: if overwrite isn't supported, stop rather than deleting the live file.
+            ftp.rename(candidate, "index.html")
+            if read(ftp, "index.html") != html:
+                raise IOError("Could not verify the deployed index.")
+
+    retry_connection(publish_session)
     print("Verified /htdocs/index.html over FTPS.", SITE)
 
 if __name__ == "__main__":

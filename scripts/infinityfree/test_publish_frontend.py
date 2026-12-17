@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from publish_frontend import same_asset, upload_asset
+from publish_frontend import retry_connection, same_asset, upload_asset
 
 
 class MemoryFTP:
@@ -84,6 +84,23 @@ class PngVerificationTests(unittest.TestCase):
         self.assertFalse(same_asset("one.png", src, self.png((13, 34, 56, 128))))
         self.assertFalse(same_asset("one.png", src, self.png((12, 34, 56, 128), (3, 2))))
         self.assertFalse(same_asset("one.js", src, self.png((12, 34, 56, 129))))
+
+
+class ConnectionRetryTests(unittest.TestCase):
+    @patch("publish_frontend.time.sleep")
+    def test_reset_then_success(self, sleep):
+        from unittest.mock import Mock
+        op = Mock(side_effect=[ConnectionResetError(), "verified"])
+        self.assertEqual(retry_connection(op), "verified")
+        self.assertEqual(op.call_count, 2)
+        sleep.assert_called_once_with(2)
+
+    def test_content_error_not_retried(self):
+        from unittest.mock import Mock
+        op = Mock(side_effect=OSError("unexpected live HTML"))
+        with self.assertRaisesRegex(OSError, "unexpected live HTML"):
+            retry_connection(op)
+        op.assert_called_once()
 
 
 if __name__ == "__main__":
