@@ -1,3 +1,4 @@
+import { GAME_VERSION } from '../GameVersion';
 import { applyLiveDisplayQuality, applyLiveFrameRate } from '../display/LiveDisplayQuality';
 import { openBattleButtonEditor } from '../display/BattleButtonEditor';
 import { createFittedContainer, createImageButton } from '../utils/ui';
@@ -159,6 +160,7 @@ export class SettingsScene extends Phaser.Scene {
     content.add(this.add.image(640, 330, 'settings-panel').setDisplaySize(1100, 610));
     this.text(content, 153, 88, '✿', 32, '#b8883e');
     this.text(content, 201, 85, '設定', 34).setFontFamily('"Yu Mincho", "MS PMincho", serif');
+    this.text(content, 1126, 96, `バージョン：Ver. ${GAME_VERSION}`, 22).setOrigin(1, 0.5);
     const lines = this.add.graphics().lineStyle(1, 0xb1803e);
     /* === [ 担当 : 250082 武田優人 / 250056 斎藤永聖 / 250116 中村伊安 ] ===
      * 処理内容 : 設定タブと本文を区切る線・表示領域を用意する
