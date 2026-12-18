@@ -1,4 +1,3 @@
-import { readPhpResponse } from '../auth/PhpResponse';
 import { openStartupRecords } from './HomeScene/StartupRecords';
 /* ==================================
  * 期末テスト提出プログラム
@@ -136,7 +135,7 @@ export class LoginScene extends Phaser.Scene {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password, remember: layout.rememberLogin() }),
         });
-        const result = await readPhpResponse<LoginResponse>(response);
+        const result = await response.json() as LoginResponse;
 
         if (!response.ok || !result.ok || !result.user) {
           throw new Error(result.error || 'ログインできませんでした。');

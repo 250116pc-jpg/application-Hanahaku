@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from publish_frontend import retry_connection, same_asset, upload_asset, verify_assets
+from publish_frontend import retry_connection, same_asset, upload_asset
 
 
 class MemoryFTP:
@@ -45,23 +45,6 @@ class TransferTests(unittest.TestCase):
         self.file = Path(self.tmp.name) / "effect-test.png"
         self.payload = bytes(range(256)) * 729
         self.file.write_bytes(self.payload)
-
-    def test_resume_after_disconnect(self):
-        second = self.file.with_name("second.png")
-        second.write_bytes(self.payload)
-        goods = [self.file, second]
-        verified = set()
-        existing = {f.name for f in goods}
-        with patch("publish_frontend.upload_asset", side_effect=[None, ConnectionResetError()]):
-            with self.assertRaises(ConnectionResetError):
-                verify_assets(None, goods, existing, verified)
-        self.assertEqual(verified, {self.file.name})
-        with patch("publish_frontend.upload_asset") as upload:
-            verify_assets(None, goods, existing, verified)
-            upload.assert_called_once_with(None, second, True)
-        with patch("publish_frontend.upload_asset") as upload:
-            verify_assets(None, goods, {second.name}, verified)
-            upload.assert_called_once_with(None, self.file, False)
 
     def test_uses_actual_bytes_instead_of_wrong_size(self):
         ftp = MemoryFTP({self.file.name: self.payload})

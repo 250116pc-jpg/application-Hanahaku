@@ -1,4 +1,3 @@
-import { readPhpResponse } from './PhpResponse';
 import { resetPlaySession } from './PlaySession';
 /* ==================================
  * 期末テスト提出プログラム
@@ -113,7 +112,10 @@ async function authenticateWithGoogle(credential: string, remember: boolean): Pr
     throw new Error('PHPへ接続できませんでした。接続先とサーバーを確認してください。');
   }
 
-  const result = await readPhpResponse<GoogleLoginResponse>(response);
+  const result = await response.json().catch(() => ({
+    ok: false,
+    error: 'PHPから正しい応答が返りませんでした。',
+  })) as GoogleLoginResponse;
 
   if (!response.ok || !result.ok || !result.user) {
     throw new Error(result.error || 'Googleログインに失敗しました。');

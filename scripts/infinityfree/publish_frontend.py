@@ -111,20 +111,8 @@ def retry_connection(operation, attempts=4):
             if attempt == attempts:
                 raise
             print(f"FTPS connection interrupted ({type(exc).__name__}); reconnecting {attempt + 1}/{attempts}.", flush=True)
-            time.sleep(min(2 ** attempt, 15))
+            time.sleep(2 ** attempt)
 
-
-
-def verify_assets(ftp, goods, existing, verified):
-    """Resume only byte-verified files from this release and this process."""
-    for file in goods:
-        if file.name in verified and file.name in existing:
-            continue
-        verified.discard(file.name)
-        upload_asset(ftp, file, file.name in existing)
-        verified.add(file.name)
-        if len(verified) % 50 == 0 or len(verified) == len(goods):
-            print(f"Verified {len(verified)}/{len(goods)} assets.", flush=True)
 
 
 def main():
@@ -141,7 +129,6 @@ def main():
     if not re.fullmatch(r"if0_\d+", user) or not password or any(c in password for c in "\r\n"):
         raise ValueError("Set the two FLOWERLINK_FTP_* Actions secrets first.")
     original = None
-    verified = set()
 
     def publish_session():
         nonlocal original
@@ -165,7 +152,8 @@ def main():
                 existing = {name for name, details in ftp.mlsd() if details.get("type") == "file"}
             except ftplib.error_perm:
                 existing = set()
-            verify_assets(ftp, goods, existing, verified)
+            for file in goods:
+                upload_asset(ftp, file, file.name in existing)
             ftp.cwd(ROOT)
             if read(ftp, "index.html") != old:
                 raise RuntimeError("Live index changed during the upload. Asset files were added; index left alone.")
@@ -178,7 +166,7 @@ def main():
             if read(ftp, "index.html") != html:
                 raise IOError("Could not verify the deployed index.")
 
-    retry_connection(publish_session, attempts=12)
+    retry_connection(publish_session)
     print("Verified /htdocs/index.html over FTPS.", SITE)
 
 if __name__ == "__main__":

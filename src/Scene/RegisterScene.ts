@@ -1,4 +1,3 @@
-import { readPhpResponse } from '../auth/PhpResponse';
 /* ==================================
  * 期末テスト提出プログラム
  * 学籍番号：250082、250056、250116
@@ -74,7 +73,7 @@ export function createRegisterForm(onRegistered: (email: string) => void): HTMLF
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: username, email, password }),
       });
-      const result = await readPhpResponse<RegisterResponse>(response);
+      const result = await response.json() as RegisterResponse;
 
       if (!response.ok || !result.ok) {
         throw new Error(result.error || '登録できませんでした。');
