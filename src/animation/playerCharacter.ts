@@ -1,3 +1,4 @@
+import { readPhpResponse } from '../auth/PhpResponse';
 import maleAttack2 from '../assets/characters/1001/sprites/combo-2-distinct.png';
 import maleAttack3 from '../assets/characters/1001/sprites/combo-3-distinct.png';
 import maleAttack from '../assets/characters/1001/sprites/attack-heavy-down.png';
@@ -112,7 +113,7 @@ export async function loadGlobalPlayerCharacter(): Promise<void> {
   const timeout = window.setTimeout(() => controller.abort(), 5000);
   try {
     const response = await fetch(`${getPhpBaseUrl()}/player-character.php`, { cache: 'no-store', signal: controller.signal });
-    const result: unknown = await response.json();
+    const result: unknown = await readPhpResponse<object>(response, 'startup');
     if (!response.ok || !result || typeof result !== 'object') {
       throw new Error('主人公の共通設定を読み込めませんでした。');
     }

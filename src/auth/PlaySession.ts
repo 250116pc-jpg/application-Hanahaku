@@ -1,3 +1,4 @@
+import { readPhpResponse } from './PhpResponse';
 import { getPhpBaseUrl } from './PhpBaseUrl';
 let generation = 0;
 let account: number | null = null;
@@ -28,7 +29,7 @@ export function ensurePlaySession(): Promise<string> {
         method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expectedAccountId: id, playSessionId: token, formation: currentFormationForSave() }), signal: controller.signal,
       });
-      const result = await response.json();
+      const result = await readPhpResponse<{ ok?: boolean; error?: string; accountId?: number; playSessionId?: string; formation?: unknown }>(response);
       if (!response.ok || !result.ok) throw new Error(result.error ?? '保存済みの状態を読み込めませんでした。');
       if (version !== generation || currentPlayAccount() !== id || result.accountId !== id || result.playSessionId !== token) throw new Error('アカウントが切り替わりました。');
       if (Array.isArray(result.formation) && result.formation.length === 4) {

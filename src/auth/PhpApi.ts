@@ -1,3 +1,4 @@
+import { readPhpResponse } from './PhpResponse';
 import { currentPlayAccount, currentFormationForSave, ensurePlaySession } from './PlaySession';
 import { getPhpBaseUrl } from './PhpBaseUrl';
 
@@ -44,7 +45,7 @@ export async function requestPhpJson<T extends PhpApiEnvelope>(
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    const result = await response.json();
+    const result = await readPhpResponse<T>(response);
     if (!response.ok || !result || typeof result !== 'object' || result.ok !== true) {
       throw new Error(
         result && typeof result.error === 'string'

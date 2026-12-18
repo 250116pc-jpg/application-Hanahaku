@@ -1,3 +1,4 @@
+import { readPhpResponse } from './PhpResponse';
 import { resetPlaySession } from './PlaySession';
 /* ==================================
  * 期末テスト提出プログラム
@@ -25,7 +26,7 @@ async function request(endpoint: string): Promise<{ ok: boolean; user?: Authenti
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
       body: '{}', signal: controller.signal, cache: 'no-store',
     });
-    const result = await response.json();
+    const result = await readPhpResponse<{ ok: boolean; user?: AuthenticatedUser | null; error?: string }>(response, endpoint === 'session' ? 'startup' : 'normal');
     if (!response.ok || !result.ok) throw new Error(result.error ?? 'サーバーに接続できません。');
     return result;
   } finally { window.clearTimeout(timeout); }
